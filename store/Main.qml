@@ -271,29 +271,32 @@ Kirigami.ApplicationWindow {
         padding: Kirigami.Units.largeSpacing * 2
         standardButtons: Kirigami.Dialog.NoButton
 
-        customFooterActions: root.selected ? [
+        readonly property var it: root.selected || ({ branch: "", sha: "", homepage: "", installed: false, updateAvailable: false })
+
+        customFooterActions: [
             Kirigami.Action {
                 text: "Install script"; icon.name: "text-x-script"
-                onTriggered: { scriptDialog.text = "Loading…"; scriptDialog.open(); store.loadScript(root.selected.branch, root.selected.sha); }
+                onTriggered: { scriptDialog.text = "Loading…"; scriptDialog.open(); store.loadScript(detailsDialog.it.branch, detailsDialog.it.sha); }
             },
             Kirigami.Action {
-                text: "Website"; icon.name: "internet-services"; visible: root.selected.homepage !== ""
-                onTriggered: Qt.openUrlExternally(root.selected.homepage)
+                text: "Website"; icon.name: "internet-services"
+                visible: detailsDialog.it.homepage !== ""
+                onTriggered: Qt.openUrlExternally(detailsDialog.it.homepage)
             },
             Kirigami.Action {
                 text: "Uninstall"; icon.name: "edit-delete"
-                visible: root.selected.installed && root.selected.updateAvailable
+                visible: detailsDialog.it.installed && detailsDialog.it.updateAvailable
                 enabled: store.job === ""
-                onTriggered: root.startUninstall(root.selected)
+                onTriggered: root.startUninstall(detailsDialog.it)
             },
             Kirigami.Action {
-                readonly property var it: root.selected
+                readonly property var it: detailsDialog.it
                 text: it.updateAvailable ? "Update" : it.installed ? "Uninstall" : "Install"
                 icon.name: it.updateAvailable ? "update-none" : it.installed ? "edit-delete" : "download"
                 enabled: store.job === ""
                 onTriggered: it.installed && !it.updateAvailable ? root.startUninstall(it) : root.startInstall(it)
             }
-        ] : []
+        ]
 
         ColumnLayout {
             spacing: Kirigami.Units.largeSpacing
@@ -325,6 +328,7 @@ Kirigami.ApplicationWindow {
 
             QQC2.Label {
                 Layout.fillWidth: true
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 26
                 text: root.selected ? root.selected.description : ""
                 wrapMode: Text.WordWrap
             }
@@ -341,12 +345,14 @@ Kirigami.ApplicationWindow {
                 Layout.fillWidth: true
                 QQC2.Label {
                     Kirigami.FormData.label: "Also installs:"
+                    Layout.maximumWidth: Kirigami.Units.gridUnit * 18
                     visible: root.selected && root.selected.requires.length > 0
                     text: root.selected ? root.selected.requires.map(b => { const d = root.itemFor(b); return d ? d.name : b; }).join(", ") : ""
                     wrapMode: Text.WordWrap
                 }
                 QQC2.Label {
                     Kirigami.FormData.label: "Packages:"
+                    Layout.maximumWidth: Kirigami.Units.gridUnit * 18
                     visible: root.selected && (root.selected.pacman.length + root.selected.aur.length) > 0
                     text: root.selected ? root.selected.pacman.concat(root.selected.aur.map(a => a + " (AUR)")).join(", ") : ""
                     wrapMode: Text.WordWrap
