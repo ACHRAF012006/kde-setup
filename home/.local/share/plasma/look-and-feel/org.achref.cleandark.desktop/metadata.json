@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [ { "Name": "achref" } ],
+        "Category": "",
+        "Description": "Willow Dark Blur, Papirus-Dark, Capitaine, Darkly",
+        "Id": "org.achref.cleandark.desktop",
+        "License": "GPLv2+",
+        "Name": "Clean Dark",
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

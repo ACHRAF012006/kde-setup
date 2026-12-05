@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [ { "Name": "achref" } ],
+        "Category": "Window Management",
+        "Description": "Smooth transition when a window is snapped by the Snap Layouts script",
+        "EnabledByDefault": false,
+        "Id": "snapwobble",
+        "License": "GPL",
+        "Name": "Snap Transition"
+    },
+    "X-KDE-Ordering": 61,
+    "X-Plasma-API": "javascript"
+}
