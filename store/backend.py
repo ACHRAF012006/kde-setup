@@ -368,17 +368,19 @@ def _plugin_id(folder: Path) -> str:
         return folder.name
 
 
-def current_wallpaper() -> Path | None:
+def current_wallpapers() -> list[Path]:
+    """The wallpaper of each desktop/screen, in order, without duplicates."""
     cfg = HOME / ".config/plasma-org.kde.plasma.desktop-appletsrc"
+    out: list[Path] = []
     try:
         for line in cfg.read_text().splitlines():
             if line.startswith("Image="):
                 p = Path(line[6:].removeprefix("file://").rstrip("/"))
-                if p.exists():
-                    return p
+                if p.exists() and p not in out:
+                    out.append(p)
     except OSError:
         pass
-    return None
+    return out
 
 
 def local_sources(kind: str) -> list[dict]:
@@ -391,10 +393,9 @@ def local_sources(kind: str) -> list[dict]:
     if kind == "color-scheme":
         return [{"label": f.stem, "path": str(f), "name": f.stem} for f in sorted(base.glob("*.colors"))]
     if kind == "wallpaper":
-        cur = current_wallpaper()
-        if cur:
+        for cur in current_wallpapers():
             n = _meta_name(cur) if cur.is_dir() else cur.stem
-            out.append({"label": f"Current wallpaper: {n}", "path": str(cur), "name": n})
+            out.append({"label": f"On your desktop: {n}", "path": str(cur), "name": n})
     if base.is_dir():
         for d in sorted(p for p in base.iterdir() if p.is_dir()):
             is_cursor = (d / "cursors").is_dir()
@@ -504,15 +505,17 @@ def publish(kind: str, source_path: str, name: str, description: str, version: s
         branch = f"user/{login}"
         has_branch = bool(_git("ls-remote", "--heads", "origin", branch, cwd=WORK).strip())
         base = f"origin/{branch}" if (mode == "branch" and has_branch) else "origin/main"
-    _git("checkout", "--quiet", "--force", "-B", branch, base, cwd=WORK, log=log)
     if mode == "branch" and base == "origin/main":
-        # a new community branch holds only its owner's items
-        _git("checkout", "--quiet", "--orphan", f"{branch}-new", cwd=WORK)
+        # a new community branch starts empty and holds only its owner's items
+        _git("checkout", "--quiet", "--force", "--detach", "origin/main", cwd=WORK)
+        _git("branch", "-D", branch, cwd=WORK, check=False)
+        _git("checkout", "--quiet", "--orphan", branch, cwd=WORK, log=log)
         _git("rm", "-rq", "--cached", ".", cwd=WORK, check=False)
         for p in WORK.iterdir():
             if p.name != ".git":
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
-        _git("branch", "-M", branch, cwd=WORK)
+    else:
+        _git("checkout", "--quiet", "--force", "-B", branch, base, cwd=WORK, log=log)
 
     dest = WORK / "items" / cat / item_name
     existing = {}
