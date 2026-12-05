@@ -1,0 +1,9 @@
+{
+  "name": "Snap Layouts",
+  "description": "Windows 11 style snap layouts. Hover a window's maximize button for half a second (or press Meta+Z) and pick where to snap it: halves, thirds, quarters and more.",
+  "icon": "view-split-left-right",
+  "version": "1.2",
+  "author": "achref",
+  "license": "GPL-3.0-or-later",
+  "requires": ["fx/snap-transition"]
+}

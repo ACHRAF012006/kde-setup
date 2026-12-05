@@ -10,7 +10,7 @@ echo ":: Installing Setup Store from github.com/$REPO"
 
 if command -v pacman >/dev/null; then
     missing=()
-    for p in git python python-pyqt6 kirigami; do pacman -Q "$p" >/dev/null 2>&1 || missing+=("$p"); done
+    for p in git python python-pyqt6 kirigami github-cli; do pacman -Q "$p" >/dev/null 2>&1 || missing+=("$p"); done
     if (( ${#missing[@]} )); then
         echo ":: Installing dependencies: ${missing[*]}"
         sudo pacman -S --needed --noconfirm "${missing[@]}"

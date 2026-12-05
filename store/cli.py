@@ -1,4 +1,18 @@
-"""setup-store command line:  setup-store list | install <item> | remove <item> | update | repo [owner/name]"""
+"""setup-store: KDE Plasma customization store
+
+  setup-store                        open the app
+  setup-store list                   everything in the store (✓ installed, ↑ update available)
+  setup-store install <id>...        install items (and what they need), e.g. ks/winsnap
+  setup-store remove <id>...         uninstall items
+  setup-store update                 update everything installed
+  setup-store sources <kind>         things on this PC you can publish
+  setup-store publish <kind> <path> <name> [description] [version]
+                                     package something from this PC and push it to the store
+  setup-store repo [owner/name]      show or change the store repository
+
+kinds: kwin-script kwin-effect widget global-theme plasma-theme color-scheme
+       icon-theme cursor-theme wallpaper
+"""
 from __future__ import annotations
 
 import json
@@ -16,19 +30,28 @@ def main(argv: list[str]) -> int:
                 print(f"\n{cat}")
                 for i in (i for i in items if i["categoryLabel"] == cat):
                     mark = "↑" if i["updateAvailable"] else ("✓" if i["installed"] else " ")
-                    print(f"  {mark} {i['branch']:<24} {i['name']}  {i['version']}")
+                    print(f"  {mark} {i['id']:<28} {i['name']}  {i['version']}")
         elif cmd == "install" and args:
-            for b in args:
-                backend.install(b, print)
+            for i in args:
+                backend.install(i, print)
         elif cmd in ("remove", "uninstall") and args:
-            for b in args:
-                backend.uninstall(b, print)
+            for i in args:
+                backend.uninstall(i, print)
         elif cmd == "update":
-            todo = [i["branch"] for i in backend.catalog() if i["updateAvailable"]]
+            todo = [i["id"] for i in backend.catalog() if i["updateAvailable"]]
             if not todo:
                 print("Everything is up to date.")
-            for b in todo:
-                backend.install(b, print)
+            for i in todo:
+                backend.install(i, print)
+        elif cmd == "sources" and args:
+            for s in backend.local_sources(args[0]):
+                print(f"{s['label']}\n    {s['path']}")
+        elif cmd == "publish" and len(args) >= 3:
+            kind, path, name = args[:3]
+            desc = args[3] if len(args) > 3 else ""
+            version = args[4] if len(args) > 4 else ""
+            print(backend.github_status()["message"])
+            print("Published as", backend.publish(kind, path, name, desc, version, print))
         elif cmd == "repo":
             if args:
                 backend.CONFIG_FILE.write_text(json.dumps({"repo": args[0]}))

@@ -1,6 +1,6 @@
 # Setup Store
 
-A small app store for KDE Plasma 6 customizations: themes, KWin scripts, effects, wallpapers and complete setups. Each item lives on its own branch of this repository, and the store finds them automatically.
+An app store for KDE Plasma 6 customizations: themes, KWin scripts, effects, widgets, wallpapers and complete setups. Install with one click, and publish your own from the app.
 
 ## Install
 
@@ -8,80 +8,58 @@ A small app store for KDE Plasma 6 customizations: themes, KWin scripts, effects
 curl -fsSL https://raw.githubusercontent.com/ACHRAF012006/kde-setup/main/get.sh | bash
 ```
 
-Then open **Setup Store** from your app launcher. It needs an Arch-based distro (CachyOS, Arch, EndeavourOS). The installer adds `git`, `python-pyqt6` and `kirigami` if they're missing.
+Then open **Setup Store** from your app launcher. It needs an Arch-based distro (CachyOS, Arch, EndeavourOS). The installer adds `git`, `python-pyqt6`, `kirigami` and `github-cli` if they're missing.
 
-You can also use it from a terminal:
+From a terminal:
 
 ```bash
-setup-store list                 # everything in the store (✓ installed, ↑ update available)
-setup-store install ks/winsnap   # install an item and whatever it needs
+setup-store list                 # ✓ installed, ↑ update available
+setup-store install ks/winsnap   # installs it and whatever it needs
 setup-store remove ks/winsnap
-setup-store update               # update everything installed
+setup-store update
+setup-store publish wallpaper ~/Pictures/sunset.jpg "Sunset" "Warm evening sky"
 ```
 
-## How it works
+## How it's organised
 
-- Every branch other than `main` is one store item. The part before the `/` is its category:
-
-  | Prefix | Category |
-  |---|---|
-  | `app/` | Apps |
-  | `ks/` | KWin Scripts |
-  | `fx/` | Effects |
-  | `theme/` | Themes |
-  | `widget/` | Widgets |
-  | `wall/` | Wallpapers |
-  | `setup/` | Setups (bundles of other items plus settings) |
-
-- The store lists branches with `git ls-remote`, so it needs no GitHub token and has no rate limit.
-- Installing clones the branch, installs the packages it lists, installs anything in `requires`, then runs its `install.sh`. A new commit on a branch shows up as an update.
-- What's installed is tracked in `~/.local/share/setup-store/installed.json`.
-- The store app updates itself from `main` each time it starts.
-
-## Add an item
-
-```bash
-tools/new-item.sh ks/my-script
-```
-
-That creates a branch containing:
+Everything is on `main`, one folder per item:
 
 ```
-store.json     name, description, icon, version, author, license, requires, packages
-install.sh     copies files into $HOME and applies settings
-uninstall.sh   optional: undoes install.sh
+items/<category>/<name>/
+    store.json      name, description, icon, version, author, license, requires, packages
+    install.sh      copies files into $HOME and applies settings (runs as you, never root)
+    uninstall.sh    optional: undoes install.sh
+    …the item's files
 ```
 
-```json
-{
-  "name": "Snap Layouts",
-  "description": "Windows 11 style snap layouts…",
-  "icon": "view-split-left-right",
-  "version": "1.2",
-  "author": "achref",
-  "license": "GPL-3.0-or-later",
-  "requires": ["fx/snap-transition"],
-  "packages": { "pacman": ["papirus-icon-theme"], "aur": ["darkly"] },
-  "screenshot": "screenshot.png",
-  "homepage": "https://…"
-}
-```
+| Category | |
+|---|---|
+| `app` | Apps |
+| `ks` | KWin Scripts |
+| `fx` | Effects |
+| `theme` | Themes: global themes, colour schemes, Plasma themes, icons, cursors |
+| `widget` | Widgets |
+| `wall` | Wallpapers |
+| `setup` | Setups: bundles of other items plus settings |
 
-- `icon` is an icon-theme name, or a file in the branch such as `icon.png`.
-- `install.sh` runs as you, never as root. Put system packages in `packages`: the store installs them with a password prompt (`pkexec`).
+## Publishing
 
-Push the branch and it appears in everyone's store on their next refresh.
+Click **Publish** in the app, pick the type (KWin script, effect, widget, global theme, Plasma theme, colour scheme, icons, cursors or wallpaper), pick it from the list of things on your PC, and give it a name. The app writes `store.json`, `install.sh` and `uninstall.sh` for you. The first time, **Sign in to GitHub** opens a terminal for a one-time browser sign-in.
 
-## Use your own repository
+Where it goes depends on who you are:
 
-Fork this repo, then point the store at your fork:
+| You are | Publishing… |
+|---|---|
+| The repo owner | commits straight to `main`. |
+| A collaborator (the owner gave you write access) | commits to your own branch, `user/<your-login>`. The store shows community branches to everyone, marked with your name. |
+| Anyone else | forks the repo to your account, pushes your item there and opens a pull request. Once the owner merges it, it's in the store. |
 
-```bash
-setup-store repo yourname/your-fork
-```
+Publishing the same name again updates the item, and everyone who installed it gets an update.
 
-Or install from it directly: `SETUP_STORE_REPO=yourname/your-fork bash get.sh`.
+## Use your own store
+
+Fork this repo, then point the app at your fork with `setup-store repo yourname/your-fork`. You can also install straight from it with `SETUP_STORE_REPO=yourname/your-fork bash get.sh`.
 
 ## Safety
 
-Installing an item runs its `install.sh` on your computer. Only install from repositories you trust. In the app, **Install script** shows exactly what an item will run.
+Installing an item runs its `install.sh` on your computer, so only use stores you trust. In the app, **Install script** shows exactly what an item will run.

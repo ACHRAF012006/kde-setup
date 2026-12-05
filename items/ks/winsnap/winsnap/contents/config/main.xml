@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="">
+    <entry name="hoverDelay" type="Int"><default>500</default></entry>
+    <entry name="buttonIndex" type="Int"><default>1</default></entry>
+    <entry name="buttonWidth" type="Int"><default>0</default></entry>
+    <entry name="buttonOffset" type="Int"><default>0</default></entry>
+    <entry name="gap" type="Int"><default>8</default></entry>
+    <entry name="restoreOnDrag" type="Bool"><default>true</default></entry>
+    <entry name="showHotspot" type="Bool"><default>false</default></entry>
+  </group>
+</kcfg>

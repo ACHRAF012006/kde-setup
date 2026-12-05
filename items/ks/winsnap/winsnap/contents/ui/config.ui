@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>SnapLayoutsConfig</class>
+ <widget class="QWidget" name="SnapLayoutsConfig">
+  <layout class="QFormLayout" name="form">
+   <item row="0" column="0"><widget class="QLabel"><property name="text"><string>Hover delay (ms):</string></property></widget></item>
+   <item row="0" column="1"><widget class="QSpinBox" name="kcfg_hoverDelay"><property name="minimum"><number>100</number></property><property name="maximum"><number>5000</number></property><property name="singleStep"><number>100</number></property></widget></item>
+   <item row="1" column="0"><widget class="QLabel"><property name="text"><string>Maximize button position (0 = rightmost):</string></property></widget></item>
+   <item row="1" column="1"><widget class="QSpinBox" name="kcfg_buttonIndex"><property name="maximum"><number>6</number></property></widget></item>
+   <item row="2" column="0"><widget class="QLabel"><property name="text"><string>Button width in px (0 = titlebar height):</string></property></widget></item>
+   <item row="2" column="1"><widget class="QSpinBox" name="kcfg_buttonWidth"><property name="maximum"><number>200</number></property></widget></item>
+   <item row="3" column="0"><widget class="QLabel"><property name="text"><string>Extra right offset (px):</string></property></widget></item>
+   <item row="3" column="1"><widget class="QSpinBox" name="kcfg_buttonOffset"><property name="minimum"><number>-100</number></property><property name="maximum"><number>200</number></property></widget></item>
+   <item row="4" column="0"><widget class="QLabel"><property name="text"><string>Gap between snapped windows (px):</string></property></widget></item>
+   <item row="4" column="1"><widget class="QSpinBox" name="kcfg_gap"><property name="maximum"><number>64</number></property></widget></item>
+   <item row="5" column="1"><widget class="QCheckBox" name="kcfg_restoreOnDrag"><property name="text"><string>Restore original size when dragging a snapped window</string></property></widget></item>
+   <item row="6" column="1"><widget class="QCheckBox" name="kcfg_showHotspot"><property name="text"><string>Debug: outline the hover area (for calibration)</string></property></widget></item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

@@ -1,0 +1,9 @@
+{
+  "name": "Clean (Dark & Light)",
+  "description": "Two matching global themes: Willow Blur colours, Papirus icons, Capitaine cursors and the Darkly style, window frames and Plasma theme. Plasma's light/dark switch flips between them.",
+  "icon": "preferences-desktop-theme-global",
+  "version": "1.0",
+  "author": "achref",
+  "license": "GPL-3.0-or-later",
+  "packages": { "pacman": ["papirus-icon-theme", "capitaine-cursors"], "aur": ["darkly"] }
+}

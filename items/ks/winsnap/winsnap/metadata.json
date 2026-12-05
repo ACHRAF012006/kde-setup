@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [ { "Name": "achref" } ],
+        "Category": "Window Management",
+        "Description": "Windows 11 style snap layouts: hover the maximize button to pick where to snap a window",
+        "EnabledByDefault": false,
+        "Icon": "view-split-left-right",
+        "Id": "winsnap",
+        "License": "GPL-3.0+",
+        "Name": "Snap Layouts",
+        "Version": "1.0"
+    },
+    "X-KDE-ConfigModule": "kwin/effects/configs/kcm_kwin4_genericscripted",
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-MainScript": "ui/snaplayouts.qml",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "KPackageStructure": "KWin/Script"
+}

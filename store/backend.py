@@ -1,18 +1,24 @@
 """Setup Store back end: no Qt here, so it also works as a CLI.
 
-Every branch of the store repository (except main) is one item. The part
-before the first "/" is its category: app/, ks/, fx/, theme/, wall/, ...
-Each branch holds a store.json, an install.sh and optionally an uninstall.sh.
+Items live in the repository as folders:  items/<category>/<name>/
+  store.json   name, description, icon, version, author, license, requires, packages
+  install.sh   run as the user from the item folder
+  uninstall.sh optional
+
+Items come from `main` and from community branches `user/<github-login>`.
+Item ids: "ks/winsnap" for main, "@login/ks/thing" for a community branch.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
+import tarfile
+import tempfile
 import time
-import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from configparser import ConfigParser
 from pathlib import Path
 from typing import Callable
 
@@ -29,10 +35,13 @@ CATEGORIES = {
 }
 OTHER = ("Other", "package-x-generic")
 
-CONFIG_FILE = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "setup-store.json"
-DATA_DIR = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "setup-store"
-CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "setup-store"
+HOME = Path.home()
+CONFIG_FILE = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "setup-store.json"
+DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "setup-store"
+CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "setup-store"
 STATE_FILE = DATA_DIR / "installed.json"
+MIRROR = CACHE_DIR / "mirror.git"      # bare copy of the store, for browsing/installing
+WORK = DATA_DIR / "work"               # normal clone, for publishing
 
 Log = Callable[[str], None]
 
@@ -41,6 +50,7 @@ class StoreError(Exception):
     pass
 
 
+# ------------------------------------------------------------------ helpers
 def repo_slug() -> str:
     env = os.environ.get("SETUP_STORE_REPO")
     if env:
@@ -55,15 +65,32 @@ def repo_url(slug: str | None = None) -> str:
     return f"https://github.com/{slug or repo_slug()}.git"
 
 
-def raw_url(sha: str, path: str, slug: str | None = None) -> str:
-    return f"https://raw.githubusercontent.com/{slug or repo_slug()}/{sha}/{path}"
+def category_of(cat: str) -> tuple[str, str]:
+    return CATEGORIES.get(cat, OTHER)
 
 
-def category_of(branch: str) -> tuple[str, str, str]:
-    """-> (key, label, icon)"""
-    key = branch.split("/", 1)[0] if "/" in branch else ""
-    label, icon = CATEGORIES.get(key, OTHER)
-    return (key if key in CATEGORIES else "other"), label, icon
+def _git(*args: str, cwd: Path | None = None, check: bool = True, log: Log | None = None) -> str:
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    if log:
+        log("$ git " + " ".join(args))
+    p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=env)
+    if log and (p.stdout.strip() or p.stderr.strip()):
+        for line in (p.stdout + p.stderr).strip().splitlines():
+            log(line)
+    if check and p.returncode != 0:
+        raise StoreError(f"git {args[0]} failed: {p.stderr.strip() or p.stdout.strip()}")
+    return p.stdout
+
+
+def _run(cmd: list[str], log: Log, cwd: Path | None = None, env: dict | None = None) -> None:
+    log("$ " + " ".join(cmd))
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, bufsize=1)
+    assert proc.stdout
+    for line in proc.stdout:
+        log(line.rstrip("\n"))
+    if proc.wait() != 0:
+        raise StoreError(f"Command failed ({proc.returncode}): {' '.join(cmd)}")
 
 
 # ------------------------------------------------------------------ state
@@ -81,110 +108,117 @@ def save_state(state: dict) -> None:
     tmp.replace(STATE_FILE)
 
 
-# ------------------------------------------------------------------ remote
-def remote_branches() -> dict[str, str]:
-    """branch -> commit sha, using git ls-remote (no API, no rate limit)."""
-    try:
-        out = subprocess.run(
-            ["git", "ls-remote", "--heads", repo_url()],
-            capture_output=True, text=True, timeout=30, check=True,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-        ).stdout
-    except subprocess.CalledProcessError as e:
-        raise StoreError(f"Could not reach {repo_url()}: {e.stderr.strip()}") from e
-    except subprocess.TimeoutExpired as e:
-        raise StoreError(f"Timed out reaching {repo_url()}") from e
-    branches = {}
-    for line in out.splitlines():
-        sha, ref = line.split("\t", 1)
-        name = ref.removeprefix("refs/heads/")
-        if name != "main" and "/" in name:
-            branches[name] = sha
-    return branches
+# ------------------------------------------------------------------ catalog
+def sync_mirror() -> None:
+    """Bring the local bare mirror up to date with main and user/* branches."""
+    if not (MIRROR / "HEAD").exists():
+        MIRROR.parent.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(MIRROR, ignore_errors=True)
+        _git("init", "--quiet", "--bare", str(MIRROR))
+    _git("--git-dir", str(MIRROR), "fetch", "--quiet", "--prune", "--depth", "1", repo_url(),
+         "+refs/heads/main:refs/heads/main", "+refs/heads/user/*:refs/heads/user/*")
 
 
-def fetch_text(url: str, timeout: int = 20) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": "setup-store"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read().decode("utf-8", "replace")
+def _refs() -> list[tuple[str, str]]:
+    """[(ref, source)]: source is "" for main, the login for user/<login>."""
+    out = _git("--git-dir", str(MIRROR), "for-each-ref", "--format=%(refname:short)", "refs/heads")
+    refs = []
+    for ref in out.split():
+        if ref == "main":
+            refs.append((ref, ""))
+        elif ref.startswith("user/"):
+            refs.append((ref, ref.split("/", 1)[1]))
+    return refs
 
 
-def manifest(branch: str, sha: str) -> dict:
-    cache = CACHE_DIR / "manifests" / f"{sha}.json"
-    try:
-        return json.loads(cache.read_text())
-    except (OSError, ValueError):
-        pass
-    try:
-        data = json.loads(fetch_text(raw_url(sha, "store.json")))
-    except Exception:  # unreachable or broken manifest: still list the branch, retry next time
-        return {}
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps(data))
-    return data
+def _item_id(source: str, path: str) -> str:
+    return f"@{source}/{path}" if source else path
+
+
+def _parse_id(item_id: str) -> tuple[str, str]:
+    """-> (ref, item path)"""
+    if item_id.startswith("@"):
+        login, path = item_id[1:].split("/", 1)
+        return f"user/{login}", path
+    return "main", item_id
+
+
+def _extract_asset(ref: str, path: str, tree: str) -> str | None:
+    dest = CACHE_DIR / "assets" / tree / Path(path).name
+    if not dest.exists():
+        p = subprocess.run(["git", "--git-dir", str(MIRROR), "show", f"{ref}:{path}"], capture_output=True)
+        if p.returncode != 0:
+            return None
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(p.stdout)
+    return dest.as_uri()
 
 
 def catalog() -> list[dict]:
-    """All items in the store, merged with local install state."""
-    branches = remote_branches()
+    sync_mirror()
     state = load_state()
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        manifests = dict(zip(branches, pool.map(lambda b: manifest(b, branches[b]), branches)))
-
-    items = []
-    for branch, sha in sorted(branches.items()):
-        m = manifests[branch]
-        key, label, cat_icon = category_of(branch)
-        icon = m.get("icon") or cat_icon
-        if "." in icon:  # a file shipped in the branch
-            icon = raw_url(sha, icon)
-        screenshot = m.get("screenshot", "")
-        inst = state.get(branch)
-        items.append({
-            "branch": branch,
-            "sha": sha,
-            "name": m.get("name") or branch.split("/", 1)[1].replace("-", " ").title(),
-            "description": m.get("description", ""),
-            "icon": icon,
-            "screenshot": raw_url(sha, screenshot) if screenshot else "",
-            "version": str(m.get("version", "")),
-            "author": m.get("author", ""),
-            "license": m.get("license", ""),
-            "homepage": m.get("homepage", ""),
-            "requires": list(m.get("requires", [])),
-            "pacman": list(m.get("packages", {}).get("pacman", [])),
-            "aur": list(m.get("packages", {}).get("aur", [])),
-            "category": key,
-            "categoryLabel": label,
-            "installed": inst is not None,
-            "updateAvailable": inst is not None and inst.get("sha") != sha,
-        })
-    # items installed locally whose branch was deleted from the repo
-    for branch, inst in state.items():
-        if branch not in branches:
-            key, label, cat_icon = category_of(branch)
+    items, seen = [], set()
+    for ref, source in _refs():
+        listing = _git("--git-dir", str(MIRROR), "ls-tree", "-r", "--name-only", ref, "items/", check=False)
+        for f in listing.splitlines():
+            parts = f.split("/")
+            if len(parts) != 4 or parts[3] != "store.json":
+                continue
+            path = f"{parts[1]}/{parts[2]}"
+            iid = _item_id(source, path)
+            tree = _git("--git-dir", str(MIRROR), "rev-parse", f"{ref}:items/{path}").strip()
+            try:
+                m = json.loads(_git("--git-dir", str(MIRROR), "show", f"{ref}:{f}"))
+            except (ValueError, StoreError):
+                m = {}
+            label, cat_icon = category_of(parts[1])
+            icon = m.get("icon") or cat_icon
+            if "." in icon:  # a file in the item folder
+                icon = _extract_asset(ref, f"items/{path}/{icon}", tree) or cat_icon
+            shot = m.get("screenshot", "")
+            if shot:
+                shot = _extract_asset(ref, f"items/{path}/{shot}", tree) or ""
+            inst = state.get(iid)
+            seen.add(iid)
             items.append({
-                "branch": branch, "sha": inst.get("sha", ""), "name": inst.get("name", branch),
+                "id": iid,
+                "path": path,
+                "source": source,
+                "name": m.get("name") or parts[2].replace("-", " ").title(),
+                "description": m.get("description", ""),
+                "icon": icon,
+                "screenshot": shot,
+                "version": str(m.get("version", "")),
+                "author": m.get("author") or source,
+                "license": m.get("license", ""),
+                "homepage": m.get("homepage", ""),
+                "requires": [_item_id(source, r) for r in m.get("requires", [])],
+                "pacman": list(m.get("packages", {}).get("pacman", [])),
+                "aur": list(m.get("packages", {}).get("aur", [])),
+                "category": parts[1] if parts[1] in CATEGORIES else "other",
+                "categoryLabel": label,
+                "community": bool(source),
+                "installed": inst is not None,
+                # installs from the old one-branch-per-item store have no tree id: treat as current
+                "updateAvailable": inst is not None and "tree" in inst and inst["tree"] != tree,
+            })
+    for iid, inst in state.items():
+        if iid not in seen:
+            _, path = _parse_id(iid)
+            cat = path.split("/")[0]
+            label, cat_icon = category_of(cat)
+            items.append({
+                "id": iid, "path": path, "source": "", "name": inst.get("name", iid),
                 "description": "This item was removed from the store.", "icon": cat_icon,
                 "screenshot": "", "version": inst.get("version", ""), "author": "", "license": "",
-                "homepage": "", "requires": [], "pacman": [], "aur": [], "category": key,
-                "categoryLabel": label, "installed": True, "updateAvailable": False,
+                "homepage": "", "requires": [], "pacman": [], "aur": [],
+                "category": cat if cat in CATEGORIES else "other", "categoryLabel": label,
+                "community": iid.startswith("@"), "installed": True, "updateAvailable": False,
             })
     return items
 
 
 # ------------------------------------------------------------------ install
-def _run(cmd: list[str], log: Log, cwd: Path | None = None, env: dict | None = None) -> None:
-    log("$ " + " ".join(cmd))
-    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, bufsize=1)
-    assert proc.stdout
-    for line in proc.stdout:
-        log(line.rstrip("\n"))
-    if proc.wait() != 0:
-        raise StoreError(f"Command failed ({proc.returncode}): {' '.join(cmd)}")
-
-
 def _missing(pkgs: list[str]) -> list[str]:
     return [p for p in pkgs if subprocess.run(["pacman", "-Q", p], capture_output=True).returncode != 0]
 
@@ -194,10 +228,9 @@ def install_packages(pacman: list[str], aur: list[str], log: Log, gui: bool) -> 
         if pacman or aur:
             log(f"!! Not an Arch-based system. Install these yourself: {' '.join(pacman + aur)}")
         return
-    root = ["pkexec"] if gui else ["sudo"]
     need = _missing(pacman)
     if need:
-        _run(root + ["pacman", "-S", "--needed", "--noconfirm", *need], log)
+        _run((["pkexec"] if gui else ["sudo"]) + ["pacman", "-S", "--needed", "--noconfirm", *need], log)
     need = _missing(aur)
     if need:
         helper = shutil.which("paru") or shutil.which("yay")
@@ -210,78 +243,330 @@ def install_packages(pacman: list[str], aur: list[str], log: Log, gui: bool) -> 
         _run(cmd + need, log)
 
 
-def item_dir(branch: str) -> Path:
-    return CACHE_DIR / "items" / branch.replace("/", "__")
+def _item_cache(item_id: str) -> Path:
+    return CACHE_DIR / "items" / item_id.replace("@", "_").replace("/", "__")
 
 
-def fetch_branch(branch: str, log: Log) -> Path:
-    dest = item_dir(branch)
-    if dest.exists():
-        shutil.rmtree(dest)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    _run(["git", "clone", "--quiet", "--depth", "1", "--branch", branch, repo_url(), str(dest)], log)
-    return dest
+def _export(item_id: str) -> tuple[Path, str]:
+    """Extract an item folder from the mirror. -> (folder, tree id)"""
+    ref, path = _parse_id(item_id)
+    tree = _git("--git-dir", str(MIRROR), "rev-parse", f"{ref}:items/{path}", check=False).strip()
+    if not tree:
+        raise StoreError(f"{item_id} is not in the store")
+    dest = _item_cache(item_id)
+    shutil.rmtree(dest, ignore_errors=True)
+    dest.mkdir(parents=True)
+    with tempfile.TemporaryFile() as tmp:
+        subprocess.run(["git", "--git-dir", str(MIRROR), "archive", f"{ref}:items/{path}"], stdout=tmp, check=True)
+        tmp.seek(0)
+        with tarfile.open(fileobj=tmp) as tar:
+            tar.extractall(dest, filter="data")
+    return dest, tree
 
 
-def install(branch: str, log: Log, gui: bool = False, _seen: set | None = None) -> None:
+def install(item_id: str, log: Log, gui: bool = False, _seen: set | None = None) -> None:
     """Install (or update) an item and, first, everything it requires."""
-    seen = _seen if _seen is not None else set()
-    if branch in seen:
+    top = _seen is None
+    seen = set() if top else _seen
+    if item_id in seen:
         return
-    seen.add(branch)
+    seen.add(item_id)
+    if top:
+        sync_mirror()
 
-    src = fetch_branch(branch, log)
+    src, tree = _export(item_id)
     m = json.loads((src / "store.json").read_text()) if (src / "store.json").exists() else {}
-    state = load_state()
+    source = item_id[1:].split("/", 1)[0] if item_id.startswith("@") else ""
 
     for dep in m.get("requires", []):
-        if dep not in state:
-            log(f"── {branch} needs {dep}")
-            install(dep, log, gui, seen)
+        dep_id = _item_id(source, dep)
+        if dep_id not in load_state():
+            log(f"── {item_id} needs {dep_id}")
+            install(dep_id, log, gui, seen)
 
     pkgs = m.get("packages", {})
     install_packages(list(pkgs.get("pacman", [])), list(pkgs.get("aur", [])), log, gui)
 
-    script = src / "install.sh"
-    if not script.exists():
-        raise StoreError(f"{branch} has no install.sh")
-    log(f"── Installing {m.get('name', branch)}")
-    _run(["bash", str(script)], log, cwd=src, env={**os.environ, "STORE_ITEM_DIR": str(src)})
+    if not (src / "install.sh").exists():
+        raise StoreError(f"{item_id} has no install.sh")
+    log(f"── Installing {m.get('name', item_id)}")
+    _run(["bash", str(src / "install.sh")], log, cwd=src, env={**os.environ, "STORE_ITEM_DIR": str(src)})
 
-    sha = subprocess.run(["git", "-C", str(src), "rev-parse", "HEAD"],
-                         capture_output=True, text=True).stdout.strip()
     state = load_state()
-    state[branch] = {"sha": sha, "name": m.get("name", branch), "version": str(m.get("version", "")),
-                     "installed": int(time.time())}
+    state[item_id] = {"tree": tree, "name": m.get("name", item_id), "version": str(m.get("version", "")),
+                      "installed": int(time.time())}
     save_state(state)
-    log(f"✓ {m.get('name', branch)} installed")
+    log(f"✓ {m.get('name', item_id)} installed")
 
 
-def uninstall(branch: str, log: Log) -> None:
+def uninstall(item_id: str, log: Log) -> None:
     state = load_state()
-    if branch not in state:
-        raise StoreError(f"{branch} is not installed")
-    src = item_dir(branch)
-    if not (src / ".git").exists():
+    if item_id not in state:
+        raise StoreError(f"{item_id} is not installed")
+    src: Path | None = _item_cache(item_id)
+    if not (src / "store.json").exists():
         try:
-            src = fetch_branch(branch, log)
-        except StoreError:
+            sync_mirror()
+            src, _ = _export(item_id)
+        except (StoreError, subprocess.CalledProcessError):
             log("!! The item is gone from the store; removing it from the installed list only.")
             src = None
     if src and (src / "uninstall.sh").exists():
-        log(f"── Uninstalling {state[branch].get('name', branch)}")
+        log(f"── Uninstalling {state[item_id].get('name', item_id)}")
         _run(["bash", str(src / "uninstall.sh")], log, cwd=src, env={**os.environ, "STORE_ITEM_DIR": str(src)})
     else:
         log("This item has no uninstall script: its files stay, the store just forgets it.")
-    state.pop(branch, None)
+    state.pop(item_id, None)
     save_state(state)
-    if src and src.exists():
-        shutil.rmtree(src, ignore_errors=True)
     log("✓ Uninstalled")
 
 
-def install_script(branch: str, sha: str) -> str:
+def install_script(item_id: str) -> str:
+    ref, path = _parse_id(item_id)
     try:
-        return fetch_text(raw_url(sha, "install.sh"))
-    except Exception as e:
+        return _git("--git-dir", str(MIRROR), "show", f"{ref}:items/{path}/install.sh")
+    except StoreError as e:
         return f"# Could not load install.sh: {e}"
+
+
+# ================================================================== publishing
+# What can be published, where it lives on this PC, and how to install it.
+KINDS = {
+    "kwin-script": {"label": "KWin script", "category": "ks", "dir": ".local/share/kwin/scripts"},
+    "kwin-effect": {"label": "KWin effect", "category": "fx", "dir": ".local/share/kwin/effects"},
+    "widget": {"label": "Widget (plasmoid)", "category": "widget", "dir": ".local/share/plasma/plasmoids"},
+    "global-theme": {"label": "Global theme", "category": "theme", "dir": ".local/share/plasma/look-and-feel"},
+    "plasma-theme": {"label": "Plasma theme", "category": "theme", "dir": ".local/share/plasma/desktoptheme"},
+    "color-scheme": {"label": "Colour scheme", "category": "theme", "dir": ".local/share/color-schemes"},
+    "icon-theme": {"label": "Icon theme", "category": "theme", "dir": ".local/share/icons"},
+    "cursor-theme": {"label": "Cursor theme", "category": "theme", "dir": ".local/share/icons"},
+    "wallpaper": {"label": "Wallpaper", "category": "wall", "dir": ".local/share/wallpapers"},
+}
+
+
+def _meta_name(folder: Path) -> str:
+    try:
+        return json.loads((folder / "metadata.json").read_text())["KPlugin"]["Name"]
+    except (OSError, ValueError, KeyError):
+        pass
+    for f in ("index.theme", "metadata.desktop"):
+        cp = ConfigParser(interpolation=None, strict=False)
+        try:
+            cp.read(folder / f)
+            for sec in ("Icon Theme", "Desktop Entry"):
+                if cp.has_option(sec, "Name"):
+                    return cp.get(sec, "Name")
+        except Exception:
+            pass
+    return folder.name
+
+
+def _plugin_id(folder: Path) -> str:
+    try:
+        return json.loads((folder / "metadata.json").read_text())["KPlugin"]["Id"]
+    except (OSError, ValueError, KeyError):
+        return folder.name
+
+
+def current_wallpaper() -> Path | None:
+    cfg = HOME / ".config/plasma-org.kde.plasma.desktop-appletsrc"
+    try:
+        for line in cfg.read_text().splitlines():
+            if line.startswith("Image="):
+                p = Path(line[6:].removeprefix("file://").rstrip("/"))
+                if p.exists():
+                    return p
+    except OSError:
+        pass
+    return None
+
+
+def local_sources(kind: str) -> list[dict]:
+    """Things of this kind on this PC that can be published: [{label, path, name}]"""
+    k = KINDS.get(kind)
+    if not k:
+        return []
+    base = HOME / k["dir"]
+    out = []
+    if kind == "color-scheme":
+        return [{"label": f.stem, "path": str(f), "name": f.stem} for f in sorted(base.glob("*.colors"))]
+    if kind == "wallpaper":
+        cur = current_wallpaper()
+        if cur:
+            n = _meta_name(cur) if cur.is_dir() else cur.stem
+            out.append({"label": f"Current wallpaper: {n}", "path": str(cur), "name": n})
+    if base.is_dir():
+        for d in sorted(p for p in base.iterdir() if p.is_dir()):
+            is_cursor = (d / "cursors").is_dir()
+            if kind == "icon-theme" and (is_cursor or not (d / "index.theme").exists()):
+                continue
+            if kind == "cursor-theme" and not is_cursor:
+                continue
+            n = _meta_name(d)
+            if not any(o["path"] == str(d) for o in out):
+                out.append({"label": n, "path": str(d), "name": n})
+    return out
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "item"
+
+
+def _scripts(kind: str, payload: str, plugin_id: str) -> tuple[str, str]:
+    """install.sh / uninstall.sh for a kind. `payload` is the file/folder name inside the item."""
+    head = '#!/usr/bin/env bash\nset -euo pipefail\ncd "$(dirname "$0")"\n'
+    d = KINDS[kind]["dir"]
+    dest = f'"$HOME/{d}/{payload}"'
+    copy = f'mkdir -p "$HOME/{d}"\nrm -rf {dest}\ncp -r "{payload}" {dest}\n'
+    rm = head + f"rm -rf {dest}\n"
+    if kind == "kwin-script":
+        return (head + copy + f"kwriteconfig6 --file kwinrc --group Plugins --key {plugin_id}Enabled true\n"
+                "qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true\n",
+                head + f"kwriteconfig6 --file kwinrc --group Plugins --key {plugin_id}Enabled false\n"
+                "qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true\n"
+                f"rm -rf {dest}\nkwriteconfig6 --file kwinrc --group Plugins --key {plugin_id}Enabled --delete\n")
+    if kind == "kwin-effect":
+        unload = f"qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect {plugin_id} >/dev/null 2>&1 || true\n"
+        return (head + unload + copy + f"kwriteconfig6 --file kwinrc --group Plugins --key {plugin_id}Enabled true\n"
+                f"qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect {plugin_id} >/dev/null 2>&1 || true\n",
+                head + unload + f"kwriteconfig6 --file kwinrc --group Plugins --key {plugin_id}Enabled --delete\n"
+                f"rm -rf {dest}\n")
+    if kind == "widget":
+        return head + copy + 'echo "Installed. Right-click your desktop or panel > Add Widgets to use it."\n', rm
+    if kind == "global-theme":
+        return head + copy + f"plasma-apply-lookandfeel -a {plugin_id}\n", rm
+    if kind == "plasma-theme":
+        return head + copy + f"plasma-apply-desktoptheme {plugin_id}\n", rm
+    if kind == "color-scheme":
+        return head + copy + f'plasma-apply-colorscheme "{Path(payload).stem}"\n', rm
+    if kind == "icon-theme":
+        return head + copy + f'/usr/lib/plasma-changeicons "{payload}"\n', rm
+    if kind == "cursor-theme":
+        return head + copy + f'plasma-apply-cursortheme "{payload}"\n', rm
+    if kind == "wallpaper":
+        return head + copy + f"plasma-apply-wallpaperimage {dest}\n", rm
+    raise StoreError(f"Unknown kind {kind}")
+
+
+def github_status() -> dict:
+    """Who is signed in to GitHub and where publishing would go."""
+    slug = repo_slug()
+    owner = slug.split("/")[0]
+    if not shutil.which("gh"):
+        return {"ready": False, "login": "", "mode": "", "message": "The GitHub CLI (gh) is not installed."}
+    p = subprocess.run(["gh", "api", "user", "--jq", ".login"], capture_output=True, text=True)
+    login = p.stdout.strip()
+    if p.returncode != 0 or not login:
+        return {"ready": False, "login": "", "mode": "", "message": "Not signed in to GitHub."}
+    p = subprocess.run(["gh", "api", f"repos/{slug}", "--jq", ".permissions.push"], capture_output=True, text=True)
+    can_push = p.stdout.strip() == "true"
+    if can_push and login.lower() == owner.lower():
+        return {"ready": True, "login": login, "mode": "main",
+                "message": f"Signed in as {login}. Publishing goes straight into the store (main)."}
+    if can_push:
+        return {"ready": True, "login": login, "mode": "branch",
+                "message": f"Signed in as {login}. Publishing goes to your branch user/{login}."}
+    return {"ready": True, "login": login, "mode": "fork",
+            "message": f"Signed in as {login}. You can't push to {slug}, so publishing copies it to your "
+                       f"account and sends the owner a pull request."}
+
+
+def publish(kind: str, source_path: str, name: str, description: str, version: str, log: Log) -> str:
+    """Package something from this PC as a store item and push it. Returns the item id."""
+    gh = github_status()
+    if not gh["ready"]:
+        raise StoreError(gh["message"])
+    login, mode, slug = gh["login"], gh["mode"], repo_slug()
+    if kind not in KINDS:
+        raise StoreError(f"Unknown kind {kind}")
+    src = Path(source_path)
+    if not src.exists():
+        raise StoreError(f"{src} does not exist")
+    if not name.strip():
+        raise StoreError("Give it a name.")
+    cat = KINDS[kind]["category"]
+    item_name = _slug(name)
+    payload = src.name
+    plugin = _plugin_id(src) if src.is_dir() else src.stem
+
+    # working clone
+    _run(["gh", "auth", "setup-git"], log)
+    if not (WORK / ".git").exists():
+        shutil.rmtree(WORK, ignore_errors=True)
+        WORK.parent.mkdir(parents=True, exist_ok=True)
+        _git("clone", "--quiet", "--filter=blob:none", repo_url(slug), str(WORK), log=log)
+    _git("remote", "set-url", "origin", repo_url(slug), cwd=WORK)
+    _git("fetch", "--quiet", "origin", cwd=WORK, log=log)
+
+    if mode == "main":
+        branch, base = "main", "origin/main"
+    else:
+        branch = f"user/{login}"
+        has_branch = bool(_git("ls-remote", "--heads", "origin", branch, cwd=WORK).strip())
+        base = f"origin/{branch}" if (mode == "branch" and has_branch) else "origin/main"
+    _git("checkout", "--quiet", "--force", "-B", branch, base, cwd=WORK, log=log)
+    if mode == "branch" and base == "origin/main":
+        # a new community branch holds only its owner's items
+        _git("checkout", "--quiet", "--orphan", f"{branch}-new", cwd=WORK)
+        _git("rm", "-rq", "--cached", ".", cwd=WORK, check=False)
+        for p in WORK.iterdir():
+            if p.name != ".git":
+                shutil.rmtree(p) if p.is_dir() else p.unlink()
+        _git("branch", "-M", branch, cwd=WORK)
+
+    dest = WORK / "items" / cat / item_name
+    existing = {}
+    if (dest / "store.json").exists():
+        try:
+            existing = json.loads((dest / "store.json").read_text())
+        except ValueError:
+            pass
+    shutil.rmtree(dest, ignore_errors=True)
+    dest.mkdir(parents=True)
+    if src.is_dir():
+        shutil.copytree(src, dest / payload, symlinks=True)
+    else:
+        shutil.copy2(src, dest / payload)
+    inst, uninst = _scripts(kind, payload, plugin)
+    for fname, body in (("install.sh", inst), ("uninstall.sh", uninst)):
+        (dest / fname).write_text(body)
+        os.chmod(dest / fname, 0o755)
+    manifest = {**existing, "name": name.strip(), "description": description.strip(),
+                "version": version.strip() or existing.get("version", "1.0"),
+                "author": existing.get("author", login)}
+    if kind == "wallpaper":
+        if src.is_dir() and (src / "contents/screenshot.png").exists():
+            manifest["icon"] = f"{payload}/contents/screenshot.png"
+        elif src.is_file():
+            manifest["icon"] = payload
+    manifest.setdefault("icon", CATEGORIES[cat][1])
+    (dest / "store.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+
+    item_path = f"{cat}/{item_name}"
+    item_id = item_path if mode == "main" else f"@{login}/{item_path}"
+    _git("add", "-A", ".", cwd=WORK)
+    if not _git("status", "--porcelain", cwd=WORK).strip():
+        log("Nothing changed: the store already has this exact version.")
+        return item_id
+    verb = "Update" if existing else "Add"
+    title = f"{verb} {item_path}: {name.strip()}"
+    _git("-c", f"user.name={login}", "-c", f"user.email={login}@users.noreply.github.com",
+         "commit", "--quiet", "-m", title, cwd=WORK, log=log)
+
+    if mode == "fork":
+        _run(["gh", "repo", "fork", slug, "--clone=false", "--remote=false"], log)
+        fork_url = f"https://github.com/{login}/{slug.split('/')[1]}.git"
+        _git("push", "--force", fork_url, f"HEAD:refs/heads/{branch}", cwd=WORK, log=log)
+        body = f"{description.strip()}\n\nPublished from Setup Store by @{login}."
+        p = subprocess.run(["gh", "pr", "create", "--repo", slug, "--base", "main",
+                            "--head", f"{login}:{branch}", "--title", title, "--body", body],
+                           capture_output=True, text=True)
+        log((p.stdout + p.stderr).strip())
+        if p.returncode != 0 and "already exists" not in p.stderr:
+            raise StoreError("Pushed to your fork, but could not open the pull request.")
+        log("✓ Pull request sent. The item appears in the store once the owner merges it.")
+        return item_id
+
+    _git("push", "origin", f"HEAD:refs/heads/{branch}", cwd=WORK, log=log)
+    log(f"✓ Published to {branch}. Everyone sees it on their next refresh.")
+    return item_id

@@ -1,0 +1,18 @@
+{
+  "name": "achref's setup",
+  "description": "Everything together: the Clean theme, Snap Layouts, KZones, the Amy Dark and Light wallpaper, JetBrains Mono, blur, wobbly windows when dragging, squash minimize and floating panels.",
+  "icon": "preferences-desktop",
+  "version": "1.1",
+  "author": "achref",
+  "requires": [
+    "theme/clean",
+    "ks/winsnap",
+    "ks/kzones",
+    "wall/amy-dark-light"
+  ],
+  "packages": {
+    "pacman": [
+      "ttf-jetbrains-mono-nerd"
+    ]
+  }
+}

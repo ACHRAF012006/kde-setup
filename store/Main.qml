@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
+import QtQuick.Dialogs as Dialogs
 import org.kde.kirigami as Kirigami
 
 Kirigami.ApplicationWindow {
@@ -11,7 +12,7 @@ Kirigami.ApplicationWindow {
     minimumWidth: 640
     minimumHeight: 420
 
-    property string filter: "all"          // all | installed | updates | <category key>
+    property string filter: "all"          // all | installed | updates | community | <category key>
     property string search: ""
     property var selected: null            // item shown in the details dialog
     property string logText: ""
@@ -19,27 +20,29 @@ Kirigami.ApplicationWindow {
     readonly property var shownItems: store.items.filter(function (i) {
         if (filter === "installed" && !i.installed) return false;
         if (filter === "updates" && !i.updateAvailable) return false;
-        if (filter !== "all" && filter !== "installed" && filter !== "updates" && i.category !== filter) return false;
+        if (filter === "community" && !i.community) return false;
+        if (["all", "installed", "updates", "community"].indexOf(filter) === -1 && i.category !== filter) return false;
         if (search.length === 0) return true;
         const q = search.toLowerCase();
         return i.name.toLowerCase().indexOf(q) !== -1 || i.description.toLowerCase().indexOf(q) !== -1
-            || i.branch.toLowerCase().indexOf(q) !== -1;
+            || i.id.toLowerCase().indexOf(q) !== -1 || i.author.toLowerCase().indexOf(q) !== -1;
     })
     readonly property int updateCount: store.items.filter(i => i.updateAvailable).length
     readonly property int installedCount: store.items.filter(i => i.installed).length
+    readonly property int communityCount: store.items.filter(i => i.community).length
 
     function countIn(key) { return store.items.filter(i => i.category === key).length; }
-    function itemFor(branch) { return store.items.find(i => i.branch === branch) || null; }
+    function itemFor(id) { return store.items.find(i => i.id === id) || null; }
     function openDetails(item) { selected = item; detailsDialog.open(); }
-    function startInstall(item) { logText = ""; logDialog.open(); store.install(item.branch); }
-    function startUninstall(item) { logText = ""; logDialog.open(); store.uninstall(item.branch); }
+    function startInstall(item) { logText = ""; logDialog.open(); store.install(item.id); }
+    function startUninstall(item) { logText = ""; logDialog.open(); store.uninstall(item.id); }
 
     Connections {
         target: store
         function onLogLine(line) { root.logText += line + "\n"; }
         function onErrorOccurred(msg) { errorBanner.text = msg; errorBanner.visible = true; }
-        function onItemsChanged() { if (root.selected) root.selected = root.itemFor(root.selected.branch); }
-        function onScriptLoaded(branch, text) { scriptDialog.text = text; }
+        function onItemsChanged() { if (root.selected) root.selected = root.itemFor(root.selected.id); }
+        function onScriptLoaded(id, text) { scriptDialog.text = text; }
     }
 
     pageStack.initialPage: Kirigami.Page {
@@ -52,6 +55,11 @@ Kirigami.ApplicationWindow {
                 text: "Refresh"
                 enabled: !store.loading
                 onTriggered: store.refresh()
+            },
+            Kirigami.Action {
+                icon.name: "cloud-upload"
+                text: "Publish"
+                onTriggered: publishDialog.open()
             },
             Kirigami.Action {
                 icon.name: "internet-services"
@@ -97,6 +105,7 @@ Kirigami.ApplicationWindow {
                     Kirigami.ListSectionHeader { text: "Library"; Layout.fillWidth: true }
                     SideEntry { key: "installed"; label: "Installed"; iconName: "checkmark"; count: root.installedCount }
                     SideEntry { key: "updates"; label: "Updates"; iconName: "update-none"; count: root.updateCount; highlightCount: root.updateCount > 0 }
+                    SideEntry { key: "community"; label: "Community"; iconName: "system-users"; count: root.communityCount; visible: root.communityCount > 0 }
 
                     Item { Layout.fillHeight: true }
 
@@ -132,7 +141,7 @@ Kirigami.ApplicationWindow {
                     Layout.margins: Kirigami.Units.smallSpacing
                     visible: store.job !== "" && !logDialog.visible
                     type: Kirigami.MessageType.Information
-                    text: "Installing " + store.job + "…"
+                    text: (store.job === "publish" ? "Publishing" : "Working on " + store.job) + "…"
                     actions: Kirigami.Action { text: "Show log"; icon.name: "view-list-text"; onTriggered: logDialog.open() }
                 }
 
@@ -150,6 +159,16 @@ Kirigami.ApplicationWindow {
                         topMargin: Kirigami.Units.largeSpacing
                         leftMargin: 0
 
+                        Kirigami.PlaceholderMessage {
+                            anchors.centerIn: parent
+                            width: parent.width - Kirigami.Units.gridUnit * 4
+                            visible: root.shownItems.length === 0
+                            icon.name: store.loading ? "view-refresh" : "edit-none"
+                            text: store.loading ? "Scanning the store…"
+                                 : root.filter === "updates" ? "Everything is up to date"
+                                 : root.search ? "Nothing matches “" + root.search + "”" : "Nothing here yet"
+                        }
+
                         delegate: Item {
                             id: cell
                             required property var modelData
@@ -165,15 +184,6 @@ Kirigami.ApplicationWindow {
                     }
                 }
 
-                Kirigami.PlaceholderMessage {
-                    Layout.alignment: Qt.AlignCenter
-                    Layout.bottomMargin: parent.height / 3
-                    visible: root.shownItems.length === 0
-                    icon.name: store.loading ? "view-refresh" : "edit-none"
-                    text: store.loading ? "Scanning the store…"
-                         : root.filter === "updates" ? "Everything is up to date"
-                         : root.search ? "Nothing matches “" + root.search + "”" : "Nothing here yet"
-                }
             }
         }
     }
@@ -207,7 +217,7 @@ Kirigami.ApplicationWindow {
     component ActionButton: QQC2.Button {
         readonly property var app: QQC2.ApplicationWindow.window
         property var item
-        readonly property bool working: store.job === (item ? item.branch : "")
+        readonly property bool working: store.job === (item ? item.id : "")
         enabled: item && store.job === ""
         icon.name: working ? "" : item.updateAvailable ? "update-none" : item.installed ? "edit-delete" : "download"
         text: working ? "Working…" : item.updateAvailable ? "Update" : item.installed ? "Uninstall" : "Install"
@@ -245,7 +255,7 @@ Kirigami.ApplicationWindow {
                     }
                 }
                 QQC2.Label {
-                    text: card.item.categoryLabel + (card.item.version ? "  ·  " + card.item.version : "")
+                    text: [card.item.categoryLabel, card.item.version, card.item.community ? "by " + card.item.author : ""].filter(s => s).join("  ·  ")
                     opacity: 0.6
                     font: Kirigami.Theme.smallFont
                 }
@@ -271,12 +281,12 @@ Kirigami.ApplicationWindow {
         padding: Kirigami.Units.largeSpacing * 2
         standardButtons: Kirigami.Dialog.NoButton
 
-        readonly property var it: root.selected || ({ branch: "", sha: "", homepage: "", installed: false, updateAvailable: false })
+        readonly property var it: root.selected || ({ id: "", homepage: "", installed: false, updateAvailable: false })
 
         customFooterActions: [
             Kirigami.Action {
                 text: "Install script"; icon.name: "text-x-script"
-                onTriggered: { scriptDialog.text = "Loading…"; scriptDialog.open(); store.loadScript(detailsDialog.it.branch, detailsDialog.it.sha); }
+                onTriggered: { scriptDialog.text = "Loading…"; scriptDialog.open(); store.loadScript(detailsDialog.it.id); }
             },
             Kirigami.Action {
                 text: "Website"; icon.name: "internet-services"
@@ -358,8 +368,8 @@ Kirigami.ApplicationWindow {
                     wrapMode: Text.WordWrap
                 }
                 QQC2.Label {
-                    Kirigami.FormData.label: "Branch:"
-                    text: root.selected ? root.selected.branch : ""
+                    Kirigami.FormData.label: "From:"
+                    text: root.selected ? (root.selected.source ? "user/" + root.selected.source : "main") + "  ·  " + root.selected.path : ""
                     font.family: "monospace"
                 }
             }
@@ -368,7 +378,7 @@ Kirigami.ApplicationWindow {
 
     Kirigami.Dialog {
         id: logDialog
-        title: store.job ? "Installing…" : "Done"
+        title: store.job ? "Working…" : "Done"
         preferredWidth: Kirigami.Units.gridUnit * 36
         preferredHeight: Kirigami.Units.gridUnit * 24
         standardButtons: store.job ? Kirigami.Dialog.NoButton : Kirigami.Dialog.Close
@@ -382,6 +392,122 @@ Kirigami.ApplicationWindow {
                 wrapMode: Text.WrapAnywhere
                 background: null
                 onTextChanged: cursorPosition = length
+            }
+        }
+    }
+
+    Kirigami.Dialog {
+        id: publishDialog
+        objectName: "publishDialog"
+        title: "Publish to the store"
+        preferredWidth: Kirigami.Units.gridUnit * 32
+        padding: Kirigami.Units.largeSpacing * 2
+        standardButtons: Kirigami.Dialog.NoButton
+        property var srcList: []
+
+        function reloadSources() {
+            srcList = store.sources(kindBox.currentValue);
+            sourceBox.currentIndex = srcList.length ? 0 : -1;
+            nameField.text = srcList.length ? srcList[0].name : "";
+        }
+        onOpened: { store.checkGithub(); reloadSources(); }
+
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Sign in to GitHub"; icon.name: "im-user"
+                visible: !store.github.ready
+                onTriggered: store.signIn()
+            },
+            Kirigami.Action {
+                text: "Check again"; icon.name: "view-refresh"
+                visible: !store.github.ready
+                onTriggered: store.checkGithub()
+            },
+            Kirigami.Action {
+                text: store.github.mode === "fork" ? "Send pull request" : "Publish"
+                icon.name: "cloud-upload"
+                enabled: store.github.ready && store.job === "" && sourceBox.currentIndex >= 0 && nameField.text.trim() !== ""
+                onTriggered: {
+                    const src = publishDialog.srcList[sourceBox.currentIndex];
+                    root.logText = "";
+                    publishDialog.close();
+                    logDialog.open();
+                    store.publish(kindBox.currentValue, src.path, nameField.text, descField.text, versionField.text);
+                }
+            }
+        ]
+
+        ColumnLayout {
+            spacing: Kirigami.Units.largeSpacing
+
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 28
+                visible: true
+                type: store.github.ready ? Kirigami.MessageType.Information : Kirigami.MessageType.Warning
+                text: store.github.message
+            }
+
+            Kirigami.FormLayout {
+                Layout.fillWidth: true
+
+                QQC2.ComboBox {
+                    id: kindBox
+                    Kirigami.FormData.label: "Type:"
+                    model: store.kinds
+                    textRole: "label"
+                    valueRole: "key"
+                    onActivated: publishDialog.reloadSources()
+                }
+                RowLayout {
+                    Kirigami.FormData.label: "What:"
+                    QQC2.ComboBox {
+                        id: sourceBox
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 16
+                        model: publishDialog.srcList
+                        textRole: "label"
+                        enabled: publishDialog.srcList.length > 0
+                        displayText: publishDialog.srcList.length ? currentText : "Nothing of this type found"
+                        onActivated: nameField.text = publishDialog.srcList[currentIndex].name
+                    }
+                    QQC2.Button {
+                        visible: kindBox.currentValue === "wallpaper"
+                        icon.name: "document-open"
+                        text: "Image…"
+                        onClicked: imagePicker.open()
+                    }
+                }
+                QQC2.TextField {
+                    id: nameField
+                    Kirigami.FormData.label: "Name:"
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 16
+                }
+                QQC2.TextArea {
+                    id: descField
+                    Kirigami.FormData.label: "Description:"
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 16
+                    Layout.preferredHeight: Kirigami.Units.gridUnit * 4
+                    wrapMode: Text.WordWrap
+                    placeholderText: "What it is and what it does"
+                }
+                QQC2.TextField {
+                    id: versionField
+                    Kirigami.FormData.label: "Version:"
+                    placeholderText: "1.0"
+                }
+            }
+        }
+
+        Dialogs.FileDialog {
+            id: imagePicker
+            title: "Choose a wallpaper image"
+            nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.avif)"]
+            onAccepted: {
+                const path = decodeURIComponent(selectedFile.toString().replace("file://", ""));
+                const base = path.split("/").pop();
+                publishDialog.srcList = [{ label: base, path: path, name: base.replace(/\.[^.]+$/, "") }].concat(publishDialog.srcList);
+                sourceBox.currentIndex = 0;
+                nameField.text = publishDialog.srcList[0].name;
             }
         }
     }

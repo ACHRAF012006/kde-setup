@@ -1,0 +1,7 @@
+{
+  "name": "achref's panels",
+  "description": "My panel and widget layout: a floating panel on each of two monitors with launcher, pager, task manager, tray and clock. Replaces your current panels; plasmashell restarts.",
+  "icon": "configure-toolbars",
+  "version": "1.0",
+  "author": "achref"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Snap Transition",
+  "description": "Smooth glide animation when Snap Layouts moves a window into a zone.",
+  "icon": "preferences-system-windows-effect",
+  "version": "1.1",
+  "author": "achref",
+  "license": "GPL-3.0-or-later"
+}
