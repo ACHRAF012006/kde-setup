@@ -3,8 +3,10 @@
   setup-store                        open the app
   setup-store list                   everything in the store (✓ installed, ↑ update available)
   setup-store install <id>...        install items (and what they need), e.g. ks/winsnap
+  setup-store install --all          install everything not installed yet, update the rest
   setup-store remove <id>...         uninstall items
   setup-store update                 update everything installed
+  setup-store self-update            update the Setup Store app itself
   setup-store sources <kind>         things on this PC you can publish
   setup-store publish <kind> <path> <name> [description] [version]
                                      package something from this PC and push it to the store
@@ -31,6 +33,12 @@ def main(argv: list[str]) -> int:
                 for i in (i for i in items if i["categoryLabel"] == cat):
                     mark = "↑" if i["updateAvailable"] else ("✓" if i["installed"] else " ")
                     print(f"  {mark} {i['id']:<28} {i['name']}  {i['version']}")
+        elif cmd == "install" and args == ["--all"]:
+            todo = [i["id"] for i in backend.catalog() if not i["installed"] or i["updateAvailable"]]
+            if not todo:
+                print("Everything is installed and up to date.")
+            else:
+                backend.install_all(todo, print)
         elif cmd == "install" and args:
             for i in args:
                 backend.install(i, print)
@@ -43,6 +51,8 @@ def main(argv: list[str]) -> int:
                 print("Everything is up to date.")
             for i in todo:
                 backend.install(i, print)
+        elif cmd == "self-update":
+            backend.self_update(print)
         elif cmd == "sources" and args:
             for s in backend.local_sources(args[0]):
                 print(f"{s['label']}\n    {s['path']}")

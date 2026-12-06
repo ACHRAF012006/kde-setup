@@ -20,7 +20,10 @@ else
 fi
 
 if [[ -d "$APP/.git" ]]; then
-    git -C "$APP" pull --quiet --ff-only
+    # already installed: jump straight to the newest version (works on old shallow copies too)
+    echo ":: Updating Setup Store"
+    git -C "$APP" fetch --quiet --depth 1 "https://github.com/$REPO.git" main
+    git -C "$APP" reset --quiet --hard FETCH_HEAD
 else
     rm -rf "$APP"
     git clone --quiet --depth 1 --branch main "https://github.com/$REPO.git" "$APP"
@@ -32,7 +35,10 @@ mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.config"
 cat > "$HOME/.local/bin/setup-store" <<LAUNCHER
 #!/usr/bin/env bash
 # keep the store app itself up to date (quietly, never blocks for long)
-timeout 5 git -C "$APP" pull --quiet --ff-only >/dev/null 2>&1 || true
+if timeout 5 git -C "$APP" fetch --quiet --depth 1 origin main >/dev/null 2>&1 \\
+   && [[ -z "\$(git -C "$APP" status --porcelain --untracked-files=no)" ]]; then
+    git -C "$APP" reset --quiet --hard FETCH_HEAD
+fi
 PYTHONPATH="$APP" exec python3 -m store "\$@"
 LAUNCHER
 chmod +x "$HOME/.local/bin/setup-store"
@@ -51,4 +57,4 @@ DESKTOP
 update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
 
 echo ":: Done. Open \"Setup Store\" from your app launcher, or run: setup-store"
-echo "   Command line: setup-store list | install <item> | remove <item> | update"
+echo "   Command line: setup-store list | install <item> | remove <item> | update | self-update"

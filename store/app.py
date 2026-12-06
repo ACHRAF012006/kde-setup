@@ -29,6 +29,9 @@ class Store(QObject):
     _loadFailed = pyqtSignal(str)
     _jobDone = pyqtSignal(str, bool, str)
     _githubReady = pyqtSignal(dict)
+    _appUpdateReady = pyqtSignal(dict)
+    appUpdateChanged = pyqtSignal()
+    restartReady = pyqtSignal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -40,6 +43,10 @@ class Store(QObject):
         self._loadFailed.connect(self._onLoadFailed)
         self._jobDone.connect(self._onJobDone)
         self._githubReady.connect(self._onGithub)
+        self._appUpdate: dict = {"available": False, "checking": False, "current": backend.app_version(),
+                                 "latest": "", "message": ""}
+        self._appUpdateReady.connect(self._onAppUpdate)
+        self.restart_requested = False
 
     # ---------------------------------------------------------- properties
     @pyqtProperty("QVariantList", notify=itemsChanged)
@@ -70,6 +77,45 @@ class Store(QObject):
     @pyqtProperty("QVariantMap", notify=githubChanged)
     def github(self) -> dict:
         return self._github
+
+    @pyqtProperty("QVariantMap", notify=appUpdateChanged)
+    def appUpdate(self) -> dict:
+        return self._appUpdate
+
+    # ---------------------------------------------------------- the app itself
+    @pyqtSlot()
+    def checkAppUpdate(self) -> None:
+        if self._appUpdate.get("checking"):
+            return
+        self._appUpdate = {**self._appUpdate, "checking": True}
+        self.appUpdateChanged.emit()
+
+        def work() -> None:
+            try:
+                status = backend.app_update_status()
+            except Exception as e:
+                status = {"available": False, "message": f"Couldn't check for app updates: {e}"}
+            self._appUpdateReady.emit(status)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _onAppUpdate(self, status: dict) -> None:
+        self._appUpdate = {**self._appUpdate, **status, "checking": False}
+        self.appUpdateChanged.emit()
+
+    @pyqtSlot()
+    def selfUpdate(self) -> None:
+        def work(log) -> None:
+            if backend.self_update(log):
+                log("Restarting Setup Store…")
+                self.restartReady.emit()
+
+        self._start("self-update", work)
+
+    @pyqtSlot()
+    def restart(self) -> None:
+        self.restart_requested = True
+        QApplication.instance().quit()
 
     # ---------------------------------------------------------- catalog
     @pyqtSlot()
@@ -128,6 +174,12 @@ class Store(QObject):
     def install(self, item_id: str) -> None:
         self._start(item_id, lambda log: backend.install(item_id, log, gui=True))
 
+    @pyqtSlot("QStringList")
+    def installAll(self, item_ids: list) -> None:
+        ids = list(item_ids)
+        if ids:
+            self._start("all", lambda log: backend.install_all(ids, log, gui=True))
+
     @pyqtSlot(str)
     def uninstall(self, item_id: str) -> None:
         self._start(item_id, lambda log: backend.uninstall(item_id, log))
@@ -185,4 +237,10 @@ def main() -> int:
         return 1
     store.refresh()
     store.checkGithub()
-    return app.exec()
+    store.checkAppUpdate()
+    code = app.exec()
+    if store.restart_requested:
+        # start the updated code in place of this process
+        os.execve(sys.executable, [sys.executable, "-m", "store"],
+                  {**os.environ, "PYTHONPATH": str(backend.APP_DIR)})
+    return code

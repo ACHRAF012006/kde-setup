@@ -10,13 +10,23 @@ curl -fsSL https://raw.githubusercontent.com/ACHRAF012006/kde-setup/main/get.sh 
 
 Then open **Setup Store** from your app launcher. It needs an Arch-based distro (CachyOS, Arch, EndeavourOS). The installer adds `git`, `python-pyqt6`, `kirigami` and `github-cli` if they're missing.
 
+### Update
+
+The app updates itself: it shows **Update app** when there's a new version, and also grabs the newest one each time you open it. To update an older copy by hand (any version):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ACHRAF012006/kde-setup/main/update.sh | bash
+```
+
 From a terminal:
 
 ```bash
 setup-store list                 # ✓ installed, ↑ update available
 setup-store install ks/winsnap   # installs it and whatever it needs
+setup-store install --all        # everything in the store
 setup-store remove ks/winsnap
 setup-store update
+setup-store self-update          # update the app itself (the app also has a button)
 setup-store publish wallpaper ~/Pictures/sunset.jpg "Sunset" "Warm evening sky"
 ```
 

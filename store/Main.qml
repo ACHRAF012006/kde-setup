@@ -16,6 +16,7 @@ Kirigami.ApplicationWindow {
     property string search: ""
     property var selected: null            // item shown in the details dialog
     property string logText: ""
+    property bool manualAppCheck: false
 
     readonly property var shownItems: store.items.filter(function (i) {
         if (filter === "installed" && !i.installed) return false;
@@ -36,6 +37,9 @@ Kirigami.ApplicationWindow {
     function openDetails(item) { selected = item; detailsDialog.open(); }
     function startInstall(item) { logText = ""; logDialog.open(); store.install(item.id); }
     function startUninstall(item) { logText = ""; logDialog.open(); store.uninstall(item.id); }
+    // everything in the current view that isn't installed yet or has an update
+    readonly property var pendingItems: shownItems.filter(i => !i.installed || i.updateAvailable)
+    function startInstallAll() { logText = ""; logDialog.open(); store.installAll(pendingItems.map(i => i.id)); }
 
     Connections {
         target: store
@@ -43,7 +47,18 @@ Kirigami.ApplicationWindow {
         function onErrorOccurred(msg) { errorBanner.text = msg; errorBanner.visible = true; }
         function onItemsChanged() { if (root.selected) root.selected = root.itemFor(root.selected.id); }
         function onScriptLoaded(id, text) { scriptDialog.text = text; }
+        function onRestartReady() { restartTimer.start(); }
+        function onAppUpdateChanged() {
+            if (root.manualAppCheck && !store.appUpdate.checking) {
+                root.manualAppCheck = false;
+                if (!store.appUpdate.available) root.showPassiveNotification(store.appUpdate.message);
+            }
+        }
     }
+
+    function startSelfUpdate() { logText = ""; logDialog.open(); store.selfUpdate(); }
+
+    Timer { id: restartTimer; interval: 1500; onTriggered: store.restart() }
 
     pageStack.initialPage: Kirigami.Page {
         title: "Setup Store"
@@ -57,9 +72,24 @@ Kirigami.ApplicationWindow {
                 onTriggered: store.refresh()
             },
             Kirigami.Action {
+                icon.name: "download"
+                text: root.pendingItems.length ? "Download all (" + root.pendingItems.length + ")" : "Download all"
+                tooltip: "Install everything shown that isn't installed yet, and update the rest"
+                enabled: store.job === "" && !store.loading && root.pendingItems.length > 0
+                onTriggered: downloadAllDialog.open()
+            },
+            Kirigami.Action {
                 icon.name: "cloud-upload"
                 text: "Publish"
                 onTriggered: publishDialog.open()
+            },
+            Kirigami.Action {
+                icon.name: store.appUpdate.available ? "update-high" : "system-software-update"
+                text: store.appUpdate.available ? "Update app" : "Check for app update"
+                tooltip: store.appUpdate.message || ("Setup Store " + store.appUpdate.current)
+                displayHint: store.appUpdate.available ? Kirigami.DisplayHint.KeepVisible : Kirigami.DisplayHint.AlwaysHide
+                enabled: store.job === "" && !store.appUpdate.checking
+                onTriggered: store.appUpdate.available ? root.startSelfUpdate() : (root.manualAppCheck = true, store.checkAppUpdate())
             },
             Kirigami.Action {
                 icon.name: "internet-services"
@@ -112,7 +142,7 @@ Kirigami.ApplicationWindow {
                     QQC2.Label {
                         Layout.fillWidth: true
                         Layout.margins: Kirigami.Units.smallSpacing
-                        text: store.repo
+                        text: store.repo + (store.appUpdate.current ? "  ·  " + store.appUpdate.current : "")
                         opacity: 0.6
                         font: Kirigami.Theme.smallFont
                         elide: Text.ElideMiddle
@@ -139,9 +169,32 @@ Kirigami.ApplicationWindow {
                 Kirigami.InlineMessage {
                     Layout.fillWidth: true
                     Layout.margins: Kirigami.Units.smallSpacing
+                    visible: store.appUpdate.available && store.job !== "self-update"
+                    type: Kirigami.MessageType.Positive
+                    text: "A new version of Setup Store is available. " + store.appUpdate.message
+                    actions: Kirigami.Action {
+                        text: "Update and restart"; icon.name: "update-high"
+                        enabled: store.job === ""
+                        onTriggered: root.startSelfUpdate()
+                    }
+                }
+
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    Layout.margins: Kirigami.Units.smallSpacing
+                    visible: !store.appUpdate.available && !store.appUpdate.checking && store.appUpdate.message !== ""
+                             && store.appUpdate.message !== "Setup Store is up to date." && store.job === ""
+                    type: Kirigami.MessageType.Warning
+                    text: store.appUpdate.message
+                    showCloseButton: true
+                }
+
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    Layout.margins: Kirigami.Units.smallSpacing
                     visible: store.job !== "" && !logDialog.visible
                     type: Kirigami.MessageType.Information
-                    text: (store.job === "publish" ? "Publishing" : "Working on " + store.job) + "…"
+                    text: (store.job === "publish" ? "Publishing" : store.job === "all" ? "Downloading everything" : store.job === "self-update" ? "Updating Setup Store" : "Working on " + store.job) + "…"
                     actions: Kirigami.Action { text: "Show log"; icon.name: "view-list-text"; onTriggered: logDialog.open() }
                 }
 
@@ -510,6 +563,16 @@ Kirigami.ApplicationWindow {
                 nameField.text = publishDialog.srcList[0].name;
             }
         }
+    }
+
+    Kirigami.PromptDialog {
+        id: downloadAllDialog
+        title: "Download all?"
+        subtitle: "This installs or updates " + root.pendingItems.length + " item"
+                  + (root.pendingItems.length === 1 ? "" : "s") + " and runs each one's install script:\n\n"
+                  + root.pendingItems.map(i => "• " + i.name).join("\n")
+        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+        onAccepted: root.startInstallAll()
     }
 
     Kirigami.Dialog {

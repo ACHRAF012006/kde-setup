@@ -108,6 +108,53 @@ def save_state(state: dict) -> None:
     tmp.replace(STATE_FILE)
 
 
+# ------------------------------------------------------------------ the app itself
+APP_DIR = Path(__file__).resolve().parent.parent   # the git clone get.sh made
+
+
+def _app_git(*args: str, check: bool = True) -> str:
+    return _git(*args, cwd=APP_DIR, check=check)
+
+
+def app_version() -> str:
+    return _app_git("rev-parse", "--short", "HEAD", check=False).strip()
+
+
+def app_update_status() -> dict:
+    """Fetch the newest app from the store's main branch. -> {available, current, latest, message}"""
+    if not (APP_DIR / ".git").exists():
+        return {"available": False, "current": "", "latest": "",
+                "message": "This copy of Setup Store wasn't installed with git, so it can't update itself."}
+    _app_git("fetch", "--quiet", "--depth", "1", repo_url(), "main")
+    current = _app_git("rev-parse", "HEAD").strip()
+    latest = _app_git("rev-parse", "FETCH_HEAD").strip()
+    subject = _app_git("log", "-1", "--format=%s", "FETCH_HEAD", check=False).strip()
+    available = current != latest
+    return {"available": available, "current": current[:7], "latest": latest[:7],
+            "message": f"New version {latest[:7]}: {subject}" if available else "Setup Store is up to date."}
+
+
+def self_update(log: Log) -> bool:
+    """Update the app to the newest main. -> True if something changed (restart needed)."""
+    status = app_update_status()
+    if not status["available"]:
+        log(status["message"])
+        return False
+    if _app_git("status", "--porcelain", "--untracked-files=no").strip():
+        raise StoreError(f"{APP_DIR} has local changes, so it won't be updated. Commit or discard them first.")
+    log(f"── Updating Setup Store {status['current']} → {status['latest']}")
+    _app_git("merge", "--quiet", "--ff-only", "FETCH_HEAD", check=False)
+    if _app_git("rev-parse", "HEAD").strip()[:7] != status["latest"]:
+        # get.sh makes a shallow clone, where git can't always prove a fast-forward:
+        # move straight to the new commit (the tree is clean, so nothing is lost).
+        # A full clone (someone's working copy) is never reset.
+        if _app_git("rev-parse", "--is-shallow-repository").strip() != "true":
+            raise StoreError(f"{APP_DIR} can't be fast-forwarded to main. Update it with git yourself.")
+        _app_git("reset", "--quiet", "--hard", "FETCH_HEAD")
+    log(f"✓ Setup Store updated to {status['latest']}")
+    return True
+
+
 # ------------------------------------------------------------------ catalog
 def sync_mirror() -> None:
     """Bring the local bare mirror up to date with main and user/* branches."""
@@ -297,6 +344,23 @@ def install(item_id: str, log: Log, gui: bool = False, _seen: set | None = None)
                       "installed": int(time.time())}
     save_state(state)
     log(f"✓ {m.get('name', item_id)} installed")
+
+
+def install_all(item_ids: list[str], log: Log, gui: bool = False) -> None:
+    """Install (or update) several items one after another; one failure doesn't stop the rest."""
+    sync_mirror()
+    seen: set = set()
+    failed: list[str] = []
+    for n, item_id in enumerate(item_ids, 1):
+        log(f"━━ [{n}/{len(item_ids)}] {item_id}")
+        try:
+            install(item_id, log, gui, seen)
+        except Exception as e:
+            log(f"✗ {item_id}: {e}")
+            failed.append(item_id)
+    if failed:
+        raise StoreError(f"{len(failed)} of {len(item_ids)} failed: {', '.join(failed)}")
+    log(f"✓ All {len(item_ids)} done")
 
 
 def uninstall(item_id: str, log: Log) -> None:
