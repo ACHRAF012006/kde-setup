@@ -1,7 +1,8 @@
 {
   "name": "KDE Story Blue Splash",
-  "description": "Blue login splash screen by l4k1 (GPLv3, github.com/L4ki/KDE-Story-Blue-Plasma-Themes)",
+  "description": "Blue login splash screen by l4k1, from github.com/L4ki/KDE-Story-Blue-Plasma-Themes",
   "version": "1.0",
-  "author": "ACHRAF012006",
-  "icon": "KDE-Story-Blue-Splash-6/contents/previews/splash.png"
+  "author": "l4k1",
+  "icon": "KDE-Story-Blue-Splash-6/contents/previews/splash.png",
+  "license": "GPL-3.0"
 }
