@@ -10,7 +10,7 @@
                                      package something from this PC and push it to the store
   setup-store repo [owner/name]      show or change the store repository
 
-kinds: kwin-script kwin-effect widget global-theme plasma-theme color-scheme
+kinds: kwin-script kwin-effect widget global-theme splash plasma-theme color-scheme
        icon-theme cursor-theme wallpaper
 """
 from __future__ import annotations

@@ -336,6 +336,7 @@ KINDS = {
     "kwin-effect": {"label": "KWin effect", "category": "fx", "dir": ".local/share/kwin/effects"},
     "widget": {"label": "Widget (plasmoid)", "category": "widget", "dir": ".local/share/plasma/plasmoids"},
     "global-theme": {"label": "Global theme", "category": "theme", "dir": ".local/share/plasma/look-and-feel"},
+    "splash": {"label": "Splash screen", "category": "theme", "dir": ".local/share/plasma/look-and-feel"},
     "plasma-theme": {"label": "Plasma theme", "category": "theme", "dir": ".local/share/plasma/desktoptheme"},
     "color-scheme": {"label": "Colour scheme", "category": "theme", "dir": ".local/share/color-schemes"},
     "icon-theme": {"label": "Icon theme", "category": "theme", "dir": ".local/share/icons"},
@@ -403,6 +404,11 @@ def local_sources(kind: str) -> list[dict]:
                 continue
             if kind == "cursor-theme" and not is_cursor:
                 continue
+            has_splash = (d / "contents/splash").is_dir()
+            if kind == "splash" and not has_splash:
+                continue
+            if kind == "global-theme" and has_splash and not (d / "contents/defaults").exists():
+                continue   # a splash screen on its own, not a global theme
             n = _meta_name(d)
             if not any(o["path"] == str(d) for o in out):
                 out.append({"label": n, "path": str(d), "name": n})
@@ -436,6 +442,12 @@ def _scripts(kind: str, payload: str, plugin_id: str) -> tuple[str, str]:
         return head + copy + 'echo "Installed. Right-click your desktop or panel > Add Widgets to use it."\n', rm
     if kind == "global-theme":
         return head + copy + f"plasma-apply-lookandfeel -a {plugin_id}\n", rm
+    if kind == "splash":
+        ks = "kwriteconfig6 --file ksplashrc --group KSplash --key"
+        return (head + copy + f"{ks} Engine KSplashQML\n{ks} Theme {plugin_id}\n"
+                'echo "Splash screen set. You will see it at your next login."\n',
+                head + f'if [ "$(kreadconfig6 --file ksplashrc --group KSplash --key Theme)" = "{plugin_id}" ]; then\n'
+                f"  {ks} Theme org.kde.breeze.desktop\nfi\nrm -rf {dest}\n")
     if kind == "plasma-theme":
         return head + copy + f"plasma-apply-desktoptheme {plugin_id}\n", rm
     if kind == "color-scheme":
@@ -537,6 +549,8 @@ def publish(kind: str, source_path: str, name: str, description: str, version: s
     manifest = {**existing, "name": name.strip(), "description": description.strip(),
                 "version": version.strip() or existing.get("version", "1.0"),
                 "author": existing.get("author", login)}
+    if kind == "splash" and (src / "contents/previews/splash.png").exists():
+        manifest["icon"] = f"{payload}/contents/previews/splash.png"
     if kind == "wallpaper":
         if src.is_dir() and (src / "contents/screenshot.png").exists():
             manifest["icon"] = f"{payload}/contents/screenshot.png"

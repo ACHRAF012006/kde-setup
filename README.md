@@ -37,14 +37,14 @@ items/<category>/<name>/
 | `app` | Apps |
 | `ks` | KWin Scripts |
 | `fx` | Effects |
-| `theme` | Themes: global themes, colour schemes, Plasma themes, icons, cursors |
+| `theme` | Themes: global themes, splash screens, colour schemes, Plasma themes, icons, cursors |
 | `widget` | Widgets |
 | `wall` | Wallpapers |
 | `setup` | Setups: bundles of other items plus settings |
 
 ## Publishing
 
-Click **Publish** in the app, pick the type (KWin script, effect, widget, global theme, Plasma theme, colour scheme, icons, cursors or wallpaper), pick it from the list of things on your PC, and give it a name. The app writes `store.json`, `install.sh` and `uninstall.sh` for you. The first time, **Sign in to GitHub** opens a terminal for a one-time browser sign-in.
+Click **Publish** in the app, pick the type (KWin script, effect, widget, global theme, splash screen, Plasma theme, colour scheme, icons, cursors or wallpaper), pick it from the list of things on your PC, and give it a name. The app writes `store.json`, `install.sh` and `uninstall.sh` for you. The first time, **Sign in to GitHub** opens a terminal for a one-time browser sign-in.
 
 Where it goes depends on who you are:
 
