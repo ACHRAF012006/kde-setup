@@ -1,0 +1,54 @@
+# Installed by the kde-setup "Terminal setup" item.
+"$schema" = 'https://starship.rs/config-schema.json'
+
+add_newline = true
+format = """
+$os$directory$git_branch$git_status$python$nodejs$rust$cmd_duration
+$character"""
+
+[os]
+disabled = false
+style = "bold cyan"
+format = "[$symbol]($style) "
+
+[os.symbols]
+Arch = "\uf303"
+CachyOS = "\uf303"
+Linux = "\uf17c"
+
+[directory]
+style = "bold blue"
+truncation_length = 3
+truncate_to_repo = true
+read_only = " \U000f033e"
+
+[git_branch]
+symbol = "\ue725 "
+style = "bold purple"
+format = "[$symbol$branch]($style) "
+
+[git_status]
+style = "bold yellow"
+format = "([$all_status$ahead_behind]($style) )"
+
+[python]
+symbol = "\ue73c "
+format = "[$symbol($version )]($style)"
+
+[nodejs]
+symbol = "\ue718 "
+format = "[$symbol($version )]($style)"
+
+[rust]
+symbol = "\ue7a8 "
+format = "[$symbol($version )]($style)"
+
+[cmd_duration]
+min_time = 2000
+style = "bold yellow"
+format = "took [$duration]($style) "
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"
+vimcmd_symbol = "[❮](bold green)"

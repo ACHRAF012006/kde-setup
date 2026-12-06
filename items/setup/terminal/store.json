@@ -1,0 +1,19 @@
+{
+  "name": "Terminal setup",
+  "description": "A nicer terminal: fish with the fastfetch greeting and autosuggestions, the Starship prompt, eza and bat, and JetBrains Mono Nerd Font in Alacritty. It adds its own files and never replaces your fish config.",
+  "icon": "utilities-terminal",
+  "version": "1.0",
+  "author": "achref",
+  "license": "MIT",
+  "requires": [],
+  "packages": {
+    "pacman": [
+      "fish",
+      "fastfetch",
+      "starship",
+      "eza",
+      "bat",
+      "ttf-jetbrains-mono-nerd"
+    ]
+  }
+}
