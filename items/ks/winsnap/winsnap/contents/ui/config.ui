@@ -15,6 +15,19 @@
    <item row="4" column="1"><widget class="QSpinBox" name="kcfg_gap"><property name="maximum"><number>64</number></property></widget></item>
    <item row="5" column="1"><widget class="QCheckBox" name="kcfg_restoreOnDrag"><property name="text"><string>Restore original size when dragging a snapped window</string></property></widget></item>
    <item row="6" column="1"><widget class="QCheckBox" name="kcfg_showHotspot"><property name="text"><string>Debug: outline the hover area (for calibration)</string></property></widget></item>
+   <item row="7" column="0"><widget class="QLabel"><property name="text"><string>&lt;b&gt;Apps with their own titlebar&lt;/b&gt; (Discord, Brave, Chrome...)</string></property></widget></item>
+   <item row="8" column="1"><widget class="QCheckBox" name="kcfg_csdEnabled"><property name="text"><string>Enable snap hover for apps that draw their own titlebar</string></property></widget></item>
+   <item row="9" column="1"><widget class="QCheckBox" name="kcfg_csdAllApps"><property name="text"><string>Also use the defaults below for apps without a preset</string></property></widget></item>
+   <item row="10" column="0"><widget class="QLabel"><property name="text"><string>Default titlebar height (px):</string></property></widget></item>
+   <item row="10" column="1"><widget class="QSpinBox" name="kcfg_csdTitleHeight"><property name="minimum"><number>12</number></property><property name="maximum"><number>120</number></property></widget></item>
+   <item row="11" column="0"><widget class="QLabel"><property name="text"><string>Default button width (px):</string></property></widget></item>
+   <item row="11" column="1"><widget class="QSpinBox" name="kcfg_csdButtonWidth"><property name="minimum"><number>12</number></property><property name="maximum"><number>120</number></property></widget></item>
+   <item row="12" column="0"><widget class="QLabel"><property name="text"><string>Default maximize button position (0 = rightmost):</string></property></widget></item>
+   <item row="12" column="1"><widget class="QSpinBox" name="kcfg_csdButtonIndex"><property name="minimum"><number>0</number></property><property name="maximum"><number>6</number></property></widget></item>
+   <item row="13" column="0"><widget class="QLabel"><property name="text"><string>Default extra right offset (px):</string></property></widget></item>
+   <item row="13" column="1"><widget class="QSpinBox" name="kcfg_csdButtonOffset"><property name="minimum"><number>-100</number></property><property name="maximum"><number>300</number></property></widget></item>
+   <item row="14" column="0"><widget class="QLabel"><property name="text"><string>Per-app overrides:</string></property></widget></item>
+   <item row="14" column="1"><widget class="QLineEdit" name="kcfg_csdApps"><property name="placeholderText"><string>discord=36,40,1,0; brave-browser=40,46,1,0</string></property><property name="toolTip"><string>window class=titlebar height,button width,button position,right offset; separate apps with ;</string></property></widget></item>
   </layout>
  </widget>
  <resources/>

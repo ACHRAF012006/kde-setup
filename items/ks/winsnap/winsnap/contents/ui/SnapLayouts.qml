@@ -38,8 +38,52 @@ Item {
             buttonOffset: KWin.readConfig("buttonOffset", 0),
             gap: KWin.readConfig("gap", 8),
             restoreOnDrag: KWin.readConfig("restoreOnDrag", true),
-            showHotspot: KWin.readConfig("showHotspot", false)
+            showHotspot: KWin.readConfig("showHotspot", false),
+            csdEnabled: KWin.readConfig("csdEnabled", true),
+            csdAllApps: KWin.readConfig("csdAllApps", true),
+            csdTitleHeight: KWin.readConfig("csdTitleHeight", 36),
+            csdButtonWidth: KWin.readConfig("csdButtonWidth", 44),
+            csdButtonIndex: KWin.readConfig("csdButtonIndex", 1),
+            csdButtonOffset: KWin.readConfig("csdButtonOffset", 0),
+            csdProfiles: parseProfiles(KWin.readConfig("csdApps", ""))
         };
+    }
+
+    // Apps that draw their own titlebar (client-side decorations): Electron, Chromium, GTK...
+    // Values: title bar height, button width, button index (0 = rightmost), extra right offset.
+    readonly property var builtinCsdProfiles: ({
+        "discord":        { h: 36, w: 40, i: 1, o: 0 },
+        "vesktop":        { h: 36, w: 40, i: 1, o: 0 },
+        "brave-browser":  { h: 40, w: 46, i: 1, o: 0 },
+        "chromium":       { h: 40, w: 46, i: 1, o: 0 },
+        "google-chrome":  { h: 40, w: 46, i: 1, o: 0 },
+        "microsoft-edge": { h: 40, w: 46, i: 1, o: 0 },
+        "vivaldi-stable": { h: 40, w: 46, i: 1, o: 0 },
+        "code":           { h: 36, w: 46, i: 1, o: 0 },
+        "spotify":        { h: 36, w: 40, i: 1, o: 0 },
+        "obsidian":       { h: 36, w: 46, i: 1, o: 0 }
+    })
+
+    // "discord=36,40,1,0; brave-browser=40,46,1,0" -> { discord: {h,w,i,o}, ... }
+    function parseProfiles(s) {
+        const out = {};
+        String(s || "").split(/[;\n]/).forEach(function (entry) {
+            const m = entry.split("=");
+            if (m.length !== 2) return;
+            const key = m[0].trim().toLowerCase();
+            const v = m[1].split(",").map(function (n) { return parseInt(n.trim(), 10); });
+            if (!key || isNaN(v[0])) return;
+            out[key] = { h: v[0], w: isNaN(v[1]) ? v[0] : v[1], i: isNaN(v[2]) ? 1 : v[2], o: isNaN(v[3]) ? 0 : v[3] };
+        });
+        return out;
+    }
+    function csdProfileFor(w) {
+        const keys = [String(w.resourceClass || "").toLowerCase(), String(w.resourceName || "").toLowerCase(),
+                      String(w.desktopFileName || "").toLowerCase()];
+        for (const k of keys) if (k && cfg.csdProfiles[k]) return cfg.csdProfiles[k];
+        for (const k of keys) if (k && builtinCsdProfiles[k]) return builtinCsdProfiles[k];
+        if (!cfg.csdAllApps) return null;
+        return { h: cfg.csdTitleHeight, w: cfg.csdButtonWidth, i: cfg.csdButtonIndex, o: cfg.csdButtonOffset };
     }
 
     // ---------- geometry helpers ----------
@@ -57,10 +101,16 @@ Item {
         if (w.activities && w.activities.length > 0 && w.activities.indexOf(Workspace.currentActivity) === -1) return false;
         return true;
     }
+    function isTransient(w) {
+        return w.tooltip || w.popupMenu || w.dropdownMenu || w.comboBox || w.onScreenDisplay
+            || w.notification || w.criticalNotification || w.dndIcon || w.outline || w.popupWindow
+            || w.resourceClass === "kwin_wayland" || w.caption === "Snap Layouts";
+    }
     function windowAt(p) {
         const order = Workspace.stackingOrder;
         for (let i = order.length - 1; i >= 0; i--) {
             const w = order[i];
+            if (isTransient(w)) continue;   // tooltips, menus, OSDs (incl. our own popups)
             if (isVisibleHere(w) && contains(w.frameGeometry, p)) return w;
         }
         return null;
@@ -70,7 +120,14 @@ Item {
         if (!w || !w.normalWindow || !w.resizeable || !w.moveable || w.fullScreen) return null;
         const f = w.frameGeometry, c = w.clientGeometry;
         const titleH = c.y - f.y;
-        if (titleH < 12) return null;               // no server-side titlebar
+        if (titleH < 12) {
+            // no KDE titlebar: the app draws its own buttons at the top-right of its window
+            if (!cfg.csdEnabled || w.specialWindow) return null;
+            const p = csdProfileFor(w);
+            if (!p || f.width < p.w * 4 || f.height < p.h * 3) return null;
+            const r = c.x + c.width - p.o - p.i * p.w;
+            return Qt.rect(r - p.w, c.y, p.w, p.h);
+        }
         const rightBorder = (f.x + f.width) - (c.x + c.width);
         const bw = cfg.buttonWidth > 0 ? cfg.buttonWidth : titleH;
         const right = f.x + f.width - rightBorder - cfg.buttonOffset - cfg.buttonIndex * bw;
@@ -100,7 +157,8 @@ Item {
 
         if (hs && contains(hs, p)) {
             hotspot = hs;
-            if (hoverWindow !== w) { hoverWindow = w; hoverTimer.restart(); }
+            // (re)arm whenever the cursor is on the button and nothing is pending
+            if (hoverWindow !== w || !hoverTimer.running) { hoverWindow = w; hoverTimer.restart(); }
         } else {
             hoverWindow = null;
             hoverTimer.stop();
@@ -211,8 +269,11 @@ Item {
             const w = root.hoverWindow;
             if (w && !w.deleted && !w.move && !w.resize && root.contains(root.hotspot, Workspace.cursorPos))
                 root.openPopup(w, root.hotspot, false);
+            else if (w && !w.deleted && root.contains(root.hotspot, Workspace.cursorPos))
+                retryTimer.start();   // still hovering (e.g. window was busy): try again shortly
         }
     }
+    Timer { id: retryTimer; interval: 100; onTriggered: if (!popup.visible) root.trackCursor() }
     Timer { id: closeTimer; interval: 350; onTriggered: root.closePopup() }
     Timer { id: shortcutTimeout; interval: 6000; onTriggered: if (!root.cursorEnteredPopup) root.closePopup() }
 
@@ -304,7 +365,7 @@ Item {
             NumberAnimation { target: popup; property: "opacity"; to: 0; duration: 120; easing.type: Easing.InCubic }
             NumberAnimation { target: popupContent; property: "scale"; to: 0.96; duration: 120; easing.type: Easing.InCubic }
         }
-        ScriptAction { script: { popup.visible = false; root.closing = false; } }
+        ScriptAction { script: { popup.visible = false; root.closing = false; root.trackCursor(); } }
     }
 
     // calibration outline (enable "showHotspot" in the script settings)
