@@ -13,7 +13,7 @@ format = "[$symbol]($style) "
 
 [os.symbols]
 Arch = "\uf303"
-CachyOS = "\uf303"
+CachyOS = "\uf385"
 Linux = "\uf17c"
 
 [directory]
