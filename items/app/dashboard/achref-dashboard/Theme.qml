@@ -5,8 +5,8 @@ import Quickshell
 // Colours and sizes from achref's "Clean" theme (Willow Dark Blur + Darkly).
 Singleton {
     readonly property color bg: Qt.rgba(25 / 255, 25 / 255, 25 / 255, 0.80)
-    // the closed island: same colour as the taskbar (#191919), see-through
-    readonly property color island: Qt.rgba(25 / 255, 25 / 255, 25 / 255, 0.55)
+    // the closed notch: a bit darker than the taskbar (#191919) so it stands out, slightly see-through
+    readonly property color island: Qt.rgba(12 / 255, 12 / 255, 12 / 255, 0.88)
     readonly property color card: Qt.rgba(1, 1, 1, 0.045)
     readonly property color cardHover: Qt.rgba(1, 1, 1, 0.08)
     readonly property color border: Qt.rgba(1, 1, 1, 0.08)
