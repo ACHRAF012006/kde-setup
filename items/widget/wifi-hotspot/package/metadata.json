@@ -1,0 +1,20 @@
+{
+    "KPlugin": {
+        "Id": "org.achrefa.hotspot",
+        "Name": "Wi-Fi Hotspot",
+        "Description": "Share your Wi-Fi connection as a hotspot while staying connected, from the system tray",
+        "Icon": "network-wireless-hotspot",
+        "Category": "System Information",
+        "Authors": [
+            {
+                "Name": "achrefa"
+            }
+        ],
+        "License": "GPL-2.0+",
+        "Version": "1.0.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

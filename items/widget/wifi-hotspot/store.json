@@ -1,0 +1,10 @@
+{
+  "name": "Wi-Fi Hotspot",
+  "description": "Share your Wi-Fi as a hotspot while staying connected to it, from the system tray. Plasma's own hotspot button disconnects you; this one doesn't. Shows band and channel, connected devices, and lets you change the name and password. Uses Wi-Fi 6 or 5 when your card supports it. After adding it to the tray, click Finish Setup once (asks for your password).",
+  "icon": "network-wireless-hotspot",
+  "version": "1.0.0",
+  "author": "achref",
+  "license": "GPL-2.0-or-later",
+  "requires": [],
+  "packages": { "pacman": ["iw"], "aur": ["linux-wifi-hotspot"] }
+}

@@ -1,0 +1,22 @@
+#!/bin/bash
+# Root helper for the Hotspot applet: saves name + password into /etc/create_ap.conf
+# and restarts the hotspot if it is running. Called through pkexec.
+set -euo pipefail
+conf=/etc/create_ap.conf
+ssid=${1-}; pass=${2-}
+bad='[\\$`"'"'"'[:cntrl:]]'
+if (( ${#ssid} < 1 || ${#ssid} > 32 )); then echo "Name must be 1-32 characters" >&2; exit 2; fi
+if (( ${#pass} < 8 || ${#pass} > 63 )); then echo "Password must be 8-63 characters" >&2; exit 3; fi
+if [[ $ssid =~ $bad || $pass =~ $bad ]]; then echo "Quotes, backslashes and \$ are not allowed" >&2; exit 4; fi
+if [[ $ssid != "${ssid#[[:space:]]}" || $ssid != "${ssid%[[:space:]]}" ]]; then echo "Name cannot start or end with a space" >&2; exit 5; fi
+tmp=$(mktemp)
+while IFS= read -r line; do
+  case $line in
+    SSID=*)       printf 'SSID=%s\n' "$ssid" ;;
+    PASSPHRASE=*) printf 'PASSPHRASE=%s\n' "$pass" ;;
+    *)            printf '%s\n' "$line" ;;
+  esac
+done < "$conf" > "$tmp"
+install -m 600 -o root -g root "$tmp" "$conf"
+rm -f "$tmp"
+systemctl try-restart create_ap.service
