@@ -48,6 +48,7 @@ Item {
             // ---- cover
             AlbumArt {
                 id: coverArt
+                clickToRaise: true
                 width: 220; height: 220
                 anchors.verticalCenter: parent.verticalCenter
                 radius: Theme.radius

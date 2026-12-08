@@ -129,7 +129,7 @@ class Desktop:
                 + (4 if md.get("xesam:title") else 0) + (2 if md.get("xesam:artist") else 0) + (2 if md.get("mpris:artUrl") else 0)
             if score > best_score:
                 best_score = score
-                best = {"name": name, "obj": obj, "trackid": md.get("mpris:trackid"),
+                best = {"name": name, "obj": obj, "trackid": self.dbus.ObjectPath(str(md.get("mpris:trackid") or "/org/mpris/MediaPlayer2/TrackList/NoTrack")),
                         "length": length / 1e6, "position": int(props.get("Position", 0)) / 1e6}
         return best
 

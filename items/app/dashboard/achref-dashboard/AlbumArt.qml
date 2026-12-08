@@ -5,6 +5,7 @@ import QtQuick.Effects
 Item {
     id: art
     property real radius: Theme.radiusSmall
+    property bool clickToRaise: false     // click brings the playing app to the front
 
     Rectangle {
         anchors.fill: parent
@@ -35,4 +36,19 @@ Item {
         visible: false
         Rectangle { anchors.fill: parent; radius: art.radius }
     }
+
+    MouseArea {
+        id: raiseArea
+        anchors.fill: parent
+        enabled: art.clickToRaise && Media.canRaise
+        hoverEnabled: true
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: Media.raise()
+    }
+    // a gentle lift on hover, like a button
+    states: State {
+        when: raiseArea.enabled && raiseArea.containsMouse
+        PropertyChanges { art.scale: raiseArea.pressed ? 0.97 : 1.04 }
+    }
+    transitions: Transition { NumberAnimation { property: "scale"; duration: Theme.animFast; easing.type: Easing.OutCubic } }
 }

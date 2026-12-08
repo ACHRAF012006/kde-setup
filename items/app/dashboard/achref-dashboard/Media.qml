@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Mpris
 
 // The media player the dashboard shows: the one playing, else the last one used.
@@ -50,6 +51,33 @@ Singleton {
         const h = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60
         return (h > 0 ? h + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(ss).padStart(2, "0")
     }
+
+    // bring the playing app to the front (browsers: also switches to the tab).
+    // If this player can't, use a duplicate of the same song that can (see `players`).
+    readonly property bool canRaise: hasPlayer
+    function raise() {
+        if (!hasPlayer) return
+        const target = player.canRaise ? player : Mpris.players.values.find(o => o.canRaise && sameMedia(o, player))
+        if (target) target.raise()      // the browser switches to the right tab
+        // On Wayland an app may not bring itself forward (it only "wants attention"),
+        // so ask KWin to activate its window: the one showing this song, else any of the app's.
+        const entry = (player.desktopEntry || (target ? target.desktopEntry : "") || player.identity || "").toLowerCase()
+        const js = "const entry = " + JSON.stringify(entry) + ", title = " + JSON.stringify((player.trackTitle || "").toLowerCase()) + ";\n" +
+            "const mine = workspace.windowList().filter(w => w.normalWindow && entry && (" +
+            "(w.desktopFileName || '').toLowerCase().includes(entry) || (w.resourceClass || '').toLowerCase().includes(entry)));\n" +
+            "const win = mine.find(w => title && w.caption.toLowerCase().includes(title)) || mine[0];\n" +
+            "if (win) { win.minimized = false; workspace.activeWindow = win; }\n"
+        activate.command = ["sh", "-c",
+            "f=$(mktemp --suffix=.js) && printf '%s' \"$1\" > \"$f\" && " +
+            "qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript achref-raise >/dev/null 2>&1; " +
+            "id=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript \"$f\" achref-raise) && " +
+            "qdbus6 org.kde.KWin /Scripting/Script$id org.kde.kwin.Script.run; " +
+            "sleep 0.5; qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript achref-raise >/dev/null; rm -f \"$f\"",
+            "sh", js]
+        activate.running = true
+        Ui.closeRequested()
+    }
+    Process { id: activate }
 
     function toggle() { if (hasPlayer && player.canTogglePlaying) player.togglePlaying() }
     function next() { if (hasPlayer && player.canGoNext) player.next() }

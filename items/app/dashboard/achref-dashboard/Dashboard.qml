@@ -54,6 +54,10 @@ PanelWindow {
             settled = false
         }
     }
+    Connections {
+        target: Ui
+        function onCloseRequested() { win.open = false }
+    }
     Timer { id: reveal; interval: 110; onTriggered: win.contentShown = true }
     Timer { id: settle; interval: win.growMs; onTriggered: win.settled = true }
 

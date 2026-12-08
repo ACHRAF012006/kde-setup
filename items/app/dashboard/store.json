@@ -3,7 +3,7 @@
   "description": "A small notch at the top centre of the screen, like a dynamic island: it shows the time, or the playing song's spinning cover and music beats. Hover it and it grows into a full dashboard: the time flies into the big clock, or it opens straight onto the Media tab. Dashboard tab: greeting, clock, quick toggles (Wi-Fi, Bluetooth, Hotspot, Lock, Sleep, Power), media with the current lyric line, calendar, weather with a 3-day forecast and resource rings. Media tab: album art, seek bar, controls and synced lyrics (from LRCLIB). Performance tab: CPU and temperature graphs, memory, storage, network and battery. Matches the Clean theme. Starts with your session.",
   "icon": "view-app-grid-symbolic",
   "screenshot": "screenshot.png",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],

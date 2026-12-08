@@ -38,7 +38,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         spacing: 12
-        AlbumArt { width: 60; height: 60 }
+        AlbumArt { width: 60; height: 60; clickToRaise: true }
         Column {
             width: parent.width - 72
             anchors.verticalCenter: parent.verticalCenter
