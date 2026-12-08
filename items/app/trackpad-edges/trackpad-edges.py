@@ -4,6 +4,7 @@
   right edge, slide up/down  -> volume
   left edge,  slide up/down  -> screen brightness
   bottom edge, slide sideways -> scrub the playing media (full width = 20% of its length)
+  three-finger tap            -> turn the edge gestures off / on
 
 How: the real touchpad is grabbed and every event is copied to a virtual touchpad with the
 same name and ids, so libinput/KWin see a normal touchpad with your usual settings. A touch
@@ -14,6 +15,7 @@ Settings (optional): ~/.config/trackpad-edges.json, see DEFAULTS below.
 """
 import json
 import math
+import select
 import os
 import shutil
 import subprocess
@@ -60,6 +62,8 @@ def load_config():
 
 # ---------------------------------------------------------------------------- desktop side
 class Desktop:
+    # Note: proxies use introspect=False. Without an event loop python-dbus never finishes its
+    # introspection, and "ignore_reply" calls made meanwhile are queued forever (never sent).
     def __init__(self):
         import dbus
         self.dbus = dbus
@@ -68,7 +72,7 @@ class Desktop:
 
     def _osd(self, method, *args):
         try:
-            osd = self.bus.get_object("org.kde.plasmashell", "/org/kde/osdService")
+            osd = self.bus.get_object("org.kde.plasmashell", "/org/kde/osdService", introspect=False)
             getattr(osd, method)(*args, dbus_interface="org.kde.osdService", ignore_reply=True)
         except Exception as ex:
             log("osd:", ex)
@@ -99,7 +103,7 @@ class Desktop:
     # ---- brightness (PowerDevil; it shows its own popup)
     def adjust_brightness(self, delta):
         try:
-            sb = self.bus.get_object("org.kde.ScreenBrightness", "/org/kde/ScreenBrightness")
+            sb = self.bus.get_object("org.kde.ScreenBrightness", "/org/kde/ScreenBrightness", introspect=False)
             sb.AdjustBrightnessRatio(self.dbus.Double(delta), self.dbus.UInt32(0),
                                      dbus_interface="org.kde.ScreenBrightness", ignore_reply=True)
         except Exception as ex:
@@ -113,7 +117,7 @@ class Desktop:
             if not str(name).startswith("org.mpris.MediaPlayer2."):
                 continue
             try:
-                obj = self.bus.get_object(name, "/org/mpris/MediaPlayer2")
+                obj = self.bus.get_object(name, "/org/mpris/MediaPlayer2", introspect=False)
                 props = obj.GetAll("org.mpris.MediaPlayer2.Player", dbus_interface="org.freedesktop.DBus.Properties")
             except Exception:
                 continue
@@ -144,6 +148,24 @@ def fmt(sec):
     sec = max(0, int(sec))
     h, m, s = sec // 3600, sec % 3600 // 60, sec % 60
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "trackpad-edges-off")
+
+
+def read_enabled():
+    return not os.path.exists(STATE)
+
+
+def write_enabled(on):
+    try:
+        if on:
+            os.remove(STATE)
+        else:
+            os.makedirs(os.path.dirname(STATE), exist_ok=True)
+            open(STATE, "w").close()
+    except OSError:
+        pass
 
 
 # ---------------------------------------------------------------------------- gestures
@@ -259,12 +281,20 @@ class Filter:
         self.touching = False
         self.fingers = 0
         self.clicked = False
-        self.mode = "pass"        # pass | pending | gesture
+        self.mode = "pass"        # pass | pending | gesture | three
         self.buffer = []
         self.zones = set()
         self.start = (0, 0)
         self.t0 = 0.0
         self.gesture = None
+        self.enabled = read_enabled()
+        self.touch_t0 = 0.0         # when the current touch began (first finger)
+        self.three_start = (0, 0)
+        self.release_at = None      # pending synthetic release after a swallowed 3-finger tap
+        # what libinput has seen, so a swallowed touch can be released cleanly
+        self.fwd_slot = 0
+        self.fwd_ids = {}           # slot -> tracking id
+        self.fwd_keys = {}          # BTN_TOUCH / BTN_TOOL_* -> 0/1
 
     def zones_at(self, x, y):
         left_mm = (x - self.ax.min) * self.mmx
@@ -281,8 +311,37 @@ class Filter:
 
     def forward(self, frame):
         for ev in frame:
+            if ev.type == E.EV_ABS and ev.code == E.ABS_MT_SLOT:
+                self.fwd_slot = ev.value
+            elif ev.type == E.EV_ABS and ev.code == E.ABS_MT_TRACKING_ID:
+                if ev.value < 0:
+                    self.fwd_ids.pop(self.fwd_slot, None)
+                else:
+                    self.fwd_ids[self.fwd_slot] = ev.value
+            elif ev.type == E.EV_KEY and (ev.code == E.BTN_TOUCH or ev.code in FINGER_TOOLS):
+                self.fwd_keys[ev.code] = ev.value
             self.ui.write_event(ev)
         self.ui.syn()
+
+    def release_all(self):
+        """Lift every finger libinput still thinks is down (after swallowing the rest of a touch)."""
+        self.release_at = None
+        for slot in list(self.fwd_ids):
+            self.ui.write(E.EV_ABS, E.ABS_MT_SLOT, slot)
+            self.ui.write(E.EV_ABS, E.ABS_MT_TRACKING_ID, -1)
+        self.fwd_ids.clear()
+        for code, val in list(self.fwd_keys.items()):
+            if val:
+                self.ui.write(E.EV_KEY, code, 0)
+                self.fwd_keys[code] = 0
+        self.ui.syn()
+
+    def toggle(self):
+        self.enabled = not self.enabled
+        write_enabled(self.enabled)
+        self.desk.show_text("input-touchpad" if self.enabled else "touchpad-disabled",
+                            "Trackpad edges on" if self.enabled else "Trackpad edges off")
+        log("enabled:", self.enabled)
 
     def replay(self):
         for f in self.buffer:
@@ -294,7 +353,10 @@ class Filter:
         return (self.x - self.start[0]) * self.mmx, (self.y - self.start[1]) * self.mmy
 
     def frame(self, frame):
+        if self.release_at is not None:
+            self.release_all()          # a new touch arrived before the delayed release: send it now
         was_touching = self.touching
+        prev_fingers = self.fingers
         for ev in frame:
             if ev.type == E.EV_ABS:
                 if ev.code == E.ABS_X:
@@ -312,8 +374,30 @@ class Filter:
                 elif ev.code == E.BTN_LEFT:
                     self.clicked = ev.value != 0
 
+        if self.touching and not was_touching:
+            self.touch_t0 = time.monotonic()
+
+        if self.mode == "three":
+            self.buffer.append(frame)
+            moved = math.hypot((self.x - self.three_start[0]) * self.mmx, (self.y - self.three_start[1]) * self.mmy)
+            quick = time.monotonic() - self.touch_t0 < 0.35
+            if not self.touching and quick and moved < 3:
+                # a three-finger tap: toggle, and hide it from libinput (no middle-click paste).
+                # libinput saw the first finger(s) go down; release them once its tap timeout
+                # (180 ms) has passed, so they don't turn into a click either.
+                self.buffer, self.mode = [], "pass"
+                self.toggle()
+                self.release_at = max(time.monotonic(), self.touch_t0 + 0.26)
+                return
+            if moved >= 3 or self.fingers > 3 or self.clicked or not quick or not self.touching:
+                self.replay()           # a 3-finger swipe or a long press: give it to libinput
+            return
+
         if self.mode == "pass":
-            if self.touching and not was_touching and self.fingers <= 1 and not self.clicked:
+            if self.touching and self.fingers == 3 and prev_fingers < 3 and not self.clicked:
+                self.mode, self.buffer, self.three_start = "three", [frame], (self.x, self.y)
+                return
+            if self.enabled and self.touching and not was_touching and self.fingers <= 1 and not self.clicked:
                 self.zones = self.zones_at(self.x, self.y)
                 if self.zones:
                     self.mode, self.buffer, self.start = "pending", [frame], (self.x, self.y)
@@ -362,14 +446,21 @@ class Filter:
         self.dev.grab()
         frame = []
         try:
-            for ev in self.dev.read_loop():
-                if ev.type == E.EV_SYN and ev.code == E.SYN_REPORT:
-                    self.frame(frame)
-                    frame = []
-                elif ev.type == E.EV_SYN and ev.code == E.SYN_DROPPED:
-                    frame = []
-                else:
-                    frame.append(ev)
+            while True:
+                timeout = None if self.release_at is None else max(0.0, self.release_at - time.monotonic())
+                ready, _, _ = select.select([self.dev.fd], [], [], timeout)
+                if self.release_at is not None and time.monotonic() >= self.release_at:
+                    self.release_all()
+                if not ready:
+                    continue
+                for ev in self.dev.read():
+                    if ev.type == E.EV_SYN and ev.code == E.SYN_REPORT:
+                        self.frame(frame)
+                        frame = []
+                    elif ev.type == E.EV_SYN and ev.code == E.SYN_DROPPED:
+                        frame = []
+                    else:
+                        frame.append(ev)
         finally:
             try:
                 self.dev.ungrab()

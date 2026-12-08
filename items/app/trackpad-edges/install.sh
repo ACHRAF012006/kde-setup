@@ -11,5 +11,6 @@ systemctl --user enable trackpad-edges.service >/dev/null 2>&1
 systemctl --user restart trackpad-edges.service
 echo "Trackpad Edges installed and running."
 echo "  Right edge, slide up/down: volume.  Left edge: brightness.  Bottom edge, slide sideways: scrub media."
+echo "  Three-finger tap: turn the edge gestures off or on."
 echo "The first time, a notification asks you to Finish setup (one password prompt) so it can read the touchpad."
 echo "Settings: ~/.config/trackpad-edges.json (see the top of $dest/trackpad-edges.py)."
