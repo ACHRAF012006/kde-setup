@@ -69,6 +69,42 @@ class Desktop:
         self.dbus = dbus
         self.bus = dbus.SessionBus()
         self._proc = None
+        self._popup_proc = None
+        self._popup_pending = None
+        self.notch = False
+
+    # ---- pop-ups: the Notch's notch when it runs (it hides Plasma's), else Plasma's
+    def check_notch(self):
+        """Called at the start of each gesture: is the dashboard there to show our pop-ups?"""
+        self.notch = False
+        if shutil.which("qs"):
+            try:
+                out = subprocess.run(["qs", "-c", "achref-dashboard", "ipc", "show"],
+                                     capture_output=True, text=True, timeout=1).stdout
+                self.notch = "function popup(" in out
+            except Exception:
+                pass
+
+    def popup(self, kind, title, detail="", value=-1.0, value_text="", final=False):
+        """One notch pop-up; while the last one is still being sent, keep only the newest."""
+        args = ["qs", "-c", "achref-dashboard", "ipc", "call", "dashboard", "popup",
+                kind, title, detail, f"{value:.3f}", value_text]
+        if self._popup_proc and self._popup_proc.poll() is None:
+            if not final:
+                self._popup_pending = args
+                return
+            try:
+                self._popup_proc.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                pass
+        self._popup_pending = None
+        self._popup_proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def flush_popup(self):
+        """Send the newest pop-up that had to wait (called on every touchpad frame)."""
+        if self._popup_pending and not (self._popup_proc and self._popup_proc.poll() is None):
+            args, self._popup_pending = self._popup_pending, None
+            self._popup_proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def _osd(self, method, *args):
         try:
@@ -96,11 +132,28 @@ class Desktop:
         cmd = ["sh", "-c", ("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; " if unmute else "") +
                f"wpctl set-volume @DEFAULT_AUDIO_SINK@ {v:.3f}"]
         if self._run(cmd):
-            self._osd("volumeChanged", self.dbus.Int32(round(v * 100)), self.dbus.Int32(100))
+            if not self.notch:   # the notch sees the volume change by itself
+                self._osd("volumeChanged", self.dbus.Int32(round(v * 100)), self.dbus.Int32(100))
             return True
         return False
 
-    # ---- brightness (PowerDevil; it shows its own popup)
+    # ---- brightness (PowerDevil; it shows its own popup, or the notch shows ours)
+    def get_brightness(self):
+        """The first display's brightness, 0..1 (None if unknown)."""
+        try:
+            props = "org.freedesktop.DBus.Properties"
+            sb = self.bus.get_object("org.kde.ScreenBrightness", "/org/kde/ScreenBrightness", introspect=False)
+            names = sb.Get("org.kde.ScreenBrightness", "DisplaysDBusNames", dbus_interface=props)
+            if not names:
+                return None
+            d = self.bus.get_object("org.kde.ScreenBrightness", "/org/kde/ScreenBrightness/" + str(names[0]), introspect=False)
+            b = d.Get("org.kde.ScreenBrightness.Display", "Brightness", dbus_interface=props)
+            m = d.Get("org.kde.ScreenBrightness.Display", "MaxBrightness", dbus_interface=props)
+            return float(b) / float(m) if m else None
+        except Exception as ex:
+            log("brightness read:", ex)
+            return None
+
     def adjust_brightness(self, delta):
         try:
             sb = self.bus.get_object("org.kde.ScreenBrightness", "/org/kde/ScreenBrightness", introspect=False)
@@ -143,6 +196,21 @@ class Desktop:
     def show_text(self, icon, text):
         self._osd("showText", icon, text)
 
+    def show_seek(self, target, length, delta, final=False):
+        sign = "+" if delta >= 0 else "−"
+        if self.notch:
+            self.popup("seek-forward" if delta >= 0 else "seek-backward", f"{fmt(target)} / {fmt(length)}", "",
+                       target / length if length > 0 else -1.0, f"{sign}{fmt(abs(delta))}", final)
+        else:
+            self.show_text("media-seek-forward" if delta >= 0 else "media-seek-backward",
+                           f"{fmt(target)} / {fmt(length)}   ({sign}{fmt(abs(delta))})")
+
+    def show_nothing_to_scrub(self):
+        if self.notch:
+            self.popup("stopped", "Nothing to scrub", "No video or song that can seek", final=True)
+        else:
+            self.show_text("media-playback-stopped", "Nothing to scrub")
+
 
 def fmt(sec):
     sec = max(0, int(sec))
@@ -173,17 +241,19 @@ class Gesture:
     def __init__(self, kind, desk, cfg, pad):
         self.kind, self.desk, self.cfg, self.pad = kind, desk, cfg, pad
         self.last_sent = 0.0
+        desk.check_notch()
         if kind == "volume":
             self.v0, self.muted = desk.get_volume()
             self.sent = self.v0
         elif kind == "brightness":
             self.applied = 0.0
+            self.b0 = desk.get_brightness() if desk.notch else None
         elif kind == "media":
             self.player = desk.find_player()
             self.target = self.player["position"] if self.player else 0
             self.sent = self.target
             if not self.player:
-                desk.show_text("media-playback-stopped", "Nothing to scrub")
+                desk.show_nothing_to_scrub()
         log("gesture start", kind)
 
     def update(self, dx_mm, dy_mm, final=False):
@@ -201,16 +271,16 @@ class Gesture:
                 self.desk.adjust_brightness(want - self.applied)
                 self.applied = want
                 self.last_sent = now
+                if self.desk.notch and self.b0 is not None:
+                    b = min(1.0, max(0.0, self.b0 + want))
+                    self.desk.popup("brightness", "Brightness", "", b, "", final)
         elif self.kind == "media" and self.player:
             L = self.player["length"]
             self.target = min(max(0.0, self.player["position"] + right * self.cfg["scrub_per_width"] * L), max(0.0, L - 1))
             # smooth: frequent small seeks, like dragging the timeline
             if (abs(self.target - self.sent) >= 0.25 and now - self.last_sent > 0.07) or final:
                 self.desk.seek(self.player, self.target)
-                delta = self.target - self.player["position"]
-                sign = "+" if delta >= 0 else "−"
-                self.desk.show_text("media-seek-forward" if delta >= 0 else "media-seek-backward",
-                                    f"{fmt(self.target)} / {fmt(L)}   ({sign}{fmt(abs(delta))})")
+                self.desk.show_seek(self.target, L, self.target - self.player["position"], final)
                 self.sent = self.target
                 self.last_sent = now
 
@@ -339,8 +409,14 @@ class Filter:
     def toggle(self):
         self.enabled = not self.enabled
         write_enabled(self.enabled)
-        self.desk.show_text("input-touchpad" if self.enabled else "touchpad-disabled",
-                            "Trackpad edges on" if self.enabled else "Trackpad edges off")
+        self.desk.check_notch()
+        if self.desk.notch:
+            self.desk.popup("touchpad" if self.enabled else "stopped",
+                            "Trackpad edges on" if self.enabled else "Trackpad edges off",
+                            "Three-finger tap to turn them " + ("off" if self.enabled else "on"), final=True)
+        else:
+            self.desk.show_text("input-touchpad" if self.enabled else "touchpad-disabled",
+                                "Trackpad edges on" if self.enabled else "Trackpad edges off")
         log("enabled:", self.enabled)
 
     def replay(self):
@@ -353,6 +429,7 @@ class Filter:
         return (self.x - self.start[0]) * self.mmx, (self.y - self.start[1]) * self.mmy
 
     def frame(self, frame):
+        self.desk.flush_popup()
         if self.release_at is not None:
             self.release_all()          # a new touch arrived before the delayed release: send it now
         was_touching = self.touching

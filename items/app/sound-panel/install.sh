@@ -34,7 +34,7 @@ mkdir -p "$HOME/.config/autostart"
 cat > "$HOME/.config/autostart/achref-sound.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Sound Panel
+Name=Sound Mixer
 Comment=The panel behind the sound icon in the system tray
 Exec=qs -c achref-sound
 Icon=audio-volume-high
@@ -46,4 +46,4 @@ qs -c achref-sound kill >/dev/null 2>&1 || true
 setsid -f qs -c achref-sound >/dev/null 2>&1 < /dev/null
 
 tray_swap "org.kde.plasma.volume=org.achref.soundpanel.tray" "org.achref.dashboard.volume=org.achref.soundpanel.tray"
-echo "Sound Panel installed: click the sound icon in the system tray."
+echo "Sound Mixer installed: click the sound icon in the system tray."

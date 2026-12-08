@@ -1,9 +1,9 @@
 {
-  "name": "Notch Login Screen",
-  "description": "A login screen that matches the Top Notch Dashboard: your wallpaper softly blurred, a big monospace clock, a frosted sign-in card with your avatar, and a notch at the top that tells you what's happening (Caps Lock, signing in, wrong password, shutting down). Session switcher, keyboard layout and sleep / restart / shut down buttons along the bottom. Fingerprint login on laptops with a reader (install fprintd and enroll a finger first, then install this): leave the password empty, press Enter and touch the reader; the notch shows the reader's prompts. Switches the login manager to SDDM (on Wayland, with KWin); asks for your password once. Takes effect at the next boot.",
+  "name": "Login & Lock Screen",
+  "description": "A new login screen and a matching lock screen: your wallpaper blurred, a big clock, your picture and a password box, and a notch at the top that tells you what's happening (Caps Lock, wrong password, fingerprint prompts). Supports fingerprint unlock on laptops with a reader (install fprintd and add a finger first). Switches the login manager to SDDM; asks for your password once. Takes effect at the next login.",
   "icon": "preferences-system-login",
   "screenshot": "screenshot.png",
-  "version": "1.1",
+  "version": "1.2",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],

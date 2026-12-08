@@ -1,6 +1,6 @@
 [SddmGreeterTheme]
 Name=Notch
-Description=A login screen that matches the Top Notch Dashboard: a notch at the top that tells you what's happening, a big clock and a frosted sign-in card.
+Description=A login screen that matches the Notch: a notch at the top that tells you what's happening, a big clock and a frosted sign-in card.
 Author=achref
 License=GPL-3.0-or-later
 Type=sddm-theme

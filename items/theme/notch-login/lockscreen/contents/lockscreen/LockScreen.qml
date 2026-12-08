@@ -1,0 +1,97 @@
+// The lock screen: the login screen (Main.qml, the same file SDDM uses) on top of
+// Plasma's screen locker. This file only translates between the two: the locker's
+// `authenticator` (PAM, password and fingerprint) stands in for SDDM.
+import QtQuick
+import org.kde.plasma.private.sessions
+import org.kde.plasma.private.keyboardindicator as KeyboardIndicator
+
+Item {
+    id: lock
+    // what the screen locker expects on the root item
+    property bool debug: false
+    property string notification
+    property bool viewVisible: false
+    signal clearPassword()
+    signal notificationRepeated()
+    implicitWidth: 800
+    implicitHeight: 600
+
+    property string pending: ""     // typed before PAM was ready for it
+
+    SessionManagement { id: sessionManagement }
+    KeyboardIndicator.KeyState { id: caps; key: Qt.Key_CapsLock }
+
+    // ---- what Main.qml expects from SDDM
+    QtObject {
+        id: sddm
+        readonly property string hostName: ""
+        readonly property bool canSuspend: sessionManagement.canSuspend
+        readonly property bool canReboot: false
+        readonly property bool canPowerOff: false
+        signal loginFailed()
+        signal loginSucceeded()
+        signal informationMessage(string message)
+        function login(user, password, session) {
+            if (authenticator.pamTimeout) lock.pending = password
+            else authenticator.respond(password)
+        }
+        function suspend() { sessionManagement.suspend() }
+        function reboot() {}
+        function powerOff() {}
+    }
+    QtObject {
+        id: config
+        property string lockMode: "true"
+        property string fingerprint: "@FINGERPRINT@"
+        property string background: "background.jpg"
+    }
+    QtObject {
+        id: keyboard
+        readonly property bool capsLock: caps.locked
+        property var layouts: []
+        property int currentLayout: 0
+    }
+    ListModel { id: userModel }
+    Component.onCompleted: userModel.append({
+        name: kscreenlocker_userName,
+        realName: kscreenlocker_userName,
+        icon: kscreenlocker_userImage !== "" ? "file://" + kscreenlocker_userImage : ""
+    })
+
+    // ---- the locker's side
+    Connections {
+        target: authenticator
+        function onFailed(kind) {
+            if (kind === 0) sddm.loginFailed()                       // the password
+            else sddm.informationMessage("Fingerprint not recognised") // fingerprint etc.
+            authenticator.startAuthenticating()
+        }
+        function onSucceeded() {
+            authenticator.stopAuthenticating()
+            Qt.quit()
+        }
+        function onInfoMessageChanged() { if (authenticator.infoMessage) sddm.informationMessage(authenticator.infoMessage) }
+        function onErrorMessageChanged() { if (authenticator.errorMessage) sddm.informationMessage(authenticator.errorMessage) }
+        function onPamTimeoutChanged() {
+            if (!authenticator.pamTimeout && lock.pending.length > 0) {
+                authenticator.respond(lock.pending)
+                lock.pending = ""
+            }
+        }
+    }
+    // keeps PAM (and the fingerprint reader) listening while the lock screen is on screen
+    Timer {
+        interval: 1000
+        repeat: true
+        triggeredOnStart: true
+        running: lock.viewVisible && !authenticator.unlocked
+        onTriggered: authenticator.startAuthenticating()
+    }
+
+    Loader {
+        id: ui
+        anchors.fill: parent
+        focus: true
+        source: "Main.qml"
+    }
+}

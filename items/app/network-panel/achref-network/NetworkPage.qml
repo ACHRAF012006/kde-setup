@@ -92,8 +92,9 @@ Item {
                     spacing: 2
                     Txt {
                         width: parent.width
-                        text: Net.online ? "Connected" : Net.connectivity === "portal" ? "Sign-in needed"
-                            : Net.connectivity === "limited" ? "Limited connection" : Net.primary ? "No internet" : "Offline"
+                        text: (Net.online ? "Connected" : Net.connectivity === "portal" ? "Sign-in needed"
+                            : Net.connectivity === "limited" ? "Limited connection" : Net.primary ? "No internet" : "Offline")
+                            + (Net.headline ? "  ·  " + Net.headline : "")
                         font.family: Theme.mono
                         font.pixelSize: 15
                         font.weight: Font.Bold
@@ -140,6 +141,48 @@ Item {
                             spacing: 4
                             Icon { text: Theme.iUp; size: 12; color: Theme.good; height: 16 }
                             Txt { text: page.speed(Net.netTx); font.family: Theme.mono; font.pixelSize: 11; height: 16 }
+                        }
+                    }
+                }
+            }
+
+            // ---- details of the connection in use
+            Rectangle {
+                visible: Net.details.length > 0
+                width: parent.width
+                height: detailCol.implicitHeight + 20
+                radius: Theme.radiusSmall
+                color: Theme.card
+                border.width: 1
+                border.color: Theme.border
+                Column {
+                    id: detailCol
+                    x: 14; y: 10
+                    width: parent.width - 28
+                    spacing: 5
+                    Repeater {
+                        model: Net.details
+                        Item {
+                            required property var modelData
+                            width: detailCol.width
+                            height: 18
+                            Txt {
+                                id: key
+                                width: 112
+                                height: 18
+                                text: modelData.k
+                                color: Theme.dim
+                                font.pixelSize: 11
+                            }
+                            Txt {
+                                anchors.left: key.right
+                                anchors.right: parent.right
+                                height: 18
+                                horizontalAlignment: Text.AlignRight
+                                text: modelData.v
+                                font.family: Theme.mono
+                                font.pixelSize: 11
+                            }
                         }
                     }
                 }

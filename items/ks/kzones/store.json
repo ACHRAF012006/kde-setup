@@ -1,6 +1,6 @@
 {
   "name": "KZones",
-  "description": "Drag a window and drop it into a zone. Layouts are fully customizable. By gerritdevriese.",
+  "description": "Drag a window onto a zone to snap it there. Make your own zone layouts. By gerritdevriese.",
   "icon": "preferences-desktop-virtual",
   "version": "0.9.2",
   "author": "gerritdevriese",

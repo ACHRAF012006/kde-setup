@@ -1,0 +1,10 @@
+{
+    "KPackageStructure": "Plasma/Shell",
+    "KPlugin": {
+        "Id": "org.achref.notchlock",
+        "Name": "Notch Lock Screen",
+        "Description": "Only the lock screen: the login screen's look while the session is locked",
+        "License": "GPL-2.0-or-later"
+    },
+    "X-Plasma-APIVersion": "2"
+}

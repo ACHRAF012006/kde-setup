@@ -19,9 +19,10 @@ Singleton {
     property real value: -1             // 0..1 shows a bar, -1 none
     property var device: null           // Bluetooth device, for its battery
     property color tint: Theme.accent
+    property string valueText: ""       // shown instead of the percentage, e.g. "+0:10"
 
     function show(k, g, t, d, v, dev, c) {
-        kind = k; glyph = g; title = t; detail = d || ""
+        kind = k; glyph = g; title = t; detail = d || ""; valueText = ""
         value = v === undefined ? -1 : v
         device = dev || null
         tint = c || Theme.accent
@@ -30,6 +31,18 @@ Singleton {
         hide.restart()
     }
     Timer { id: hide; onTriggered: osd.active = false }
+
+    // pop-ups asked for by other apps (Trackpad Edges): ipc call dashboard popup <kind> <title> <detail> <value 0..1 or -1> <value text>
+    function popup(k, t, d, v, vt) {
+        const g = k === "brightness" ? Theme.icon(0xF00DF)
+            : k === "seek-forward" ? Theme.icon(0xF0211)
+            : k === "seek-backward" ? Theme.icon(0xF045F)
+            : k === "stopped" ? Theme.icon(0xF04DB)
+            : k === "touchpad" ? Theme.icon(0xF0B95)
+            : Theme.icon(0xF02FC)
+        show(k, g, t, d, v, null, k === "stopped" ? Theme.dim : Theme.accent)
+        valueText = vt || ""
+    }
 
     // nothing pops up for what's already there when the shell starts
     property bool ready: false
@@ -66,9 +79,8 @@ Singleton {
         showVolume()
     }
 
-    // (not while the Sound Panel is open: its sliders already show it)
-    onVolumeChanged: if (ready && !lastSinkChange.running && !Ui.quietVolume) showVolume()
-    onMutedChanged: if (ready && !Ui.quietVolume) showVolume()
+    onVolumeChanged: if (ready && !lastSinkChange.running) showVolume()
+    onMutedChanged: if (ready) showVolume()
     onMicMutedChanged: if (ready) show("mic", micMuted ? Theme.iMicOff : Theme.iMic,
         micMuted ? "Microphone muted" : "Microphone on", nodeName(source), -1, null, micMuted ? Theme.bad : Theme.good)
 

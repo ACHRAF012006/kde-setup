@@ -1,6 +1,6 @@
 {
-  "name": "Terminal setup",
-  "description": "A nicer terminal: fish with the fastfetch greeting and autosuggestions, the Starship prompt, eza and bat, and JetBrains Mono Nerd Font in Alacritty. It adds its own files and never replaces your fish config.",
+  "name": "Terminal",
+  "description": "A nicer terminal: fish with suggestions and the fastfetch greeting, the Starship prompt, eza and bat, and JetBrains Mono in Alacritty. Adds to your fish settings without replacing them.",
   "icon": "utilities-terminal",
   "version": "1.0",
   "author": "achref",

@@ -34,7 +34,7 @@ mkdir -p "$HOME/.config/autostart"
 cat > "$HOME/.config/autostart/achref-network.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Network Panel
+Name=Network
 Comment=The panel behind the network icon in the system tray
 Exec=qs -c achref-network
 Icon=network-wired-activated
@@ -46,4 +46,4 @@ qs -c achref-network kill >/dev/null 2>&1 || true
 setsid -f qs -c achref-network >/dev/null 2>&1 < /dev/null
 
 tray_swap "org.kde.plasma.networkmanagement=org.achref.networkpanel.tray" "org.achref.dashboard.network=org.achref.networkpanel.tray"
-echo "Network Panel installed: click the network icon in the system tray."
+echo "Network installed: click the network icon in the system tray."

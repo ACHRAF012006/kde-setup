@@ -40,14 +40,15 @@ Item {
         Txt {
             height: 18
             visible: Osd.value >= 0 || side.battery
-            text: Osd.value >= 0 ? Math.round(Osd.value * 100)
+            text: Osd.valueText !== "" ? Osd.valueText
+                : Osd.value >= 0 ? Math.round(Osd.value * 100)
                 : side.battery ? (Osd.device.battery > 1 ? Math.round(Osd.device.battery) : Math.round(Osd.device.battery * 100)) + "%" : ""
             font.family: Theme.mono
             font.pixelSize: 12
             font.weight: Font.Bold
             color: Osd.value >= 0 ? Theme.text : Theme.subtext
             horizontalAlignment: Text.AlignRight
-            width: Osd.value >= 0 ? 24 : implicitWidth
+            width: Osd.value >= 0 && Osd.valueText === "" ? 24 : implicitWidth
         }
     }
 

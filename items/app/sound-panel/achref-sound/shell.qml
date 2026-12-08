@@ -9,13 +9,6 @@ ShellRoot {
         model: Quickshell.screens
         Panel {}
     }
-    // the Top Notch Dashboard (if installed) skips its volume pop-up while this is open
-    Connections {
-        target: PanelState
-        function onOpenChanged() {
-            Quickshell.execDetached(["qs", "-c", "achref-dashboard", "ipc", "call", "dashboard", "quietVolume", PanelState.open ? "true" : "false"])
-        }
-    }
 
     IpcHandler {
         target: "panel"

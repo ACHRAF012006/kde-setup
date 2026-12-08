@@ -1,8 +1,8 @@
 {
-  "name": "Trackpad Edges",
-  "description": "Edge gestures for your laptop touchpad. Slide along the right edge to change the volume, the left edge for screen brightness, and the bottom edge sideways to scrub through the playing video or song: it moves with your finger, and the full pad width is 20% of the media length. The cursor doesn't move during a gesture; taps, clicks and normal moves at the edges still work. Tap with three fingers to turn the gestures off or on. Uses Plasma's own volume and brightness popups. Needs a one-time setup (a notification asks, one password prompt) to read the touchpad.",
+  "name": "Trackpad Edge Gestures",
+  "description": "Slide along the edges of your laptop touchpad: the right edge for volume, the left for screen brightness, and the bottom sideways to skip through the playing video or song. Normal taps, clicks and pointer moves still work, and a three-finger tap turns the gestures off or on. Shows its pop-ups in the Notch when that's installed, otherwise Plasma's. Needs a one-time setup to read the touchpad (one password prompt).",
   "icon": "input-touchpad",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],

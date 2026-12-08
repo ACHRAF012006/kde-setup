@@ -1,6 +1,6 @@
 {
-  "name": "Snap Transition",
-  "description": "Smooth glide animation when Snap Layouts moves a window into a zone.",
+  "name": "Snap Animation",
+  "description": "Windows glide smoothly into place when Snap Layouts snaps them.",
   "icon": "preferences-system-windows-effect",
   "version": "1.1",
   "author": "achref",

@@ -166,4 +166,111 @@ Singleton {
         onTriggered: if (!speed.running) speed.running = true
     }
     onActiveChanged: if (!active) { _prev = null; rxHistory = []; txHistory = []; netRx = 0; netTx = 0 }
+
+    // ---------------------------------------------------------------- details of the connection in use
+    property var details: []          // [{ k, v }] rows for the Details card
+    property string headline: ""      // short summary, e.g. "Wi-Fi 6 · 5 GHz" or "1 Gb/s"
+
+    function rate(mbps) {
+        if (!(mbps > 0)) return ""
+        return mbps >= 1000 ? (Math.round(mbps / 100) / 10) + " Gb/s" : Math.round(mbps) + " Mb/s"
+    }
+    // best per-stream rate for each Wi-Fi generation and channel width (Mb/s, short guard interval)
+    readonly property var maxPerStream: ({
+        "4": { 20: 72.2, 40: 150 },
+        "5": { 20: 86.7, 40: 200, 80: 433.3, 160: 866.7 },
+        "6": { 20: 143.4, 40: 286.8, 80: 600.5, 160: 1201 },
+        "7": { 20: 172.1, 40: 344.1, 80: 720.6, 160: 1441.2, 320: 2882.4 }
+    })
+
+    function parseDetails(text, type) {
+        const nm = {}, iw = [], modes = []
+        let speed = 0, duplex = "", parent = "", driver = "", ap = null, chan = ""
+        for (const line of text.split("\n")) {
+            const sp = line.indexOf(" ")
+            if (sp < 0) continue
+            const tag = line.slice(0, sp), rest = line.slice(sp + 1).trim()
+            if (tag === "NM") { const c = rest.indexOf(":"); const k = rest.slice(0, c).replace(/\[\d+\]$/, ""); (nm[k] = nm[k] || []).push(rest.slice(c + 1)) }
+            else if (tag === "SPEED") speed = Number(rest) || 0
+            else if (tag === "DUPLEX") duplex = rest
+            else if (tag === "PARENT") parent = rest
+            else if (tag === "DRIVER") driver = rest
+            else if (tag === "MODE") { const m = rest.match(/^(\d+)base/); if (m) modes.push(Number(m[1])) }
+            else if (tag === "IW") iw.push(rest)
+            else if (tag === "IWI") chan = rest
+            else if (tag === "AP") ap = net.fields(rest)
+        }
+        const one = k => (nm[k] || []).filter(x => x)[0] || ""
+        const rows = []
+        let head = ""
+
+        if (type === "wifi") {
+            const get = re => { for (const l of iw) { const m = l.match(re); if (m) return m } return null }
+            const ssid = (get(/^SSID: (.*)$/) || [])[1] || one("GENERAL.CONNECTION")
+            const freq = Number((get(/^freq: ([\d.]+)/) || [])[1] || (ap ? ap[5] : 0)) || 0
+            const signal = (get(/^signal: (-?\d+) dBm/) || [])[1]
+            const tx = get(/^tx bitrate: ([\d.]+) MBit\/s(.*)$/)
+            const rx = get(/^rx bitrate: ([\d.]+) MBit\/s(.*)$/)
+            const flags = (tx ? tx[2] : "") + " " + (rx ? rx[2] : "")
+            const gen = /EHT/.test(flags) ? "7" : /HE-/.test(flags) ? "6" : /VHT/.test(flags) ? "5" : /MCS/.test(flags) ? "4" : ""
+            const std = gen === "7" ? "Wi-Fi 7 (802.11be)"
+                : gen === "6" ? (freq >= 5925 ? "Wi-Fi 6E (802.11ax)" : "Wi-Fi 6 (802.11ax)")
+                : gen === "5" ? "Wi-Fi 5 (802.11ac)" : gen === "4" ? "Wi-Fi 4 (802.11n)"
+                : freq > 0 && freq < 3000 ? "802.11g" : freq > 0 ? "802.11a" : ""
+            const band = freq >= 5925 ? "6 GHz" : freq >= 4900 ? "5 GHz" : freq > 0 ? "2.4 GHz" : ""
+            let width = Number(((chan.match(/width: (\d+) MHz/) || flags.match(/(\d+)MHz/) || [])[1])) || 20
+            const channel = (chan.match(/channel (\d+)/) || [])[1] || (ap ? ap[4] : "")
+            let nss = Number((flags.match(/NSS (\d)/) || [])[1]) || 0
+            if (!nss && gen === "4") nss = Math.floor((Number((flags.match(/MCS (\d+)/) || [])[1]) || 0) / 8) + 1
+            nss = nss || 1
+            const table = maxPerStream[gen]
+            const max = table ? (table[width] || table[Object.keys(table).map(Number).filter(w => w <= width).pop()]) * nss : 54
+
+            head = [gen ? "Wi-Fi " + gen + (std.indexOf("6E") >= 0 ? "E" : "") : "", band].filter(x => x).join(" · ")
+            rows.push({ k: "Network", v: ssid })
+            if (std) rows.push({ k: "Standard", v: std })
+            if (band) rows.push({ k: "Band", v: [band, channel ? "channel " + channel : "", width + " MHz"].filter(x => x).join(" · ") })
+            if (signal) rows.push({ k: "Signal", v: signal + " dBm" + (ap ? "  (" + ap[6] + "%)" : "") })
+            if (tx || rx) rows.push({ k: "Link speed", v: (tx ? "↑ " + rate(Number(tx[1])) : "") + (tx && rx ? "   " : "") + (rx ? "↓ " + rate(Number(rx[1])) : "") })
+            rows.push({ k: "Max theoretical", v: rate(max) + (gen ? "  (" + nss + (nss > 1 ? " streams" : " stream") + ", " + width + " MHz)" : "") })
+            if (ap && ap[3] && ap[3] !== "--") rows.push({ k: "Security", v: ap[3] })
+        } else {
+            const best = modes.length ? Math.max(...modes) : 0
+            head = speed > 0 ? rate(speed) : ""
+            rows.push({ k: "Connection", v: one("GENERAL.CONNECTION") })
+            rows.push({ k: "Type", v: type === "vlan" ? "VLAN on " + (parent || "?") : typeName(type) })
+            if (speed > 0) rows.push({ k: "Link speed", v: rate(speed) + (duplex ? ", " + duplex + " duplex" : "") })
+            if (best > 0) rows.push({ k: "Port maximum", v: rate(best) + (driver ? "  (" + driver + ")" : "") })
+        }
+        const ip4 = one("IP4.ADDRESS"), gw = one("IP4.GATEWAY")
+        const dns = (nm["IP4.DNS"] || []).filter(x => x).join(", ")
+        const ip6 = (nm["IP6.ADDRESS"] || []).filter(a => a && a.indexOf("fe80") !== 0)[0] || ""
+        if (ip4) rows.push({ k: "IPv4", v: ip4 })
+        if (gw) rows.push({ k: "Gateway", v: gw })
+        if (dns) rows.push({ k: "DNS", v: dns })
+        if (ip6) rows.push({ k: "IPv6", v: ip6 })
+        if (one("GENERAL.HWADDR")) rows.push({ k: "MAC", v: one("GENERAL.HWADDR") })
+        details = rows
+        headline = head
+    }
+
+    Process {
+        id: detailsProc
+        property string type: ""
+        stdout: StdioCollector { onStreamFinished: net.parseDetails(text, detailsProc.type) }
+    }
+    function refreshDetails() {
+        if (!primary || detailsProc.running) { if (!primary) { details = []; headline = "" } return }
+        detailsProc.type = primary.type
+        detailsProc.command = ["sh", Qt.resolvedUrl("net-details.sh").toString().replace("file://", ""), primary.device]
+        detailsProc.running = true
+    }
+    onPrimaryChanged: refreshDetails()
+    Timer {
+        interval: 3000
+        repeat: true
+        running: net.active
+        triggeredOnStart: true
+        onTriggered: net.refreshDetails()
+    }
 }

@@ -13,7 +13,7 @@ mkdir -p "$HOME/.config/autostart"
 cat > "$HOME/.config/autostart/achref-dashboard.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Top Notch Dashboard
+Name=Notch
 Comment=Hover the notch at the top centre of the screen
 Exec=qs -c achref-dashboard
 Icon=view-app-grid-symbolic
@@ -24,7 +24,7 @@ DESKTOP
 # (Plasma 6.8 has no setting for it: a KWin rule makes its on-screen display window fully transparent)
 rule=achref-hide-plasma-osd
 kw() { kwriteconfig6 --file kwinrulesrc --group "$rule" "$@"; }
-kw --key Description "Hide Plasma's on-screen display (the Top Notch Dashboard shows it instead)"
+kw --key Description "Hide Plasma's on-screen display (the Notch shows it instead)"
 kw --key wmclass org.kde.plasmashell
 kw --key wmclassmatch 1
 kw --key types 65536
@@ -43,7 +43,7 @@ kwriteconfig6 --file plasmarc --group OSD --key Enabled --delete
 qs -c achref-dashboard kill >/dev/null 2>&1 || true
 setsid -f qs -c achref-dashboard >/dev/null 2>&1 < /dev/null
 # Dashboard 1.5.0 came with its own volume / network tray icons. They're separate items now
-# (Sound Panel, Network Panel): if they aren't installed, give the tray Plasma's icons back.
+# (Sound Mixer, Network): if they aren't installed, give the tray Plasma's icons back.
 old_vol="$HOME/.local/share/plasma/plasmoids/org.achref.dashboard.volume"
 old_net="$HOME/.local/share/plasma/plasmoids/org.achref.dashboard.network"
 if [[ -d "$old_vol" || -d "$old_net" ]]; then
@@ -66,7 +66,7 @@ panels().forEach(function (p) {
     systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1 || true
 fi
 
-echo "Top Notch Dashboard is running: hover the notch at the top centre of your screen."
-echo "Want matching volume and network pop-ups? Install Sound Panel and Network Panel."
+echo "Notch is running: hover the notch at the top centre of your screen."
+echo "Want matching volume and network pop-ups? Install Sound Mixer and Network."
 echo "Keyboard shortcut (optional): System Settings > Keyboard > Shortcuts > Add New > Command:"
 echo "  qs -c achref-dashboard ipc call dashboard toggle"

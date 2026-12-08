@@ -1,8 +1,8 @@
 {
-  "name": "Network Panel",
-  "description": "A network panel in place of Plasma's, styled like the Top Notch Dashboard: connection status with your IP and a live download / upload graph, Wi-Fi networks with signal bars and an inline password box (when there's a Wi-Fi adapter), and your saved connections (wired, VLAN, VPN) with on/off switches. Its tray icon replaces Plasma's network icon.",
+  "name": "Network",
+  "description": "Replaces the network icon in the system tray. Shows your connection with a live speed graph and full details: for Wi-Fi the standard (Wi-Fi 4 to 7), band, channel, signal, link speed and maximum theoretical speed; for cable the link and port speed; plus IP, gateway, DNS and MAC. Lists Wi-Fi networks with a password box, and your saved connections with on/off switches.",
   "icon": "network-wired-activated",
-  "version": "1.0",
+  "version": "1.1",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],

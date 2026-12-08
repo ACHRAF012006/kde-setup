@@ -36,8 +36,7 @@ ShellRoot {
         function toggle(): void { if (dashboards.instances.length > 0) dashboards.instances[0].toggle() }
         function open(): void { const w = dashboards.instances[0]; if (w && !w.open) w.toggle() }
         function close(): void { for (const w of dashboards.instances) w.open = false }
-        // the Sound Panel (separate item) asks for quiet while its sliders are on screen
-        function quietVolume(quiet: bool): void { Ui.quietVolume = quiet }
+        function popup(kind: string, title: string, detail: string, value: string, valueText: string): void { Osd.popup(kind, title, detail, Number(value), valueText) }
         function tab(index: int): void { const w = dashboards.instances[0]; if (w) { w.tab = index; if (!w.open) w.toggle() } }
     }
 }

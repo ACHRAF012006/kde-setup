@@ -1,4 +1,4 @@
-// Notch: an SDDM login theme that matches the Top Notch Dashboard.
+// Notch: an SDDM login theme that matches the Notch.
 // A notch at the top tells you what's happening (Caps Lock, signing in, wrong password),
 // a big clock sits in the middle, and a frosted card takes the password.
 import QtQuick
@@ -22,6 +22,8 @@ Rectangle {
     readonly property string clockFormat: cfg("clockFormat", "HH:mm")
     // set by the installer when the fingerprint reader is set up for login (fprintd)
     readonly property bool fingerprint: cfg("fingerprint", "false") === "true"
+    // the same screen doubles as the lock screen (set by the lock screen's wrapper)
+    readonly property bool lockMode: cfg("lockMode", "false") === "true"
 
     readonly property color text: "#ffffff"
     readonly property color subtext: "#a3adb8"
@@ -75,6 +77,8 @@ Rectangle {
     property string phase: "idle"
     property string powerText: ""
     property string info: ""            // what the login system says while signing in (e.g. "Place your finger…")
+    onInfoChanged: if (info !== "") infoClear.restart()
+    Timer { id: infoClear; interval: 6000; onTriggered: root.info = "" }
     readonly property bool capsLock: typeof keyboard !== "undefined" && keyboard.capsLock
 
     function login() {
@@ -152,17 +156,18 @@ Rectangle {
     Item {
         id: notch
         readonly property string mode: root.phase === "failed" ? "failed"
-            : root.phase === "busy" && root.info !== "" ? "info"
+            : root.info !== "" ? "info"
             : root.phase === "busy" ? "busy"
             : root.phase === "power" ? "power"
             : root.capsLock ? "caps" : "idle"
         readonly property color tint: mode === "failed" ? root.bad : mode === "caps" ? root.warn
             : mode === "busy" || mode === "info" ? root.accent : root.subtext
         readonly property string label: mode === "failed" ? "Wrong password"
-            : mode === "busy" ? "Signing in…"
+            : mode === "busy" ? (root.lockMode ? "Unlocking…" : "Signing in…")
             : mode === "info" ? root.info
             : mode === "caps" ? "Caps Lock is on"
             : mode === "power" ? root.powerText
+            : root.lockMode ? "Locked"
             : (typeof sddm !== "undefined" && sddm.hostName ? sddm.hostName : "Welcome")
         readonly property string icon: mode === "failed" ? root.glyph(0xF0026)
             : mode === "caps" ? root.glyph(0xF0632)
@@ -248,7 +253,7 @@ Rectangle {
     Column {
         id: clockBox
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(root.height * 0.17)
+        y: Math.round(root.height * 0.11)
         spacing: 2
         Text {
             id: clock
@@ -284,7 +289,8 @@ Rectangle {
         width: 380
         height: root.fingerprint ? 330 : 300
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(root.height * 0.5)
+        // just under the clock, with a little air
+        y: Math.round(clockBox.y + clockBox.height + root.height * 0.06)
         transform: Translate { id: shakeX }
 
         SequentialAnimation {
@@ -504,7 +510,8 @@ Rectangle {
                 spacing: 7
                 Text { text: root.glyph(0xF0237); color: root.accent; font.family: root.mono; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
                 Text {
-                    text: password.text === "" ? "Press Enter, then touch the fingerprint reader" : "Or leave it empty to use your fingerprint"
+                    text: root.lockMode ? "Or touch the fingerprint reader"
+                        : password.text === "" ? "Press Enter, then touch the fingerprint reader" : "Or leave it empty to use your fingerprint"
                     color: root.subtext
                     font.family: root.font
                     font.pixelSize: 12
@@ -520,6 +527,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: 28
+        visible: !root.lockMode
         glyph: root.glyph(0xF0379)
         label: root.sessionName || "Session"
         clickable: root.sessionCount > 1

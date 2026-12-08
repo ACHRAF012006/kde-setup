@@ -1,8 +1,8 @@
 {
-  "name": "Sound Panel",
-  "description": "A sound mixer in place of Plasma's volume pop-up, styled like the Top Notch Dashboard: output and input devices as cards with live level meters inside the sliders (click one to make it the default), and a volume slider for each app playing sound. Its tray icon replaces Plasma's: click to open, scroll to change the volume, middle-click to mute. Works on its own; with the dashboard installed, the notch skips its volume pop-up while the panel is open.",
+  "name": "Sound Mixer",
+  "description": "Replaces the volume icon in the system tray. Shows your speakers and microphones with live level meters (click one to make it the default) and a volume slider for each app playing sound. Scroll on the icon to change the volume, middle-click to mute.",
   "icon": "audio-volume-high",
-  "version": "1.0",
+  "version": "1.1",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],

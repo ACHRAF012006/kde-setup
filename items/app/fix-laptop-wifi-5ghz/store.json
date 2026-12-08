@@ -1,10 +1,14 @@
 {
-  "name": "Fix Laptop Wi-Fi 5 GHz",
-  "description": "Laptop can't see some 5 GHz networks or phone hotspots? Its Wi-Fi country setting may block channels like 149-165. Adds 'Fix Laptop Wi-Fi 5 GHz' to your app menu: it shows which 5 GHz channels are allowed and blocked, and lets you change the Wi-Fi country, now and after reboots (--reset undoes it). Each country's channels are set by law; choose yours.",
+  "name": "5 GHz Wi-Fi Fix",
+  "description": "For laptops that can't see some 5 GHz networks or phone hotspots. Adds an app that shows which 5 GHz channels your Wi-Fi country setting allows and lets you change the country, now and after reboots. Each country's channels are set by law, so pick yours.",
   "icon": "network-wireless",
   "version": "1.0.0",
   "author": "achref",
   "license": "GPL-2.0-or-later",
   "requires": [],
-  "packages": { "pacman": ["iw"] }
+  "packages": {
+    "pacman": [
+      "iw"
+    ]
+  }
 }
