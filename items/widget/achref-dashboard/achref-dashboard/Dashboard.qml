@@ -1,0 +1,353 @@
+import QtQuick
+import QtQuick.Effects
+import Quickshell
+import Quickshell.Wayland
+
+// One per screen: a small notch at the top centre that grows into the dashboard on hover.
+// Playing music: the notch shows the cover and beats, and opens on the Media tab.
+// Otherwise: it shows the time, and opens on the Dashboard tab (the time grows into the big clock).
+PanelWindow {
+    id: win
+    required property var modelData
+    screen: modelData
+
+    property bool open: false
+    property bool pinned: false        // opened by shortcut: stay until the mouse has been inside once
+    property int tab: 0
+    property bool contentShown: false  // panel content fades in a moment after the shape starts growing
+    property bool settled: false       // fully open: size follows tab changes without the morph animation
+
+    readonly property int contentWidth: 820
+    readonly property int panelPad: 16
+    readonly property int shadowPad: 30
+    readonly property int topGap: 8
+    readonly property int tabBarHeight: 40
+    readonly property int maxPageHeight: 458
+
+    readonly property real fullW: contentWidth + 2 * panelPad
+    readonly property real fullH: column.height + 2 * panelPad
+    // a pop-up (volume, Bluetooth, Wi-Fi...) widens the closed notch for a moment
+    readonly property bool osdShown: Osd.active && !open
+    readonly property int notchH: osdShown ? 42 : 32
+    readonly property int notchTop: 0          // attached to the top edge of the screen
+    readonly property int notchRadius: osdShown ? 20 : 14   // its rounded bottom corners
+    readonly property int earSize: 10          // the curves where it meets the screen edge
+    readonly property real notchW: osdShown ? 340 : notch.media ? 164 : 112
+    readonly property int growMs: 560
+    readonly property int shrinkMs: 360
+
+    function openFromNotch() {
+        tab = Media.playing ? 1 : 0
+        pinned = false
+        fly()
+        open = true
+    }
+    function toggle() {
+        if (open) { open = false } else { pinned = true; open = true }
+    }
+
+    onOpenChanged: {
+        if (open) {
+            reveal.restart()
+            settle.restart()
+        } else {
+            reveal.stop(); settle.stop()
+            contentShown = false
+            settled = false
+        }
+    }
+    Connections {
+        target: Ui
+        function onCloseRequested() { win.open = false }
+    }
+    Timer { id: reveal; interval: 110; onTriggered: win.contentShown = true }
+    Timer { id: settle; interval: win.growMs; onTriggered: win.settled = true }
+
+    anchors.top: true
+    exclusionMode: ExclusionMode.Ignore
+    color: "transparent"
+    focusable: open
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "achref-dashboard"
+
+    implicitWidth: contentWidth + 2 * panelPad + 2 * shadowPad
+    implicitHeight: topGap + tabBarHeight + Theme.gap + maxPageHeight + 2 * panelPad + shadowPad
+
+    // only the notch / panel takes the mouse; the rest of the window is click-through
+    mask: Region { item: panel }
+    // blur only behind the open dashboard; the closed island stays see-through
+    BackgroundEffect.blurRegion: win.open ? openBlur : null
+    Region { id: openBlur; item: panel; radius: Theme.radius }
+
+    Timer {
+        id: openDelay
+        interval: 140
+        onTriggered: if (!win.open && panelHover.hovered) win.openFromNotch()
+    }
+    Timer {
+        id: closeDelay
+        interval: 350
+        running: win.open && !win.pinned && !panelHover.hovered
+        onTriggered: win.open = false
+    }
+
+    // ---------------------------------------------------------------- the morphing shape
+    Item {
+        id: panel
+        width: win.open ? win.fullW : win.notchW
+        height: win.open ? win.fullH : win.notchH
+        x: Math.round((win.width - width) / 2)
+        y: win.open ? win.topGap : win.notchTop
+        clip: true
+
+        Behavior on width {
+            enabled: !win.settled
+            NumberAnimation {
+                duration: win.open ? win.growMs : win.osdShown ? 440 : win.shrinkMs
+                easing.type: win.open || win.osdShown ? Easing.OutBack : Easing.InOutCubic
+                easing.overshoot: 0.7
+            }
+        }
+        Behavior on height {
+            enabled: !win.settled
+            NumberAnimation {
+                duration: win.open ? win.growMs : win.osdShown ? 440 : win.shrinkMs
+                easing.type: win.open || win.osdShown ? Easing.OutBack : Easing.InOutCubic
+                easing.overshoot: 0.5
+            }
+        }
+        Behavior on y { NumberAnimation { duration: win.open ? win.growMs : win.shrinkMs; easing.type: Easing.OutCubic } }
+
+        HoverHandler {
+            id: panelHover
+            onHoveredChanged: {
+                if (hovered) win.pinned = false
+                if (hovered && !win.open) openDelay.restart()
+                else openDelay.stop()
+            }
+        }
+
+        Rectangle {
+            id: bg
+            anchors.fill: parent
+            // closed: square top corners on the screen edge, rounded bottom; open: rounded all round
+            topLeftRadius: win.open ? Theme.radius : 0
+            topRightRadius: win.open ? Theme.radius : 0
+            bottomLeftRadius: win.open ? Theme.radius : win.notchRadius
+            bottomRightRadius: win.open ? Theme.radius : win.notchRadius
+            color: win.open ? Theme.bg : Theme.island
+            border.width: win.open ? 1 : 0
+            border.color: Theme.border
+            Behavior on topLeftRadius { NumberAnimation { duration: win.open ? 260 : win.shrinkMs; easing.type: Easing.OutCubic } }
+            Behavior on topRightRadius { NumberAnimation { duration: win.open ? 260 : win.shrinkMs; easing.type: Easing.OutCubic } }
+            Behavior on bottomLeftRadius { NumberAnimation { duration: win.open ? 260 : win.shrinkMs; easing.type: Easing.OutCubic } }
+            Behavior on bottomRightRadius { NumberAnimation { duration: win.open ? 260 : win.shrinkMs; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 300 } }
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: win.open ? "#99000000" : "#00000000"
+                shadowBlur: 0.9
+                shadowVerticalOffset: 6
+                autoPaddingEnabled: true
+            }
+        }
+
+        // ---- closed: the notch
+        NotchContent {
+            id: notch
+            anchors.fill: parent
+            opacity: win.open || win.osdShown ? 0 : 1
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: win.open || win.osdShown ? 120 : 260 } }
+        }
+
+        // ---- closed, for a moment: volume / Bluetooth / Wi-Fi pop-up
+        OsdContent {
+            anchors.fill: parent
+            opacity: win.osdShown ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity {
+                SequentialAnimation {
+                    PauseAnimation { duration: win.osdShown ? 120 : 0 }
+                    NumberAnimation { duration: win.osdShown ? 220 : 120 }
+                }
+            }
+        }
+
+        // ---- open: the dashboard, fixed in place on screen while the shape grows around it
+        Item {
+            id: stage
+            x: (win.width - win.fullW) / 2 - panel.x
+            y: win.topGap - panel.y
+            width: win.fullW
+            height: win.fullH
+            opacity: win.contentShown ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: win.contentShown ? 260 : 110 } }
+
+            // the playing album's colours, very soft, across the whole panel
+            Image {
+                id: panelArt
+                anchors.fill: parent
+                source: Media.art
+                fillMode: Image.PreserveAspectCrop
+                visible: false
+                sourceSize: Qt.size(120, 120)
+            }
+            MultiEffect {
+                anchors.fill: parent
+                source: panelArt
+                visible: panelArt.status === Image.Ready && Media.hasPlayer
+                opacity: Media.playing ? 0.16 : 0.08
+                Behavior on opacity { NumberAnimation { duration: 600 } }
+                blurEnabled: true
+                blur: 1
+                blurMax: 64
+                saturation: 0.3
+                maskEnabled: true
+                maskSource: panelMask
+            }
+            Item {
+                id: panelMask
+                anchors.fill: parent
+                layer.enabled: true
+                visible: false
+                Rectangle { anchors.fill: parent; radius: Theme.radius }
+            }
+
+            Item {
+                anchors.fill: parent
+                focus: win.open
+                Keys.onEscapePressed: win.open = false
+                Keys.onLeftPressed: win.tab = (win.tab + 2) % 3
+                Keys.onRightPressed: win.tab = (win.tab + 1) % 3
+            }
+
+            Column {
+                id: column
+                x: win.panelPad
+                y: win.panelPad
+                width: win.contentWidth
+                spacing: Theme.gap
+
+                // ---- tabs
+                Rectangle {
+                    id: tabBar
+                    width: parent.width
+                    height: win.tabBarHeight
+                    radius: Theme.radiusSmall
+                    color: Theme.card
+                    border.width: 1
+                    border.color: Theme.border
+                    readonly property real tabWidth: (width - 8) / tabs.count
+
+                    Rectangle {
+                        x: 4 + win.tab * tabBar.tabWidth
+                        y: 4
+                        width: tabBar.tabWidth
+                        height: parent.height - 8
+                        radius: Theme.radiusSmall - 4
+                        color: Theme.accentSoft
+                        border.width: 1
+                        border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.45)
+                        Behavior on x { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+                    }
+                    Row {
+                        x: 4
+                        height: parent.height
+                        Repeater {
+                            id: tabs
+                            model: [
+                                { name: "Dashboard", icon: Theme.iDashboard },
+                                { name: "Media", icon: Theme.iMusic },
+                                { name: "Performance", icon: Theme.iGauge }
+                            ]
+                            Item {
+                                required property var modelData
+                                required property int index
+                                width: tabBar.tabWidth
+                                height: tabBar.height
+                                readonly property bool current: win.tab === index
+                                Row {
+                                    anchors.centerIn: parent
+                                    spacing: 8
+                                    Icon { text: modelData.icon; size: 16; color: current ? Theme.accent : Theme.subtext; height: 20 }
+                                    Txt {
+                                        text: modelData.name
+                                        height: 20
+                                        color: current ? Theme.text : Theme.subtext
+                                        font.weight: current ? Font.DemiBold : Font.Normal
+                                    }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: win.tab = index
+                                }
+                            }
+                        }
+                    }
+                    WheelHandler {
+                        onWheel: e => win.tab = Math.max(0, Math.min(2, win.tab + (e.angleDelta.y < 0 ? 1 : -1)))
+                    }
+                }
+
+                // ---- pages
+                Item {
+                    id: pages
+                    width: parent.width
+                    height: [dash, media, perf][win.tab].implicitHeight
+                    clip: true
+                    Behavior on height { enabled: win.settled; NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+
+                    DashboardTab { id: dash; opacity: win.tab === 0 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
+                    MediaTab { id: media; width: parent.width; opacity: win.tab === 1 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
+                    PerformanceTab { id: perf; opacity: win.tab === 2 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
+                }
+            }
+        }
+    }
+
+
+    // ---------------------------------------------------------------- notch "ears"
+    // Small inward curves joining the notch to the screen edge (like a laptop notch).
+    NotchEar { x: panel.x - size; size: win.earSize; hidden: win.open }
+    NotchEar { x: panel.x + panel.width; size: win.earSize; hidden: win.open; mirrored: true }
+
+    // ---------------------------------------------------------------- shared-element flights
+    // The notch's time travels to the big clock in the open dashboard.
+    function fly() {
+        if (Media.playing) return          // media opens with the panel growing, no flying cover
+        const root = win.contentItem
+        const t = notch.timeItem, c = dash.clockText
+        const s = t.mapToItem(root, t.width / 2, t.height / 2)
+        const e = c.mapToItem(root, c.width / 2, c.height / 2)
+        flyClock.cx = s.x; flyClock.cy = s.y; flyClock.size = t.font.pixelSize
+        clockX.to = e.x; clockY.to = e.y; clockS.to = c.font.pixelSize
+        Ui.flyingClock = true
+        clockFlight.restart()
+    }
+
+    Txt {
+        id: flyClock
+        property real cx: 0
+        property real cy: 0
+        property real size: 14
+        visible: Ui.flyingClock
+        z: 10
+        x: cx - width / 2
+        y: cy - height / 2
+        text: notch.timeItem.text
+        font.family: Theme.mono
+        font.weight: Font.Bold
+        font.pixelSize: Math.round(size)
+    }
+    ParallelAnimation {
+        id: clockFlight
+        NumberAnimation { id: clockX; target: flyClock; property: "cx"; duration: win.growMs; easing.type: Easing.OutCubic }
+        NumberAnimation { id: clockY; target: flyClock; property: "cy"; duration: win.growMs; easing.type: Easing.OutBack; easing.overshoot: 0.6 }
+        NumberAnimation { id: clockS; target: flyClock; property: "size"; duration: win.growMs; easing.type: Easing.OutCubic }
+        onFinished: Ui.flyingClock = false
+    }
+}
