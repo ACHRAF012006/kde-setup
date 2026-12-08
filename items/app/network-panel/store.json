@@ -1,8 +1,8 @@
 {
   "name": "Network",
-  "description": "Replaces the network icon in the system tray. Shows your connection with a live speed graph and full details: for Wi-Fi the standard (Wi-Fi 4 to 7), band, channel, signal, link speed and maximum theoretical speed; for cable the link and port speed; plus IP, gateway, DNS and MAC. Lists Wi-Fi networks with a password box, and your saved connections with on/off switches.",
+  "description": "Replaces the network icon in the system tray. Shows your connection with a live speed graph and full details: for Wi-Fi the standard (Wi-Fi 4 to 7), band, channel, signal, link speed and maximum theoretical speed; for cable the link and port speed; plus IP, gateway, DNS and MAC. Lists Wi-Fi networks with a password box, and your saved connections with on/off switches. Closes by itself when you open another pop-up or window.",
   "icon": "network-wired-activated",
-  "version": "1.1",
+  "version": "1.2",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],

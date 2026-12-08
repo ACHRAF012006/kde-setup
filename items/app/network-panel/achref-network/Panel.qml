@@ -73,9 +73,23 @@ PanelWindow {
         }
 
         Item {
+            id: focusWatch
             anchors.fill: parent
             focus: win.open
             Keys.onEscapePressed: PanelState.open = false
+
+            // close when anything else takes focus: another tray pop-up (brightness, battery…),
+            // a window, the launcher. Plasma's pop-ups don't know about this panel, so it watches itself.
+            readonly property bool winActive: Window.active
+            property bool hadFocus: false
+            onWinActiveChanged: {
+                if (winActive) hadFocus = true
+                else if (hadFocus && win.open) PanelState.open = false
+            }
+            Connections {
+                target: win
+                function onOpenChanged() { focusWatch.hadFocus = false }
+            }
         }
 
         Column {
