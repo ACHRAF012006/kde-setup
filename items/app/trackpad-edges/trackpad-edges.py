@@ -27,7 +27,7 @@ from evdev import ecodes as E
 
 DEFAULTS = {
     "side_mm": 7.0,          # width of the left/right edge strips
-    "bottom_mm": 8.0,        # height of the bottom edge strip
+    "bottom_mm": 5.0,        # height of the bottom edge strip
     "decide_mm": 2.5,        # finger travel before deciding gesture vs normal use
     "volume_per_height": 1.0,      # sliding the full pad height changes volume by 100%
     "brightness_per_height": 1.0,  # ... and brightness by 100%
