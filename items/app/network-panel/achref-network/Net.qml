@@ -133,4 +133,37 @@ Singleton {
         run(c.name, ["nmcli", "connection", c.active ? "down" : "up", "uuid", c.uuid])
     }
     function openSettings() { Quickshell.execDetached(["kcmshell6", "kcm_networkmanagement"]) }
+
+    // ---------------------------------------------------------------- live speed (bytes per second)
+    property real netRx: 0
+    property real netTx: 0
+    property var rxHistory: []
+    property var txHistory: []
+    property var _prev: null
+    function _push(list, v) { const l = list.slice(-39); l.push(v); return l }
+    Process {
+        id: speed
+        command: ["sh", "-c", "awk 'NR>2 && $1 !~ /^lo:/ {rx+=$2; tx+=$10} END {print rx+0, tx+0}' /proc/net/dev"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = text.trim().split(" ").map(Number)
+                const now = Date.now() / 1000
+                if (net._prev && now > net._prev.t) {
+                    net.netRx = Math.max(0, (p[0] - net._prev.rx) / (now - net._prev.t))
+                    net.netTx = Math.max(0, (p[1] - net._prev.tx) / (now - net._prev.t))
+                    net.rxHistory = net._push(net.rxHistory, net.netRx)
+                    net.txHistory = net._push(net.txHistory, net.netTx)
+                }
+                net._prev = { rx: p[0], tx: p[1], t: now }
+            }
+        }
+    }
+    Timer {
+        interval: 1000
+        repeat: true
+        running: net.active
+        triggeredOnStart: true
+        onTriggered: if (!speed.running) speed.running = true
+    }
+    onActiveChanged: if (!active) { _prev = null; rxHistory = []; txHistory = []; netRx = 0; netTx = 0 }
 }

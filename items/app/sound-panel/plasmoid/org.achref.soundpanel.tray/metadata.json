@@ -7,12 +7,12 @@
             }
         ],
         "Category": "System Information",
-        "Description": "Volume icon for the system tray that opens the Top Notch Dashboard's sound mixer. Scroll to change the volume, middle-click to mute.",
+        "Description": "Volume icon for the system tray that opens the Sound Panel. Scroll to change the volume, middle-click to mute.",
         "EnabledByDefault": true,
         "Icon": "audio-volume-high",
-        "Id": "org.achref.dashboard.volume",
+        "Id": "org.achref.soundpanel.tray",
         "License": "GPL-3.0-or-later",
-        "Name": "Dashboard Volume",
+        "Name": "Sound Panel",
         "Version": "1.0"
     },
     "X-Plasma-API-Minimum-Version": "6.0",

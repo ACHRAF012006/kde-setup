@@ -5,7 +5,7 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
 
-// Tray icon: opens the dashboard's network panel.
+// Tray icon: opens the Network Panel.
 PlasmoidItem {
     id: root
     property string kind: "none"        // wifi | wired | none
@@ -23,12 +23,12 @@ PlasmoidItem {
     toolTipMainText: "Network"
     toolTipSubText: kind === "none" ? "Disconnected" : name + (connectivity === "full" ? "" : " (no internet)")
     preferredRepresentation: compactRepresentation
-    // the real panel is the dashboard's; this only exists so Plasma has something to fall back to
+    // the real panel is the Quickshell one; this only exists so Plasma has something to fall back to
     fullRepresentation: Item {}
-    // the tray may expand us instead of passing the click on: open the dashboard panel then
+    // the tray may expand us instead of passing the click on: open the panel then
     onExpandedChanged: if (expanded) {
         expanded = false
-        runner.run("qs -c achref-dashboard ipc call dashboard panel network ''")
+        runner.run("qs -c achref-sound ipc call panel close >/dev/null 2>&1; qs -c achref-network ipc call panel open ''")
     }
 
     P5Support.DataSource {
@@ -67,6 +67,6 @@ PlasmoidItem {
             fallback: "network-wired"
             active: area.containsMouse
         }
-        onClicked: runner.run("qs -c achref-dashboard ipc call dashboard panel network '" + Screen.name + "'")
+        onClicked: runner.run("qs -c achref-sound ipc call panel close >/dev/null 2>&1; qs -c achref-network ipc call panel toggle '" + Screen.name + "'")
     }
 }

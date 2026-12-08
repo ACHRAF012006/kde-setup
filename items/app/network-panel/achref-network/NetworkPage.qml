@@ -116,13 +116,13 @@ Item {
                     height: 64
                     Sparkline {
                         anchors.fill: parent
-                        values: Stats.rxHistory
+                        values: Net.rxHistory
                         max: 0
                         color: Theme.accent
                     }
                     Sparkline {
                         anchors.fill: parent
-                        values: Stats.txHistory
+                        values: Net.txHistory
                         max: 0
                         color: Theme.good
                         opacity: 0.8
@@ -134,12 +134,12 @@ Item {
                         Row {
                             spacing: 4
                             Icon { text: Theme.iDown; size: 12; color: Theme.accent; height: 16 }
-                            Txt { text: page.speed(Stats.netRx); font.family: Theme.mono; font.pixelSize: 11; height: 16 }
+                            Txt { text: page.speed(Net.netRx); font.family: Theme.mono; font.pixelSize: 11; height: 16 }
                         }
                         Row {
                             spacing: 4
                             Icon { text: Theme.iUp; size: 12; color: Theme.good; height: 16 }
-                            Txt { text: page.speed(Stats.netTx); font.family: Theme.mono; font.pixelSize: 11; height: 16 }
+                            Txt { text: page.speed(Net.netTx); font.family: Theme.mono; font.pixelSize: 11; height: 16 }
                         }
                     }
                 }

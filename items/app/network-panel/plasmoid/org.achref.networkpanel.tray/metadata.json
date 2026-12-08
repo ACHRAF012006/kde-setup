@@ -7,12 +7,12 @@
             }
         ],
         "Category": "System Information",
-        "Description": "Network icon for the system tray that opens the Top Notch Dashboard's network panel.",
+        "Description": "Network icon for the system tray that opens the Network Panel.",
         "EnabledByDefault": true,
         "Icon": "network-wired-activated",
-        "Id": "org.achref.dashboard.network",
+        "Id": "org.achref.networkpanel.tray",
         "License": "GPL-3.0-or-later",
-        "Name": "Dashboard Network",
+        "Name": "Network Panel",
         "Version": "1.0"
     },
     "X-Plasma-API-Minimum-Version": "6.0",

@@ -1,9 +1,9 @@
 {
   "name": "Top Notch Dashboard",
-  "description": "A small notch at the top centre of the screen, like a dynamic island: it shows the time, or the playing song's spinning cover and music beats. It also pops up for a moment when the volume, mic, audio output, Bluetooth or Wi-Fi changes, in place of Plasma's on-screen display. Its own volume and network tray icons replace Plasma's and open a matching sound mixer (devices with live levels, per-app volume) and network panel (live speed, Wi-Fi, connections). Hover it and it grows into a full dashboard: the time flies into the big clock, or it opens straight onto the Media tab. Dashboard tab: greeting, clock, quick toggles (Wi-Fi, Bluetooth, Hotspot, Lock, Sleep, Power), media with the current lyric line, calendar, weather with a 3-day forecast and resource rings. Media tab: a spinning record cover ringed by live audio bars, the audio output and playing app, a draggable seek bar, controls and synced lyrics (from LRCLIB). Performance tab: CPU and temperature graphs, memory, storage, network and battery. Matches the Clean theme. Starts with your session.",
+  "description": "A small notch at the top centre of the screen, like a dynamic island: it shows the time, or the playing song's spinning cover and music beats. It also pops up for a moment when the volume, mic, audio output, Bluetooth or Wi-Fi changes, in place of Plasma's on-screen display. Hover it and it grows into a full dashboard: the time flies into the big clock, or it opens straight onto the Media tab. Dashboard tab: greeting, clock, quick toggles (Wi-Fi, Bluetooth, Hotspot, Lock, Sleep, Power), media with the current lyric line, calendar, weather with a 3-day forecast and resource rings. Media tab: a spinning record cover ringed by live audio bars, the audio output and playing app, a draggable seek bar, controls and synced lyrics (from LRCLIB). Performance tab: CPU and temperature graphs, memory, storage, network and battery. Matches the Clean theme. Starts with your session.",
   "icon": "view-app-grid-symbolic",
   "screenshot": "screenshot.png",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],

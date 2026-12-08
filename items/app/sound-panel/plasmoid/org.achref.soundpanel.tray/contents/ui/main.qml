@@ -5,7 +5,7 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
 
-// Tray icon: opens the dashboard's sound mixer. Scroll = volume, middle-click = mute.
+// Tray icon: opens the Sound Panel. Scroll = volume, middle-click = mute.
 PlasmoidItem {
     id: root
     property real volume: 0
@@ -18,12 +18,12 @@ PlasmoidItem {
     toolTipMainText: "Sound"
     toolTipSubText: muted ? "Muted" : Math.round(volume * 100) + "%"
     preferredRepresentation: compactRepresentation
-    // the real panel is the dashboard's; this only exists so Plasma has something to fall back to
+    // the real panel is the Quickshell one; this only exists so Plasma has something to fall back to
     fullRepresentation: Item {}
-    // the tray may expand us instead of passing the click on: open the dashboard panel then
+    // the tray may expand us instead of passing the click on: open the panel then
     onExpandedChanged: if (expanded) {
         expanded = false
-        runner.run("qs -c achref-dashboard ipc call dashboard panel audio ''")
+        runner.run("qs -c achref-network ipc call panel close >/dev/null 2>&1; qs -c achref-sound ipc call panel open ''")
     }
 
     // current volume of the default output
@@ -56,7 +56,7 @@ PlasmoidItem {
         }
         onClicked: m => {
             if (m.button === Qt.MiddleButton) runner.run("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
-            else runner.run("qs -c achref-dashboard ipc call dashboard panel audio '" + Screen.name + "'")
+            else runner.run("qs -c achref-network ipc call panel close >/dev/null 2>&1; qs -c achref-sound ipc call panel toggle '" + Screen.name + "'")
         }
         onWheel: w => runner.run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%" + (w.angleDelta.y > 0 ? "+" : "-"))
     }

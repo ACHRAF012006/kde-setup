@@ -1,0 +1,16 @@
+{
+  "name": "Network Panel",
+  "description": "A network panel in place of Plasma's, styled like the Top Notch Dashboard: connection status with your IP and a live download / upload graph, Wi-Fi networks with signal bars and an inline password box (when there's a Wi-Fi adapter), and your saved connections (wired, VLAN, VPN) with on/off switches. Its tray icon replaces Plasma's network icon.",
+  "icon": "network-wired-activated",
+  "version": "1.0",
+  "author": "achref",
+  "license": "GPL-3.0-or-later",
+  "requires": [],
+  "packages": {
+    "pacman": [
+      "quickshell",
+      "ttf-jetbrains-mono-nerd",
+      "noto-fonts"
+    ]
+  }
+}

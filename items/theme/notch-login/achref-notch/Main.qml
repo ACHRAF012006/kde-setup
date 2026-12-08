@@ -20,6 +20,8 @@ Rectangle {
     readonly property string mono: cfg("mono", "JetBrainsMono Nerd Font")
     readonly property real blurAmount: Number(cfg("blur", "0.55"))
     readonly property string clockFormat: cfg("clockFormat", "HH:mm")
+    // set by the installer when the fingerprint reader is set up for login (fprintd)
+    readonly property bool fingerprint: cfg("fingerprint", "false") === "true"
 
     readonly property color text: "#ffffff"
     readonly property color subtext: "#a3adb8"
@@ -72,11 +74,13 @@ Rectangle {
     // ------------------------------------------------------------ state: idle | busy | failed | power
     property string phase: "idle"
     property string powerText: ""
+    property string info: ""            // what the login system says while signing in (e.g. "Place your finger…")
     readonly property bool capsLock: typeof keyboard !== "undefined" && keyboard.capsLock
 
     function login() {
         if (phase === "busy") return
         phase = "busy"
+        info = ""
         if (typeof sddm !== "undefined") sddm.login(userName, password.text, sessionIndex)
     }
     function power(what, label) {
@@ -90,7 +94,11 @@ Rectangle {
     Connections {
         target: typeof sddm !== "undefined" ? sddm : null
         ignoreUnknownSignals: true
+        function onInformationMessage(message) {
+            root.info = message
+        }
         function onLoginFailed() {
+            root.info = ""
             root.phase = "failed"
             password.text = ""
             password.forceActiveFocus()
@@ -144,19 +152,22 @@ Rectangle {
     Item {
         id: notch
         readonly property string mode: root.phase === "failed" ? "failed"
+            : root.phase === "busy" && root.info !== "" ? "info"
             : root.phase === "busy" ? "busy"
             : root.phase === "power" ? "power"
             : root.capsLock ? "caps" : "idle"
         readonly property color tint: mode === "failed" ? root.bad : mode === "caps" ? root.warn
-            : mode === "busy" ? root.accent : mode === "power" ? root.subtext : root.subtext
+            : mode === "busy" || mode === "info" ? root.accent : root.subtext
         readonly property string label: mode === "failed" ? "Wrong password"
             : mode === "busy" ? "Signing in…"
+            : mode === "info" ? root.info
             : mode === "caps" ? "Caps Lock is on"
             : mode === "power" ? root.powerText
             : (typeof sddm !== "undefined" && sddm.hostName ? sddm.hostName : "Welcome")
         readonly property string icon: mode === "failed" ? root.glyph(0xF0026)
             : mode === "caps" ? root.glyph(0xF0632)
             : mode === "power" ? root.glyph(0xF0425)
+            : mode === "info" ? root.glyph(0xF0237)
             : mode === "busy" ? "" : root.glyph(0xF033E)
 
         width: Math.max(150, notchRow.implicitWidth + 44)
@@ -271,7 +282,7 @@ Rectangle {
     Item {
         id: cardBox
         width: 380
-        height: 300
+        height: root.fingerprint ? 330 : 300
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(root.height * 0.5)
         transform: Translate { id: shakeX }
@@ -484,6 +495,20 @@ Rectangle {
                         font.pixelSize: 20
                     }
                     MouseArea { id: goMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.login() }
+                }
+            }
+
+            Row {
+                visible: root.fingerprint
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 7
+                Text { text: root.glyph(0xF0237); color: root.accent; font.family: root.mono; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
+                Text {
+                    text: password.text === "" ? "Press Enter, then touch the fingerprint reader" : "Or leave it empty to use your fingerprint"
+                    color: root.subtext
+                    font.family: root.font
+                    font.pixelSize: 12
+                    anchors.verticalCenter: parent.verticalCenter
                 }
             }
         }
