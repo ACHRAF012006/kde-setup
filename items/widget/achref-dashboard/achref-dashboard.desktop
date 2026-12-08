@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Top Notch Dashboard
-Comment=Hover the notch at the top centre of the screen
-Exec=qs -c achref-dashboard
-Icon=view-app-grid-symbolic
-X-KDE-autostart-phase=2

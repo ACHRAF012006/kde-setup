@@ -24,7 +24,7 @@ Item {
         blurEnabled: true
         blur: 1.0
         blurMax: 64
-        opacity: 0.28
+        opacity: 0.38
         maskEnabled: true
         maskSource: bgMask
     }
@@ -45,81 +45,162 @@ Item {
             spacing: 18
             visible: Media.hasPlayer
 
-            // ---- cover
-            AlbumArt {
-                id: coverArt
-                clickToRaise: true
-                width: 220; height: 220
+            // ---- spinning vinyl cover with a ring of audio bars
+            Item {
+                id: vis
+                width: 262; height: 262
                 anchors.verticalCenter: parent.verticalCenter
-                radius: Theme.radius
-                scale: Media.playing ? 1 : 0.94
-                Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutBack } }
+
+                // soft glow in the album's colours
+                Image {
+                    id: glowSrc
+                    anchors.centerIn: parent
+                    width: 200; height: 200
+                    source: Media.art
+                    fillMode: Image.PreserveAspectCrop
+                    visible: false
+                    sourceSize: Qt.size(64, 64)
+                }
+                MultiEffect {
+                    anchors.fill: glowSrc
+                    source: glowSrc
+                    visible: glowSrc.status === Image.Ready
+                    blurEnabled: true
+                    blur: 1
+                    blurMax: 48
+                    opacity: Media.playing ? 0.55 : 0.25
+                    maskEnabled: true
+                    maskSource: glowMask
+                    Behavior on opacity { NumberAnimation { duration: 400 } }
+                }
+                Item {
+                    id: glowMask
+                    anchors.fill: glowSrc
+                    layer.enabled: true
+                    visible: false
+                    Rectangle { anchors.fill: parent; radius: width / 2 }
+                }
+
+                RadialBeats {
+                    anchors.fill: parent
+                    innerRadius: 92
+                    maxLength: 36
+                    running: tab.visible && Ui.shown && Media.playing
+                    opacity: Media.playing ? 1 : 0.35
+                    Behavior on opacity { NumberAnimation { duration: 400 } }
+                }
+
+                // dark rim, like the edge of a record
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 174; height: 174; radius: width / 2
+                    color: Qt.rgba(0, 0, 0, 0.45)
+                    border.width: 1
+                    border.color: Qt.rgba(1, 1, 1, 0.10)
+                }
+
+                AlbumArt {
+                    id: coverArt
+                    clickToRaise: true
+                    anchors.centerIn: parent
+                    width: 164; height: 164
+                    radius: width / 2
+                    // spins while playing, stops where it is when paused
+                    NumberAnimation on rotation {
+                        from: 0; to: 360
+                        duration: 14000
+                        loops: Animation.Infinite
+                        running: tab.visible && Ui.shown && Media.hasPlayer
+                        paused: running && !Media.playing
+                    }
+                }
+
+                // the record's centre hole
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 30; height: 30; radius: width / 2
+                    color: Qt.rgba(0.08, 0.08, 0.08, 0.85)
+                    border.width: 3
+                    border.color: Qt.rgba(1, 1, 1, 0.18)
+                    Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: Qt.rgba(0, 0, 0, 0.9) }
+                }
             }
 
             // ---- info + controls
             Item {
-                width: 270
+                id: info
+                width: 272
                 height: parent.height
 
-                Row {
-                    id: chips
-                    spacing: 6
-                    width: parent.width
-                    clip: true
-                    visible: Media.players.length > 1
-                    Repeater {
-                        model: Media.players
-                        Rectangle {
-                            required property var modelData
-                            readonly property bool current: modelData === Media.player
-                            height: 24
-                            width: chipText.width + 18
-                            radius: 12
-                            color: current ? Theme.accentSoft : Theme.card
-                            border.width: 1
-                            border.color: current ? Theme.accent : Theme.border
-                            Txt {
-                                id: chipText
-                                anchors.centerIn: parent
-                                width: Math.min(implicitWidth, 110)
-                                text: modelData.trackTitle || modelData.identity || "Player"
-                                font.pixelSize: 10
-                                color: current ? Theme.accent : Theme.subtext
-                            }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Media.chosen = modelData }
-                        }
-                    }
-                }
+                // 0:33 -> 00:33, like a digital display
+                function clock(sec) { const t = Media.time(sec); return t.length === 4 ? "0" + t : t }
 
                 Column {
-                    anchors.top: chips.visible ? chips.bottom : parent.top
-                    anchors.topMargin: chips.visible ? 16 : 8
+                    id: heading
+                    anchors.top: parent.top
+                    anchors.topMargin: 10
                     width: parent.width
-                    spacing: 4
+                    spacing: 6
                     Txt {
                         width: parent.width
                         text: Media.title
-                        font.pixelSize: 20
+                        font.family: Theme.mono
+                        font.pixelSize: 19
                         font.weight: Font.Bold
                         wrapMode: Text.WordWrap
                         maximumLineCount: 2
                         elide: Text.ElideRight
                     }
-                    Txt { width: parent.width; text: Media.artist; font.pixelSize: 14; color: Theme.accent; visible: text !== "" }
-                    Txt { width: parent.width; text: Media.album; font.pixelSize: 12; color: Theme.subtext; visible: text !== "" }
+                    Txt {
+                        width: parent.width
+                        visible: Media.artist !== ""
+                        text: "By " + Media.artist
+                        font.family: Theme.mono
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                        color: Theme.subtext
+                    }
+                }
+
+                // where it plays: audio output and the app
+                Flow {
+                    anchors.top: heading.bottom
+                    anchors.topMargin: 12
+                    width: parent.width
+                    spacing: 6
+
+                    Pill {
+                        maxWidth: info.width
+                        visible: Media.outputName !== ""
+                        glyph: Media.outputBluetooth ? Theme.iBt : Theme.iSpeaker
+                        label: Media.outputName
+                    }
+                    // with several players, click to switch to the next one
+                    Pill {
+                        maxWidth: info.width
+                        readonly property int n: Media.players.length
+                        label: "Via " + (Media.player ? Media.player.identity : "") + (n > 1 ? "  " + (Media.players.indexOf(Media.player) + 1) + "/" + n : "")
+                        glyph: n > 1 ? Theme.iSwap : ""
+                        clickable: n > 1
+                        onClicked: Media.chosen = Media.players[(Media.players.indexOf(Media.player) + 1) % n]
+                    }
                 }
 
                 Column {
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 4
+                    anchors.bottomMargin: 6
                     width: parent.width
-                    spacing: 12
+                    spacing: 14
 
                     Column {
                         width: parent.width
-                        spacing: 6
+                        spacing: 8
                         Bar {
+                            id: progress
                             width: parent.width
+                            implicitHeight: 6
+                            knob: true
+                            color: Qt.rgba(1, 1, 1, 0.85)
                             value: Media.length > 0 ? Media.position / Media.length : 0
                             seekable: Media.player && Media.player.canSeek
                             onSeek: f => Media.seek(f)
@@ -127,16 +208,25 @@ Item {
                         Item {
                             width: parent.width
                             height: 16
-                            Txt { anchors.left: parent.left; text: Media.time(Media.position); color: Theme.subtext; font.family: Theme.mono; font.pixelSize: 11 }
-                            Txt { anchors.right: parent.right; text: Media.time(Media.length); color: Theme.subtext; font.family: Theme.mono; font.pixelSize: 11 }
+                            Txt {
+                                anchors.left: parent.left
+                                text: info.clock(progress.dragging ? progress.dragValue * Media.length : Media.position)
+                                color: Theme.subtext; font.family: Theme.mono; font.pixelSize: 11; font.weight: Font.DemiBold
+                            }
+                            Txt {
+                                anchors.right: parent.right
+                                text: info.clock(Media.length)
+                                color: Theme.subtext; font.family: Theme.mono; font.pixelSize: 11; font.weight: Font.DemiBold
+                            }
                         }
                     }
 
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: 8
+                        spacing: 10
                         IconButton {
                             anchors.verticalCenter: parent.verticalCenter
+                            square: true; glyphSize: 15; implicitWidth: 32; implicitHeight: 32
                             glyph: Theme.iShuffle
                             visible: Media.player && Media.player.shuffleSupported
                             checked: Media.player && Media.player.shuffle
@@ -144,24 +234,25 @@ Item {
                         }
                         IconButton {
                             anchors.verticalCenter: parent.verticalCenter
-                            glyph: Theme.iPrev; glyphSize: 22; implicitWidth: 42; implicitHeight: 42
+                            square: true; glyph: Theme.iPrev; glyphSize: 20; implicitWidth: 40; implicitHeight: 40
                             enabledState: Media.player && Media.player.canGoPrevious
                             onClicked: Media.previous()
                         }
                         IconButton {
+                            square: true
                             glyph: Media.playing ? Theme.iPause : Theme.iPlay
-                            glyphSize: 28; implicitWidth: 58; implicitHeight: 58
-                            primary: true
+                            glyphSize: 26; implicitWidth: 50; implicitHeight: 50
                             onClicked: Media.toggle()
                         }
                         IconButton {
                             anchors.verticalCenter: parent.verticalCenter
-                            glyph: Theme.iNext; glyphSize: 22; implicitWidth: 42; implicitHeight: 42
+                            square: true; glyph: Theme.iNext; glyphSize: 20; implicitWidth: 40; implicitHeight: 40
                             enabledState: Media.player && Media.player.canGoNext
                             onClicked: Media.next()
                         }
                         IconButton {
                             anchors.verticalCenter: parent.verticalCenter
+                            square: true; glyphSize: 15; implicitWidth: 32; implicitHeight: 32
                             visible: Media.player && Media.player.loopSupported
                             readonly property int loop: Media.player ? Media.player.loopState : MprisLoopState.None
                             glyph: loop === MprisLoopState.Track ? Theme.iRepeatOne : Theme.iRepeat
@@ -175,7 +266,7 @@ Item {
 
             // ---- lyrics
             Rectangle {
-                width: parent.width - 220 - 270 - 2 * parent.spacing
+                width: parent.width - vis.width - info.width - 2 * parent.spacing
                 height: parent.height
                 radius: Theme.radiusSmall
                 color: Qt.rgba(0, 0, 0, 0.18)

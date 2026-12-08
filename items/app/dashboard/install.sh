@@ -20,6 +20,9 @@ Icon=view-app-grid-symbolic
 X-KDE-autostart-phase=2
 DESKTOP
 
+# the notch shows volume / Bluetooth / Wi-Fi pop-ups: turn off Plasma's so there aren't two
+kwriteconfig6 --file plasmarc --group OSD --key Enabled false
+
 # (re)start it now
 qs -c achref-dashboard kill >/dev/null 2>&1 || true
 setsid -f qs -c achref-dashboard >/dev/null 2>&1 < /dev/null

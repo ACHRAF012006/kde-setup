@@ -26,11 +26,13 @@ PanelWindow {
 
     readonly property real fullW: contentWidth + 2 * panelPad
     readonly property real fullH: column.height + 2 * panelPad
-    readonly property int notchH: 32
+    // a pop-up (volume, Bluetooth, Wi-Fi...) widens the closed notch for a moment
+    readonly property bool osdShown: Osd.active && !open
+    readonly property int notchH: osdShown ? 42 : 32
     readonly property int notchTop: 0          // attached to the top edge of the screen
-    readonly property int notchRadius: 14      // its rounded bottom corners
+    readonly property int notchRadius: osdShown ? 20 : 14   // its rounded bottom corners
     readonly property int earSize: 10          // the curves where it meets the screen edge
-    readonly property real notchW: notch.media ? 164 : 112
+    readonly property real notchW: osdShown ? 340 : notch.media ? 164 : 112
     readonly property int growMs: 560
     readonly property int shrinkMs: 360
 
@@ -101,16 +103,16 @@ PanelWindow {
         Behavior on width {
             enabled: !win.settled
             NumberAnimation {
-                duration: win.open ? win.growMs : win.shrinkMs
-                easing.type: win.open ? Easing.OutBack : Easing.InOutCubic
+                duration: win.open ? win.growMs : win.osdShown ? 440 : win.shrinkMs
+                easing.type: win.open || win.osdShown ? Easing.OutBack : Easing.InOutCubic
                 easing.overshoot: 0.7
             }
         }
         Behavior on height {
             enabled: !win.settled
             NumberAnimation {
-                duration: win.open ? win.growMs : win.shrinkMs
-                easing.type: win.open ? Easing.OutBack : Easing.InOutCubic
+                duration: win.open ? win.growMs : win.osdShown ? 440 : win.shrinkMs
+                easing.type: win.open || win.osdShown ? Easing.OutBack : Easing.InOutCubic
                 easing.overshoot: 0.5
             }
         }
@@ -155,9 +157,22 @@ PanelWindow {
         NotchContent {
             id: notch
             anchors.fill: parent
-            opacity: win.open ? 0 : 1
+            opacity: win.open || win.osdShown ? 0 : 1
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: win.open ? 120 : 260 } }
+            Behavior on opacity { NumberAnimation { duration: win.open || win.osdShown ? 120 : 260 } }
+        }
+
+        // ---- closed, for a moment: volume / Bluetooth / Wi-Fi pop-up
+        OsdContent {
+            anchors.fill: parent
+            opacity: win.osdShown ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity {
+                SequentialAnimation {
+                    PauseAnimation { duration: win.osdShown ? 120 : 0 }
+                    NumberAnimation { duration: win.osdShown ? 220 : 120 }
+                }
+            }
         }
 
         // ---- open: the dashboard, fixed in place on screen while the shape grows around it

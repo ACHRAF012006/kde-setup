@@ -89,6 +89,33 @@ Singleton {
         }
     }
 
+    // where the sound goes: the default audio output (name, and whether it's Bluetooth)
+    property string outputName: ""
+    property bool outputBluetooth: false
+    Process {
+        id: sink
+        command: ["sh", "-c", "wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n " +
+            "-e 's/^[ *]*node.description = \"\\(.*\\)\"$/name=\\1/p' -e 's/^[ *]*device.api = \"\\(.*\\)\"$/api=\\1/p'"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let name = "", api = ""
+                for (const l of text.split("\n")) {
+                    if (l.startsWith("name=")) name = l.slice(5).trim()
+                    else if (l.startsWith("api=")) api = l.slice(4).trim()
+                }
+                m.outputBluetooth = api.indexOf("bluez") >= 0
+                m.outputName = name || (m.outputBluetooth ? "Bluetooth" : "Speakers")
+            }
+        }
+    }
+    Timer {
+        interval: 3000
+        repeat: true
+        running: m.hasPlayer && Stats.active
+        triggeredOnStart: true
+        onTriggered: sink.running = true
+    }
+
     // MPRIS doesn't push position updates: read it while something plays
     Timer {
         interval: 250
