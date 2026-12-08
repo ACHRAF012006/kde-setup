@@ -20,12 +20,53 @@ Icon=view-app-grid-symbolic
 X-KDE-autostart-phase=2
 DESKTOP
 
-# the notch shows volume / Bluetooth / Wi-Fi pop-ups: turn off Plasma's so there aren't two
-kwriteconfig6 --file plasmarc --group OSD --key Enabled false
+# ---- tray icons that open the dashboard's sound mixer and network panel
+mkdir -p "$HOME/.local/share/plasma/plasmoids"
+for p in plasmoids/*/; do
+    id=$(basename "$p")
+    rm -rf "$HOME/.local/share/plasma/plasmoids/$id"
+    cp -r "$p" "$HOME/.local/share/plasma/plasmoids/$id"
+done
+
+# ---- the notch shows volume / mic / Bluetooth / Wi-Fi pop-ups, so hide Plasma's own
+# (Plasma 6.8 has no setting for it: a KWin rule makes its on-screen display window fully transparent)
+rule=achref-hide-plasma-osd
+kw() { kwriteconfig6 --file kwinrulesrc --group "$rule" "$@"; }
+kw --key Description "Hide Plasma's on-screen display (the Top Notch Dashboard shows it instead)"
+kw --key wmclass org.kde.plasmashell
+kw --key wmclassmatch 1
+kw --key types 65536
+for k in opacityactive opacityinactive; do kw --key "$k" 0; kw --key "${k}rule" 2; done
+rules=$(kreadconfig6 --file kwinrulesrc --group General --key rules)
+if [[ ",$rules," != *",$rule,"* ]]; then
+    rules="${rules:+$rules,}$rule"
+    kwriteconfig6 --file kwinrulesrc --group General --key rules "$rules"
+    kwriteconfig6 --file kwinrulesrc --group General --key count "$(tr ',' '\n' <<<"$rules" | grep -c .)"
+fi
+qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+# older versions of this item set this; it does nothing in Plasma 6.8
+kwriteconfig6 --file plasmarc --group OSD --key Enabled --delete
 
 # (re)start it now
 qs -c achref-dashboard kill >/dev/null 2>&1 || true
 setsid -f qs -c achref-dashboard >/dev/null 2>&1 < /dev/null
+# swap Plasma's volume and network tray icons for these, then restart Plasma so the tray picks them up
+qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+var map = { "org.kde.plasma.volume": "org.achref.dashboard.volume", "org.kde.plasma.networkmanagement": "org.achref.dashboard.network" };
+panels().forEach(function (p) {
+  p.widgets("org.kde.plasma.systemtray").forEach(function (t) {
+    t.currentConfigGroup = ["General"];
+    var items = t.readConfig("extraItems", []);
+    if (typeof items === "string") items = items.split(",");
+    items = items.map(function (i) { return map[i] || i; });
+    for (var k in map) if (items.indexOf(map[k]) < 0) items.push(map[k]);
+    var seen = {}; items = items.filter(function (i) { if (seen[i]) return false; seen[i] = true; return true; });
+    t.writeConfig("extraItems", items);
+  });
+});' >/dev/null 2>&1 || true
+systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1 || true
+
 echo "Top Notch Dashboard is running: hover the notch at the top centre of your screen."
+echo "The volume and network icons in the tray now open its sound mixer and network panel."
 echo "Keyboard shortcut (optional): System Settings > Keyboard > Shortcuts > Add New > Command:"
 echo "  qs -c achref-dashboard ipc call dashboard toggle"

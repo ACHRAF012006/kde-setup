@@ -11,6 +11,17 @@ ShellRoot {
         Dashboard {}
     }
 
+    // volume mixer / network panel, opened from the tray icons
+    Variants {
+        model: Quickshell.screens
+        ControlCenter {}
+    }
+    Binding {
+        target: Net
+        property: "active"
+        value: Ui.ccOpen && Ui.ccPage === "network"
+    }
+
     Binding {
         target: Ui
         property: "shown"
@@ -26,7 +37,7 @@ ShellRoot {
     Binding {
         target: Stats
         property: "active"
-        value: dashboards.instances.some(w => w.open)
+        value: dashboards.instances.some(w => w.open) || (Ui.ccOpen && Ui.ccPage === "network")
     }
 
     IpcHandler {
@@ -36,6 +47,9 @@ ShellRoot {
         function toggle(): void { if (dashboards.instances.length > 0) dashboards.instances[0].toggle() }
         function open(): void { const w = dashboards.instances[0]; if (w && !w.open) w.toggle() }
         function close(): void { for (const w of dashboards.instances) w.open = false }
+        // the tray icons call these: panel audio|network [screen name]
+        function panel(page: string, screen: string): void { Ui.openPanel(page, screen) }
+        function closePanel(): void { Ui.ccOpen = false }
         function tab(index: int): void { const w = dashboards.instances[0]; if (w) { w.tab = index; if (!w.open) w.toggle() } }
     }
 }

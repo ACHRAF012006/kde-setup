@@ -1,0 +1,23 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "achref"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Network icon for the system tray that opens the Top Notch Dashboard's network panel.",
+        "EnabledByDefault": true,
+        "Icon": "network-wired-activated",
+        "Id": "org.achref.dashboard.network",
+        "License": "GPL-3.0-or-later",
+        "Name": "Dashboard Network",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware",
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

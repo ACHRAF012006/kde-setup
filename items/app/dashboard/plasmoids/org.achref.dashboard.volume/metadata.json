@@ -1,0 +1,23 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "achref"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Volume icon for the system tray that opens the Top Notch Dashboard's sound mixer. Scroll to change the volume, middle-click to mute.",
+        "EnabledByDefault": true,
+        "Icon": "audio-volume-high",
+        "Id": "org.achref.dashboard.volume",
+        "License": "GPL-3.0-or-later",
+        "Name": "Dashboard Volume",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware",
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

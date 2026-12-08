@@ -74,7 +74,10 @@ PanelWindow {
     implicitHeight: topGap + tabBarHeight + Theme.gap + maxPageHeight + 2 * panelPad + shadowPad
 
     // only the notch / panel takes the mouse; the rest of the window is click-through
-    mask: Region { item: panel }
+    mask: Region {
+        item: panel
+        Region { item: topBridge }
+    }
     // blur only behind the open dashboard; the closed island stays see-through
     BackgroundEffect.blurRegion: win.open ? openBlur : null
     Region { id: openBlur; item: panel; radius: Theme.radius }
@@ -87,8 +90,22 @@ PanelWindow {
     Timer {
         id: closeDelay
         interval: 350
-        running: win.open && !win.pinned && !panelHover.hovered
+        running: win.open && !win.pinned && !panelHover.hovered && !bridgeHover.hovered
         onTriggered: win.open = false
+    }
+
+    // The open panel sits a few pixels below the screen edge. A mouse resting on the very top
+    // would fall into that gap, close the panel, re-hover the notch and flicker: the gap counts as the panel.
+    Item {
+        id: topBridge
+        x: panel.x
+        y: 0
+        width: panel.width
+        height: win.open ? Math.max(0, panel.y) + 1 : 0
+        HoverHandler {
+            id: bridgeHover
+            onHoveredChanged: if (hovered) win.pinned = false
+        }
     }
 
     // ---------------------------------------------------------------- the morphing shape

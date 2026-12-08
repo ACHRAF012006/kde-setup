@@ -66,8 +66,9 @@ Singleton {
         showVolume()
     }
 
-    onVolumeChanged: if (ready && !lastSinkChange.running) showVolume()
-    onMutedChanged: if (ready) showVolume()
+    // (not while the mixer is open: its sliders already show it)
+    onVolumeChanged: if (ready && !lastSinkChange.running && !Ui.ccOpen) showVolume()
+    onMutedChanged: if (ready && !Ui.ccOpen) showVolume()
     onMicMutedChanged: if (ready) show("mic", micMuted ? Theme.iMicOff : Theme.iMic,
         micMuted ? "Microphone muted" : "Microphone on", nodeName(source), -1, null, micMuted ? Theme.bad : Theme.good)
 
