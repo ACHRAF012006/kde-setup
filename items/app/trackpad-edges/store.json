@@ -1,0 +1,10 @@
+{
+  "name": "Trackpad Edges",
+  "description": "Edge gestures for your laptop touchpad. Slide along the right edge to change the volume, the left edge for screen brightness, and the bottom edge sideways to scrub through the playing video or song: it moves with your finger, and the full pad width is 20% of the media length. The cursor doesn't move during a gesture; taps, clicks and normal moves at the edges still work. Uses Plasma's own volume and brightness popups. Needs a one-time setup (a notification asks, one password prompt) to read the touchpad.",
+  "icon": "input-touchpad",
+  "version": "1.0.0",
+  "author": "achref",
+  "license": "GPL-3.0-or-later",
+  "requires": [],
+  "packages": { "pacman": ["python-evdev", "python-dbus", "wireplumber", "libnotify"] }
+}
