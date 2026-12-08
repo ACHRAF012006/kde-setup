@@ -1,0 +1,15 @@
+[SddmGreeterTheme]
+Name=Notch
+Description=A login screen that matches the Top Notch Dashboard: a notch at the top that tells you what's happening, a big clock and a frosted sign-in card.
+Author=achref
+License=GPL-3.0-or-later
+Type=sddm-theme
+Version=1.0
+Website=https://github.com/ACHRAF012006/kde-setup
+Screenshot=preview.png
+MainScript=Main.qml
+ConfigFile=theme.conf
+TranslationsDirectory=translations
+Theme-Id=achref-notch
+Theme-API=2.0
+QtVersion=6

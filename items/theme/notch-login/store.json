@@ -1,0 +1,13 @@
+{
+  "name": "Notch Login Screen",
+  "description": "A login screen that matches the Top Notch Dashboard: your wallpaper softly blurred, a big monospace clock, a frosted sign-in card with your avatar, and a notch at the top that tells you what's happening (Caps Lock, signing in, wrong password, shutting down). Session switcher, keyboard layout and sleep / restart / shut down buttons along the bottom. Switches the login manager to SDDM (on Wayland, with KWin); asks for your password once. Takes effect at the next boot.",
+  "icon": "preferences-system-login",
+  "screenshot": "screenshot.png",
+  "version": "1.0",
+  "author": "achref",
+  "license": "GPL-3.0-or-later",
+  "requires": [],
+  "packages": {
+    "pacman": ["sddm", "layer-shell-qt", "ttf-jetbrains-mono-nerd", "noto-fonts"]
+  }
+}
