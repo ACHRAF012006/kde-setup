@@ -2,7 +2,7 @@
   "name": "Brightness",
   "description": "Replaces the brightness icon in the system tray. A slider for each screen (laptop screens and monitors that allow it), one for all of them together, and night light: on/off, sunset-to-sunrise or always, and how warm. Scroll on the icon to change the brightness. Shares one background program with Sound Mixer and Network.",
   "icon": "brightness-high",
-  "version": "1.0",
+  "version": "1.1",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],

@@ -13,7 +13,12 @@ regen() {
         [[ -f "$d/Page.qml" ]] || continue
         imports+="import qs.pages.$(basename "$d")\n"
     done
-    sed "s|//@PAGES@|${imports%\\n}|" "$dest/shell.qml.in" > "$dest/shell.qml"
+    local bgs=""
+    for d in "$dest"/pages/*/; do
+        [[ -f "$d/Background.qml" ]] || continue
+        bgs+="LazyLoader { active: true; source: \"pages/$(basename "$d")/Background.qml\" }\n    "
+    done
+    sed -e "s|//@PAGES@|${imports%\\n}|" -e "s|//@BACKGROUNDS@|${bgs}|" "$dest/shell.qml.in" > "$dest/shell.qml"
 }
 restart() {
     qs -c achref-tray kill >/dev/null 2>&1 || true

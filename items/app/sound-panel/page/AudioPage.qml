@@ -4,6 +4,8 @@ import Quickshell.Services.Pipewire
 import qs
 
 // The volume mixer: output and input devices (click one to make it the default), and per-app volume.
+// Each app's volume is remembered (by app name) and put back whenever it plays again; apps that
+// have played sound stay in the list while they're running, even when they're silent.
 Item {
     id: page
     implicitHeight: Math.min(440, body.implicitHeight)
@@ -17,6 +19,10 @@ Item {
     PwObjectTracker { objects: page.outputs.concat(page.inputs, page.apps) }
 
     property int view: 0          // 0 devices, 1 apps
+
+    // remembered volumes (AppVolumes.qml): list running-but-silent apps while the Apps tab is open
+    Binding { target: AppVolumes; property: "watchRunning"; value: page.visible && page.view === 1 }
+    readonly property var idleApps: AppVolumes.idleApps
 
     component SectionTitle: Txt {
         width: parent ? parent.width : 0
@@ -177,6 +183,116 @@ Item {
         }
     }
 
+    // a running app with no sound right now: its saved volume, applied when it plays again
+    component IdleAppCard: Rectangle {
+        id: ic
+        required property var modelData
+        readonly property real volume: modelData.volume !== undefined ? modelData.volume : 1
+        readonly property bool muted: !!modelData.muted
+        width: parent ? parent.width : 0
+        height: 82
+        radius: Theme.radiusSmall
+        color: ihover.hovered ? Theme.cardHover : Theme.card
+        border.width: 1
+        border.color: Theme.border
+        opacity: 0.75
+        HoverHandler { id: ihover }
+        Item {
+            id: ihead
+            x: 12; y: 8
+            width: parent.width - 24
+            height: 30
+            Image {
+                id: iicon
+                anchors.verticalCenter: parent.verticalCenter
+                width: 24; height: 24
+                sourceSize: Qt.size(48, 48)
+                source: ic.modelData.icon ? Quickshell.iconPath(ic.modelData.icon, true) : ""
+                visible: status === Image.Ready
+            }
+            Rectangle {
+                anchors.centerIn: iicon
+                width: 24; height: 24; radius: 7
+                visible: !iicon.visible
+                color: Theme.accentSoft
+                Icon { anchors.centerIn: parent; text: Theme.iMusic; size: 13; color: Theme.accent }
+            }
+            Column {
+                anchors.left: iicon.right
+                anchors.leftMargin: 10
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                Txt { width: parent.width; text: ic.modelData.name || ic.modelData.key; font.weight: Font.DemiBold }
+                Txt { width: parent.width; text: "Not playing"; font.pixelSize: 11; color: Theme.dim }
+            }
+        }
+        // the same look as VolumeSlider, without a live stream behind it
+        Item {
+            x: 12
+            anchors.top: ihead.bottom
+            anchors.topMargin: 6
+            width: parent.width - 24
+            height: 30
+            IconButton {
+                id: imute
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: 30; implicitHeight: 30
+                square: true
+                glyphSize: 15
+                checked: ic.muted
+                glyph: ic.muted || ic.volume <= 0.001 ? Theme.iVolMute
+                     : ic.volume < 0.34 ? Theme.iVolLow : ic.volume < 0.67 ? Theme.iVolMed : Theme.iVolHigh
+                onClicked: AppVolumes.remember(ic.modelData.key, { muted: !ic.muted })
+            }
+            Txt {
+                id: ipct
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: 40
+                horizontalAlignment: Text.AlignRight
+                text: Math.round(ic.volume * 100) + "%"
+                font.family: Theme.mono
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+                color: ic.muted ? Theme.dim : Theme.text
+            }
+            Item {
+                id: itrack
+                anchors.left: imute.right
+                anchors.leftMargin: 12
+                anchors.right: ipct.left
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                height: 22
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; radius: 3; color: Theme.track }
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 6; radius: 3
+                    width: Math.max(6, itrack.width * ic.volume)
+                    color: ic.muted ? Theme.dim : Theme.accent
+                }
+                Rectangle {
+                    width: 14; height: 14; radius: 7
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: Math.max(0, Math.min(itrack.width - width, itrack.width * ic.volume - width / 2))
+                    color: "#ffffff"
+                    border.width: 3
+                    border.color: ic.muted ? Theme.dim : Theme.accent
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    cursorShape: Qt.PointingHandCursor
+                    function set(m) { AppVolumes.remember(ic.modelData.key, { volume: Math.round(Math.max(0, Math.min(1, (m.x - 4) / itrack.width)) * 100) / 100 }) }
+                    onPressed: m => set(m)
+                    onPositionChanged: m => { if (pressed) set(m) }
+                    onWheel: w => AppVolumes.remember(ic.modelData.key, { volume: Math.max(0, Math.min(1, Math.round((ic.volume + (w.angleDelta.y > 0 ? 0.05 : -0.05)) * 20) / 20)) })
+                }
+            }
+        }
+    }
+
     Flickable {
         anchors.fill: parent
         contentHeight: body.implicitHeight
@@ -213,8 +329,9 @@ Item {
                 width: parent.width
                 spacing: 8
                 Repeater { model: page.apps; AppCard {} }
+                Repeater { model: page.idleApps; IdleAppCard {} }
                 Item {
-                    visible: page.apps.length === 0
+                    visible: page.apps.length === 0 && page.idleApps.length === 0
                     width: parent.width
                     height: 120
                     Column {
