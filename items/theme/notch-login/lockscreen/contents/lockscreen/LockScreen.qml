@@ -17,6 +17,9 @@ Item {
     implicitHeight: 600
 
     property string pending: ""     // typed before PAM was ready for it
+    // unlocked: the animation is playing. From here on the locker only tears down its
+    // password/fingerprint checks, which report "failed": none of that is shown.
+    property bool unlocking: false
 
     SessionManagement { id: sessionManagement }
     KeyboardIndicator.KeyState { id: caps; key: Qt.Key_CapsLock }
@@ -69,18 +72,21 @@ Item {
     Connections {
         target: authenticator
         function onFailed(kind) {
+            if (lock.unlocking) return
             if (kind === 0) sddm.loginFailed()                       // the password
             else sddm.informationMessage("Fingerprint not recognised") // fingerprint etc.
             authenticator.startAuthenticating()
         }
         function onSucceeded() {
+            if (lock.unlocking) return
+            lock.unlocking = true
             authenticator.stopAuthenticating()
             sddm.loginSucceeded()               // plays the unlock animation, then the locker closes
             closeLater.interval = ui.item && ui.item.unlockMs ? ui.item.unlockMs + 50 : 0
             closeLater.start()
         }
-        function onInfoMessageChanged() { if (authenticator.infoMessage) sddm.informationMessage(authenticator.infoMessage) }
-        function onErrorMessageChanged() { if (authenticator.errorMessage) sddm.informationMessage(authenticator.errorMessage) }
+        function onInfoMessageChanged() { if (!lock.unlocking && authenticator.infoMessage) sddm.informationMessage(authenticator.infoMessage) }
+        function onErrorMessageChanged() { if (!lock.unlocking && authenticator.errorMessage) sddm.informationMessage(authenticator.errorMessage) }
         function onPamTimeoutChanged() {
             if (!authenticator.pamTimeout && lock.pending.length > 0) {
                 authenticator.respond(lock.pending)
@@ -94,7 +100,7 @@ Item {
         interval: 1000
         repeat: true
         triggeredOnStart: true
-        running: lock.viewVisible && !authenticator.unlocked
+        running: lock.viewVisible && !authenticator.unlocked && !lock.unlocking
         onTriggered: authenticator.startAuthenticating()
     }
 

@@ -3,7 +3,7 @@
   "description": "A new login screen and a matching lock screen: your wallpaper blurred, a big rolling clock, a greeting that types itself out, your picture and a password box where each key drops a glowing bar that melts into a dot, and a notch at the top that tells you what's happening (Caps Lock, wrong password, fingerprint prompts). Signing in and unlocking play a short animation: the card shrinks into the notch and the wallpaper comes into focus. When you lock the screen, a media player shows what's playing, with its album art and controls. Change the wallpaper, blur, accent colour, clock and layout from ⋮ › Appearance in the store. Supports fingerprint unlock on laptops with a reader (install fprintd and add a finger first). Switches the login manager to SDDM; asks for your password once. Takes effect at the next login.",
   "icon": "preferences-system-login",
   "screenshot": "screenshot.png",
-  "version": "1.5",
+  "version": "1.6",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],

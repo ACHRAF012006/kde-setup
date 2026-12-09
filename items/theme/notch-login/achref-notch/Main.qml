@@ -148,12 +148,13 @@ Rectangle {
         target: typeof sddm !== "undefined" ? sddm : null
         ignoreUnknownSignals: true
         function onInformationMessage(message) {
-            root.info = message
+            if (root.phase !== "success") root.info = message
         }
         function onLoginSucceeded() {
             root.phase = "success"
         }
         function onLoginFailed() {
+            if (root.phase === "success") return
             root.info = ""
             root.phase = "failed"
             password.text = ""
