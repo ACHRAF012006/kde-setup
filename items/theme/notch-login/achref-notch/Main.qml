@@ -20,6 +20,8 @@ Rectangle {
     readonly property string mono: cfg("mono", "JetBrainsMono Nerd Font")
     readonly property real blurAmount: Number(cfg("blur", "0.55"))
     readonly property string clockFormat: cfg("clockFormat", "HH:mm")
+    readonly property real darken: Number(cfg("darken", "0.12"))        // how much darker the wallpaper is
+    readonly property string position: cfg("position", "high")         // the sign-in card: high (under the clock) | center
     // set by the installer when the fingerprint reader is set up for login (fprintd)
     readonly property bool fingerprint: cfg("fingerprint", "false") === "true"
     // the same screen doubles as the lock screen (set by the lock screen's wrapper)
@@ -130,7 +132,7 @@ Rectangle {
         blurEnabled: true
         blurMax: 64
         blur: root.blurAmount
-        brightness: -0.12
+        brightness: -root.darken
         saturation: 0.1
     }
     // no image: a quiet gradient in the accent colour
@@ -290,7 +292,8 @@ Rectangle {
         height: root.fingerprint ? 330 : 300
         anchors.horizontalCenter: parent.horizontalCenter
         // just under the clock, with a little air
-        y: Math.round(clockBox.y + clockBox.height + root.height * 0.06)
+        y: root.position === "center" ? Math.round((root.height - height) / 2 + root.height * 0.04)
+            : Math.round(clockBox.y + clockBox.height + root.height * 0.06)
         transform: Translate { id: shakeX }
 
         SequentialAnimation {

@@ -44,6 +44,12 @@ Item {
         property string lockMode: "true"
         property string fingerprint: "@FINGERPRINT@"
         property string background: "background.jpg"
+        // Appearance (Setup Store) rewrites these
+        property string blur: "0.55"
+        property string darken: "0.12"
+        property string accent: "#3daee9"
+        property string clockFormat: "HH:mm"
+        property string position: "high"
     }
     QtObject {
         id: keyboard

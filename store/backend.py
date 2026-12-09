@@ -40,6 +40,7 @@ CONFIG_FILE = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "set
 DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "setup-store"
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "setup-store"
 STATE_FILE = DATA_DIR / "installed.json"
+CUSTOM_DIR = DATA_DIR / "custom"        # each item's Appearance choices: <item>.json
 MIRROR = CACHE_DIR / "mirror.git"      # bare copy of the store, for browsing/installing
 WORK = DATA_DIR / "work"               # normal clone, for publishing
 
@@ -239,6 +240,9 @@ def catalog() -> list[dict]:
                 "author": m.get("author") or source,
                 "license": m.get("license", ""),
                 "homepage": m.get("homepage", ""),
+                # Appearance options (see custom_values / apply_custom); needs configure.sh in the item
+                "customize": list(m.get("customize", [])),
+                "customizeNote": m.get("customizeNote", ""),
                 "requires": [_item_id(source, r) for r in m.get("requires", [])],
                 "pacman": list(m.get("packages", {}).get("pacman", [])),
                 "aur": list(m.get("packages", {}).get("aur", [])),
@@ -258,7 +262,7 @@ def catalog() -> list[dict]:
                 "id": iid, "path": path, "source": "", "name": inst.get("name", iid),
                 "description": "This item was removed from the store.", "icon": cat_icon,
                 "screenshot": "", "version": inst.get("version", ""), "author": "", "license": "",
-                "homepage": "", "requires": [], "pacman": [], "aur": [],
+                "homepage": "", "customize": [], "customizeNote": "", "requires": [], "pacman": [], "aur": [],
                 "category": cat if cat in CATEGORIES else "other", "categoryLabel": label,
                 "community": iid.startswith("@"), "installed": True, "updateAvailable": False,
             })
@@ -337,13 +341,50 @@ def install(item_id: str, log: Log, gui: bool = False, _seen: set | None = None)
     if not (src / "install.sh").exists():
         raise StoreError(f"{item_id} has no install.sh")
     log(f"── Installing {m.get('name', item_id)}")
-    _run(["bash", str(src / "install.sh")], log, cwd=src, env={**os.environ, "STORE_ITEM_DIR": str(src)})
+    env = {**os.environ, "STORE_ITEM_DIR": str(src)}
+    custom = _custom_file(item_id)
+    if custom.exists():
+        env["STORE_CUSTOM_FILE"] = str(custom)     # the item's saved Appearance choices, kept across updates
+    _run(["bash", str(src / "install.sh")], log, cwd=src, env=env)
 
     state = load_state()
     state[item_id] = {"tree": tree, "name": m.get("name", item_id), "version": str(m.get("version", "")),
                       "installed": int(time.time())}
     save_state(state)
     log(f"✓ {m.get('name', item_id)} installed")
+
+
+# ---------------------------------------------------------------- Appearance (per-item options)
+# An item lists its options in store.json under "customize":
+#   [{"key": "background", "label": "Wallpaper", "type": "image" | "color" | "choice" | "slider" | "bool" | "text",
+#     "default": ..., "choices": [{"value": .., "label": ..}] (choice), "min"/"max"/"step" (slider), "help": ".."}]
+# and applies them with configure.sh <values.json> (also given to install.sh as $STORE_CUSTOM_FILE).
+
+def _custom_file(item_id: str) -> Path:
+    return CUSTOM_DIR / (item_id.replace("@", "_").replace("/", "__") + ".json")
+
+
+def custom_values(item_id: str) -> dict:
+    """The saved choices for an item ({} when none)."""
+    try:
+        return json.loads(_custom_file(item_id).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def apply_custom(item_id: str, values: dict, log: Log) -> None:
+    """Save an item's Appearance choices and run its configure.sh with them."""
+    sync_mirror()
+    src, _ = _export(item_id)
+    if not (src / "configure.sh").exists():
+        raise StoreError(f"{item_id} can't be customised")
+    f = _custom_file(item_id)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(values, indent=2))
+    log("── Applying your choices")
+    _run(["bash", str(src / "configure.sh"), str(f)], log, cwd=src,
+         env={**os.environ, "STORE_ITEM_DIR": str(src), "STORE_CUSTOM_FILE": str(f)})
+    log("✓ Done")
 
 
 def install_all(item_ids: list[str], log: Log, gui: bool = False) -> None:

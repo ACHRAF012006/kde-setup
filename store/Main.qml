@@ -37,6 +37,8 @@ Kirigami.ApplicationWindow {
     function openDetails(item) { selected = item; detailsDialog.open(); }
     function startInstall(item) { logText = ""; logDialog.open(); store.install(item.id); }
     function startUninstall(item) { logText = ""; logDialog.open(); store.uninstall(item.id); }
+    function canCustomize(item) { return !!item && item.installed && (item.customize || []).length > 0 }
+    function openAppearance(item) { appearanceDialog.load(item); appearanceDialog.open(); }
     // everything in the current view that isn't installed yet or has an update
     readonly property var pendingItems: shownItems.filter(i => !i.installed || i.updateAvailable)
     function startInstallAll() { logText = ""; logDialog.open(); store.installAll(pendingItems.map(i => i.id)); }
@@ -306,6 +308,29 @@ Kirigami.ApplicationWindow {
                         color: card.item.updateAvailable ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.positiveTextColor
                         implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth
                     }
+                    // ⋮ : more for this item (Appearance… when it has options)
+                    QQC2.ToolButton {
+                        visible: card.app.canCustomize(card.item)
+                        icon.name: "overflow-menu"
+                        display: QQC2.AbstractButton.IconOnly
+                        text: "More"
+                        implicitWidth: Kirigami.Units.iconSizes.medium; implicitHeight: implicitWidth
+                        onClicked: moreMenu.popup()
+                        QQC2.Menu {
+                            id: moreMenu
+                            QQC2.MenuItem {
+                                text: "Appearance…"
+                                icon.name: "preferences-desktop-theme"
+                                enabled: store.job === ""
+                                onTriggered: card.app.openAppearance(card.item)
+                            }
+                            QQC2.MenuItem {
+                                text: "Details"
+                                icon.name: "documentinfo"
+                                onTriggered: card.app.openDetails(card.item)
+                            }
+                        }
+                    }
                 }
                 QQC2.Label {
                     text: [card.item.categoryLabel, card.item.version, card.item.community ? "by " + card.item.author : ""].filter(s => s).join("  ·  ")
@@ -337,6 +362,12 @@ Kirigami.ApplicationWindow {
         readonly property var it: root.selected || ({ id: "", homepage: "", installed: false, updateAvailable: false })
 
         customFooterActions: [
+            Kirigami.Action {
+                text: "Appearance…"; icon.name: "preferences-desktop-theme"
+                visible: root.canCustomize(detailsDialog.it)
+                enabled: store.job === ""
+                onTriggered: { detailsDialog.close(); root.openAppearance(detailsDialog.it); }
+            },
             Kirigami.Action {
                 text: "Install script"; icon.name: "text-x-script"
                 onTriggered: { scriptDialog.text = "Loading…"; scriptDialog.open(); store.loadScript(detailsDialog.it.id); }
@@ -573,6 +604,194 @@ Kirigami.ApplicationWindow {
                   + root.pendingItems.map(i => "• " + i.name).join("\n")
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
         onAccepted: root.startInstallAll()
+    }
+
+    // ---- Appearance: a form built from the item's "customize" list
+    Kirigami.Dialog {
+        id: appearanceDialog
+        property var it: null
+        property var options: []
+        property var values: ({})
+        title: it ? it.name + " – Appearance" : "Appearance"
+        preferredWidth: Kirigami.Units.gridUnit * 30
+        padding: Kirigami.Units.largeSpacing * 2
+        standardButtons: Kirigami.Dialog.NoButton
+
+        function load(item) {
+            it = item
+            options = item.customize || []
+            const saved = store.customValues(item.id)
+            const v = {}
+            for (const o of options) v[o.key] = saved[o.key] !== undefined ? saved[o.key] : (o.default !== undefined ? o.default : "")
+            values = v
+        }
+        function set(key, value) { const v = Object.assign({}, values); v[key] = value; values = v }
+        function reset() { const v = {}; for (const o of options) v[o.key] = o.default !== undefined ? o.default : ""; values = v }
+
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Reset"; icon.name: "edit-undo"
+                onTriggered: appearanceDialog.reset()
+            },
+            Kirigami.Action {
+                text: "Apply"; icon.name: "dialog-ok-apply"
+                enabled: store.job === ""
+                onTriggered: {
+                    const id = appearanceDialog.it.id, vals = appearanceDialog.values
+                    appearanceDialog.close()
+                    root.logText = ""; logDialog.open()
+                    store.applyCustom(id, vals)
+                }
+            }
+        ]
+
+        Kirigami.FormLayout {
+            Repeater {
+                model: appearanceDialog.options
+                delegate: Loader {
+                    id: opt
+                    required property var modelData
+                    readonly property var value: appearanceDialog.values[modelData.key]
+                    Kirigami.FormData.label: modelData.label + ":"
+                    Layout.fillWidth: true
+                    sourceComponent: modelData.type === "image" ? imageOpt
+                        : modelData.type === "color" ? colorOpt
+                        : modelData.type === "choice" ? choiceOpt
+                        : modelData.type === "slider" ? sliderOpt
+                        : modelData.type === "bool" ? boolOpt : textOpt
+
+                    Component {
+                        id: imageOpt
+                        RowLayout {
+                            spacing: Kirigami.Units.smallSpacing
+                            Rectangle {
+                                implicitWidth: Kirigami.Units.gridUnit * 6; implicitHeight: Kirigami.Units.gridUnit * 3.5
+                                radius: 4
+                                color: Kirigami.Theme.alternateBackgroundColor
+                                clip: true
+                                Image {
+                                    anchors.fill: parent
+                                    visible: opt.value !== ""
+                                    source: opt.value !== "" ? "file://" + opt.value : ""
+                                    sourceSize.width: 240
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                }
+                                QQC2.Label {
+                                    anchors.centerIn: parent
+                                    visible: opt.value === ""
+                                    text: opt.modelData.emptyLabel || "Default"
+                                    font: Kirigami.Theme.smallFont
+                                    opacity: 0.7
+                                }
+                            }
+                            ColumnLayout {
+                                QQC2.Button {
+                                    text: "Choose…"; icon.name: "document-open"
+                                    onClicked: imagePicker.pick(opt.modelData.key)
+                                }
+                                QQC2.Button {
+                                    text: opt.modelData.emptyLabel || "Default"
+                                    icon.name: "edit-undo"
+                                    flat: true
+                                    visible: opt.value !== ""
+                                    onClicked: appearanceDialog.set(opt.modelData.key, "")
+                                }
+                            }
+                        }
+                    }
+                    Component {
+                        id: colorOpt
+                        RowLayout {
+                            spacing: Kirigami.Units.smallSpacing
+                            Repeater {
+                                model: opt.modelData.swatches || ["#3daee9", "#1abc9c", "#27ae60", "#f67400", "#da4453", "#9b59b6", "#e91e63", "#ffffff"]
+                                Rectangle {
+                                    required property string modelData
+                                    implicitWidth: 22; implicitHeight: 22; radius: 11
+                                    color: modelData
+                                    border.width: String(opt.value).toLowerCase() === modelData.toLowerCase() ? 3 : 1
+                                    border.color: String(opt.value).toLowerCase() === modelData.toLowerCase() ? Kirigami.Theme.textColor : Qt.rgba(0, 0, 0, 0.3)
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: appearanceDialog.set(opt.modelData.key, parent.modelData) }
+                                }
+                            }
+                            QQC2.ToolButton {
+                                icon.name: "color-picker"
+                                text: "Other…"
+                                display: QQC2.AbstractButton.IconOnly
+                                onClicked: colorPicker.pick(opt.modelData.key, opt.value)
+                            }
+                        }
+                    }
+                    Component {
+                        id: choiceOpt
+                        QQC2.ComboBox {
+                            model: opt.modelData.choices || []
+                            textRole: "label"
+                            valueRole: "value"
+                            currentIndex: Math.max(0, (opt.modelData.choices || []).findIndex(c => String(c.value) === String(opt.value)))
+                            onActivated: i => appearanceDialog.set(opt.modelData.key, opt.modelData.choices[i].value)
+                        }
+                    }
+                    Component {
+                        id: sliderOpt
+                        RowLayout {
+                            QQC2.Slider {
+                                Layout.preferredWidth: Kirigami.Units.gridUnit * 12
+                                from: opt.modelData.min !== undefined ? opt.modelData.min : 0
+                                to: opt.modelData.max !== undefined ? opt.modelData.max : 1
+                                stepSize: opt.modelData.step || 0.05
+                                value: Number(opt.value)
+                                onMoved: appearanceDialog.set(opt.modelData.key, Math.round(value * 1000) / 1000)
+                            }
+                            QQC2.Label {
+                                text: opt.modelData.percent ? Math.round(Number(opt.value) * 100) + "%" : String(opt.value)
+                                font.family: "monospace"
+                            }
+                        }
+                    }
+                    Component {
+                        id: boolOpt
+                        QQC2.Switch {
+                            checked: opt.value === true || opt.value === "true"
+                            onToggled: appearanceDialog.set(opt.modelData.key, checked)
+                        }
+                    }
+                    Component {
+                        id: textOpt
+                        QQC2.TextField {
+                            text: String(opt.value)
+                            onEditingFinished: appearanceDialog.set(opt.modelData.key, text)
+                        }
+                    }
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+                visible: !!(appearanceDialog.it && appearanceDialog.it.customizeNote)
+                text: appearanceDialog.it ? (appearanceDialog.it.customizeNote || "") : ""
+                wrapMode: Text.WordWrap
+                opacity: 0.7
+                font: Kirigami.Theme.smallFont
+            }
+        }
+
+        Dialogs.FileDialog {
+            id: imagePicker
+            property string key: ""
+            function pick(k) { key = k; open() }
+            title: "Choose a picture"
+            nameFilters: ["Pictures (*.jpg *.jpeg *.png *.webp)"]
+            currentFolder: store.picturesDir
+            onAccepted: appearanceDialog.set(key, decodeURIComponent(selectedFile.toString().replace("file://", "")))
+        }
+        Dialogs.ColorDialog {
+            id: colorPicker
+            property string key: ""
+            function pick(k, current) { key = k; selectedColor = current || "#3daee9"; open() }
+            onAccepted: appearanceDialog.set(key, selectedColor.toString())
+        }
     }
 
     Kirigami.Dialog {

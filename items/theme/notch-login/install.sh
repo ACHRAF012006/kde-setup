@@ -4,14 +4,7 @@ cd "$(dirname "$0")"
 
 # your desktop wallpaper becomes the login background
 wall=""
-img=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
-    'var d = desktops()[0]; d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; print(d.readConfig("Image"));' 2>/dev/null || true)
-img="${img#file://}"; img="${img%/}"
-if [[ -n "$img" && -d "$img" ]]; then
-    wall=$(ls -S "$img"/contents/images_dark/* "$img"/contents/images/* 2>/dev/null | head -1 || true)
-elif [[ -n "$img" && -f "$img" ]]; then
-    wall="$img"
-fi
+wall="$(bash desktop-wallpaper.sh)"
 
 face=""
 for f in "$HOME/.face.icon" "$HOME/.face"; do [[ -f "$f" ]] && { face="$f"; break; }; done
@@ -25,6 +18,9 @@ cp achref-notch/Main.qml "$lockdir/contents/lockscreen/"
 [[ -n "$wall" ]] && cp "$wall" "$lockdir/contents/lockscreen/background.jpg"
 fp=false; command -v fprintd-verify >/dev/null 2>&1 && fp=true
 sed -i "s/@FINGERPRINT@/$fp/" "$lockdir/contents/lockscreen/LockScreen.qml"
+# your Appearance choices from the Setup Store, kept across updates
+custom="${STORE_CUSTOM_FILE:-}"
+[[ -n "$custom" && -f "$custom" ]] && bash apply-look.sh "$custom" lock "$lockdir/contents/lockscreen" "$wall"
 # Plasma's locker runs inside KWin and picks its screen from PLASMA_DEFAULT_SHELL; set it for KWin only
 # (plasmashell is a separate service and never sees it)
 dropin="$HOME/.config/systemd/user/plasma-kwin_wayland.service.d"
@@ -35,7 +31,7 @@ systemctl --user daemon-reload || true
 echo "Installing the login screen (asks for your password)…"
 root=pkexec
 [[ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && root=sudo
-"$root" bash "$PWD/root-setup.sh" "$PWD/achref-notch" "$wall" "$USER" "$face" "$cursor"
+"$root" bash "$PWD/root-setup.sh" "$PWD/achref-notch" "$wall" "$USER" "$face" "$cursor" "${custom:-}"
 
 echo "Done. The new login and lock screens appear the next time you start the computer."
 if command -v fprintd-verify >/dev/null 2>&1; then

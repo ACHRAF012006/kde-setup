@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs as root (through pkexec) from install.sh.
-#   root-setup.sh <theme dir> <wallpaper or ""> <user> <avatar or ""> <cursor theme or "">
+#   root-setup.sh <theme dir> <wallpaper or ""> <user> <avatar or ""> <cursor theme or ""> [Appearance choices .json]
 set -euo pipefail
-src="$1" wall="$2" user="$3" face="$4" cursor="$5"
+src="$1" wall="$2" user="$3" face="$4" cursor="$5" custom="${6:-}"
 theme=/usr/share/sddm/themes/achref-notch
 
 pacman -S --needed --noconfirm sddm layer-shell-qt >/dev/null
@@ -11,6 +11,7 @@ rm -rf "$theme"
 mkdir -p "$theme"
 cp -r "$src"/. "$theme/"
 if [[ -n "$wall" && -f "$wall" ]]; then cp "$wall" "$theme/background.jpg"; fi
+[[ -n "$custom" && -f "$custom" ]] && bash "$(dirname "$0")/apply-look.sh" "$custom" login "$theme" "$wall"
 chmod -R a+rX "$theme"
 
 # fingerprint login, when the fingerprint service is installed (laptops with a reader):

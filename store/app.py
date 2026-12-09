@@ -184,6 +184,20 @@ class Store(QObject):
     def uninstall(self, item_id: str) -> None:
         self._start(item_id, lambda log: backend.uninstall(item_id, log))
 
+    @pyqtProperty(str, constant=True)
+    def picturesDir(self) -> str:
+        from PyQt6.QtCore import QStandardPaths
+        return QUrl.fromLocalFile(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation)).toString()
+
+    @pyqtSlot(str, result="QVariantMap")
+    def customValues(self, item_id: str) -> dict:
+        return backend.custom_values(item_id)
+
+    @pyqtSlot(str, "QVariantMap")
+    def applyCustom(self, item_id: str, values: dict) -> None:
+        vals = {k: v for k, v in dict(values).items()}
+        self._start(item_id, lambda log: backend.apply_custom(item_id, vals, log))
+
     @pyqtSlot(str)
     def loadScript(self, item_id: str) -> None:
         threading.Thread(target=lambda: self.scriptLoaded.emit(item_id, backend.install_script(item_id)),
