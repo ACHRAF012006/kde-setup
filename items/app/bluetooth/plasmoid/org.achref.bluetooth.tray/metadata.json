@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [ { "Name": "achref" } ],
+        "Category": "System Information",
+        "Description": "Bluetooth icon for the system tray: turn Bluetooth on or off, connect, pair and forget devices.",
+        "EnabledByDefault": true,
+        "Icon": "preferences-system-bluetooth",
+        "Id": "org.achref.bluetooth.tray",
+        "License": "GPL-3.0-or-later",
+        "Name": "Bluetooth",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware",
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}
