@@ -29,8 +29,12 @@ DEFAULTS = {
     "side_mm": 7.0,          # width of the left/right edge strips
     "bottom_mm": 5.0,        # height of the bottom edge strip
     "decide_mm": 2.5,        # finger travel before deciding gesture vs normal use
-    "volume_per_height": 1.0,      # sliding the full pad height changes volume by 100%
-    "brightness_per_height": 1.0,  # ... and brightness by 100%
+    "absolute": True,              # volume/brightness follow where the finger is: bottom = 0%, top = 100%
+    "end_zone": 0.12,              # the bottom and top 12% of the edge snap to 0% and 100%
+    "flick_speed": 1.2,            # lifting off while moving faster than this (pad heights/s) towards an end...
+    "flick_reach": 0.30,           # ...and within 30% of it finishes the move to 0% / 100%
+    "volume_per_height": 1.0,      # (absolute off) sliding the full pad height changes volume by 100%
+    "brightness_per_height": 1.0,  # (absolute off) ... and brightness by 100%
     "scrub_per_width": 0.20,       # sliding the full pad width moves 20% of the media length
     "left": "brightness",
     "right": "volume",
@@ -113,10 +117,15 @@ class Desktop:
         except Exception as ex:
             log("osd:", ex)
 
-    def _run(self, cmd):
-        # one helper process at a time; skip an update rather than pile them up
+    def _run(self, cmd, wait=False):
+        # one helper process at a time; skip an update rather than pile them up (the last one waits)
         if self._proc and self._proc.poll() is None:
-            return False
+            if not wait:
+                return False
+            try:
+                self._proc.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                pass
         self._proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
 
@@ -128,31 +137,60 @@ class Desktop:
         except (IndexError, ValueError):
             return 0.5, False
 
-    def set_volume(self, v, unmute):
-        cmd = ["sh", "-c", ("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; " if unmute else "") +
+    def set_volume(self, v, unmute, mute=False, final=False):
+        cmd = ["sh", "-c", ("wpctl set-mute @DEFAULT_AUDIO_SINK@ 1; " if mute else
+                            "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; " if unmute else "") +
                f"wpctl set-volume @DEFAULT_AUDIO_SINK@ {v:.3f}"]
-        if self._run(cmd):
+        if self._run(cmd, wait=final):
             if not self.notch:   # the notch sees the volume change by itself
                 self._osd("volumeChanged", self.dbus.Int32(round(v * 100)), self.dbus.Int32(100))
             return True
         return False
 
     # ---- brightness (PowerDevil; it shows its own popup, or the notch shows ours)
+    def _display(self):
+        """(proxy, max) for the laptop's own screen, or the first display PowerDevil controls."""
+        props = "org.freedesktop.DBus.Properties"
+        iface = "org.kde.ScreenBrightness.Display"
+        sb = self.bus.get_object("org.kde.ScreenBrightness", "/org/kde/ScreenBrightness", introspect=False)
+        names = sb.Get("org.kde.ScreenBrightness", "DisplaysDBusNames", dbus_interface=props)
+        best = None
+        for n in names:
+            d = self.bus.get_object("org.kde.ScreenBrightness", "/org/kde/ScreenBrightness/" + str(n), introspect=False)
+            if best is None or bool(d.Get(iface, "IsInternal", dbus_interface=props)):
+                best = d
+                if bool(d.Get(iface, "IsInternal", dbus_interface=props)):
+                    break
+        if best is None:
+            return None, 0
+        return best, int(best.Get(iface, "MaxBrightness", dbus_interface=props))
+
     def get_brightness(self):
-        """The first display's brightness, 0..1 (None if unknown)."""
+        """The screen's brightness, 0..1 (None if unknown)."""
         try:
-            props = "org.freedesktop.DBus.Properties"
-            sb = self.bus.get_object("org.kde.ScreenBrightness", "/org/kde/ScreenBrightness", introspect=False)
-            names = sb.Get("org.kde.ScreenBrightness", "DisplaysDBusNames", dbus_interface=props)
-            if not names:
+            d, m = self._display()
+            if not d or not m:
                 return None
-            d = self.bus.get_object("org.kde.ScreenBrightness", "/org/kde/ScreenBrightness/" + str(names[0]), introspect=False)
-            b = d.Get("org.kde.ScreenBrightness.Display", "Brightness", dbus_interface=props)
-            m = d.Get("org.kde.ScreenBrightness.Display", "MaxBrightness", dbus_interface=props)
-            return float(b) / float(m) if m else None
+            b = d.Get("org.kde.ScreenBrightness.Display", "Brightness", dbus_interface="org.freedesktop.DBus.Properties")
+            return float(b) / m
         except Exception as ex:
             log("brightness read:", ex)
             return None
+
+    def set_brightness(self, frac):
+        """Set the screen to frac (0..1). 0% keeps the lowest step on, so the screen never goes black."""
+        try:
+            if not hasattr(self, "_disp"):
+                self._disp = self._display()
+            d, m = self._disp
+            if not d or not m:
+                return
+            value = max(1, round(frac * m))
+            d.SetBrightness(self.dbus.Int32(value), self.dbus.UInt32(1 if self.notch else 0),
+                            dbus_interface="org.kde.ScreenBrightness.Display", ignore_reply=True)
+        except Exception as ex:
+            log("brightness:", ex)
+            self.__dict__.pop("_disp", None)
 
     def adjust_brightness(self, delta):
         try:
@@ -241,13 +279,15 @@ class Gesture:
     def __init__(self, kind, desk, cfg, pad):
         self.kind, self.desk, self.cfg, self.pad = kind, desk, cfg, pad
         self.last_sent = 0.0
+        self.track = []             # recent (time, finger height 0..1) for flick detection
         desk.check_notch()
         if kind == "volume":
             self.v0, self.muted = desk.get_volume()
             self.sent = self.v0
         elif kind == "brightness":
             self.applied = 0.0
-            self.b0 = desk.get_brightness() if desk.notch else None
+            self.b0 = desk.get_brightness() if (desk.notch or cfg["absolute"]) else None
+            self.sent = self.b0 if self.b0 is not None else -1
         elif kind == "media":
             self.player = desk.find_player()
             self.target = self.player["position"] if self.player else 0
@@ -256,10 +296,51 @@ class Gesture:
                 desk.show_nothing_to_scrub()
         log("gesture start", kind)
 
-    def update(self, dx_mm, dy_mm, final=False):
+    def level_at(self, height):
+        """Finger height on the pad (0 bottom .. 1 top) -> level, with snapping end zones."""
+        z = min(0.45, max(0.0, self.cfg["end_zone"]))
+        return min(1.0, max(0.0, (height - z) / (1 - 2 * z)))
+
+    def flick(self, level):
+        """On lift-off: a quick flick towards an end (and close to it) means 'all the way'."""
+        if len(self.track) < 2:
+            return level
+        t1, h1 = self.track[-1]
+        old = [p for p in self.track if t1 - p[0] <= 0.08]
+        t0, h0 = old[0]
+        if t1 - t0 < 0.02:
+            return level
+        speed = (h1 - h0) / (t1 - t0)              # pad heights per second, up = positive
+        reach = self.cfg["flick_reach"]
+        if speed > self.cfg["flick_speed"] and level >= 1 - reach:
+            return 1.0
+        if speed < -self.cfg["flick_speed"] and level <= reach:
+            return 0.0
+        return level
+
+    def update(self, dx_mm, dy_mm, final=False, height=None):
         now = time.monotonic()
         up = -dy_mm / self.pad["height_mm"]          # fraction of pad height, up = positive
         right = dx_mm / self.pad["width_mm"]         # fraction of pad width, right = positive
+        if self.cfg["absolute"] and height is not None and self.kind in ("volume", "brightness"):
+            if not final:
+                self.track = [p for p in self.track if now - p[0] < 0.25] + [(now, height)]
+            level = self.level_at(height)
+            if final:
+                level = self.flick(level)
+            level = round(level, 2)
+            if self.kind == "volume":
+                if level != self.sent and (now - self.last_sent > 0.03 or final):
+                    if self.desk.set_volume(level, self.muted or self.sent == 0, mute=level == 0, final=final):
+                        self.sent = level
+                        self.last_sent = now
+            elif level != self.sent and (now - self.last_sent > 0.03 or final):
+                self.desk.set_brightness(level)
+                if self.desk.notch:
+                    self.desk.popup("brightness", "Brightness", "", level, "", final)
+                self.sent = level
+                self.last_sent = now
+            return
         if self.kind == "volume":
             v = min(1.0, max(0.0, self.v0 + up * self.cfg["volume_per_height"]))
             if abs(v - self.sent) >= 0.01 or (final and v != self.sent):
@@ -284,8 +365,8 @@ class Gesture:
                 self.sent = self.target
                 self.last_sent = now
 
-    def end(self, dx_mm, dy_mm):
-        self.update(dx_mm, dy_mm, final=True)
+    def end(self, dx_mm, dy_mm, height=None):
+        self.update(dx_mm, dy_mm, final=True, height=height)
         log("gesture end", self.kind)
 
 
@@ -365,6 +446,11 @@ class Filter:
         self.fwd_slot = 0
         self.fwd_ids = {}           # slot -> tracking id
         self.fwd_keys = {}          # BTN_TOUCH / BTN_TOOL_* -> 0/1
+
+    def height(self):
+        """Finger height on the pad: 0 at the bottom edge, 1 at the top."""
+        span = max(1, self.ay.max - self.ay.min)
+        return min(1.0, max(0.0, 1 - (self.y - self.ay.min) / span))
 
     def zones_at(self, x, y):
         left_mm = (x - self.ax.min) * self.mmx
@@ -507,17 +593,17 @@ class Filter:
             self.buffer = []
             self.mode = "gesture"
             self.gesture = Gesture(kind, self.desk, self.cfg, self.pad)
-            self.gesture.update(dx, dy)
+            self.gesture.update(dx, dy, height=self.height())
             return
 
         if self.mode == "gesture":
             dx, dy = self.moved_mm()
             if not self.touching:
-                self.gesture.end(dx, dy)
+                self.gesture.end(dx, dy, height=None if not self.gesture.track else self.gesture.track[-1][1])
                 self.gesture = None
                 self.mode = "pass"      # the touch never reached libinput: nothing to undo
                 return
-            self.gesture.update(dx, dy)
+            self.gesture.update(dx, dy, height=self.height())
 
     def run(self):
         self.dev.grab()
