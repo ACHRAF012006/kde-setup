@@ -626,12 +626,12 @@ Kirigami.ApplicationWindow {
             values = v
         }
         function set(key, value) { const v = Object.assign({}, values); v[key] = value; values = v }
-        function reset() { const v = {}; for (const o of options) v[o.key] = o.default !== undefined ? o.default : ""; values = v }
+        function resetValues() { const v = {}; for (const o of options) v[o.key] = o.default !== undefined ? o.default : ""; values = v }
 
         customFooterActions: [
             Kirigami.Action {
                 text: "Reset"; icon.name: "edit-undo"
-                onTriggered: appearanceDialog.reset()
+                onTriggered: appearanceDialog.resetValues()
             },
             Kirigami.Action {
                 text: "Apply"; icon.name: "dialog-ok-apply"
@@ -645,7 +645,10 @@ Kirigami.ApplicationWindow {
             }
         ]
 
+        ColumnLayout {
+        spacing: Kirigami.Units.largeSpacing
         Kirigami.FormLayout {
+            Layout.fillWidth: true
             Repeater {
                 model: appearanceDialog.options
                 delegate: Loader {
@@ -665,7 +668,8 @@ Kirigami.ApplicationWindow {
                         RowLayout {
                             spacing: Kirigami.Units.smallSpacing
                             Rectangle {
-                                implicitWidth: Kirigami.Units.gridUnit * 6; implicitHeight: Kirigami.Units.gridUnit * 3.5
+                                Layout.preferredWidth: Kirigami.Units.gridUnit * 7
+                                Layout.preferredHeight: Kirigami.Units.gridUnit * 4
                                 radius: 4
                                 color: Kirigami.Theme.alternateBackgroundColor
                                 clip: true
@@ -678,8 +682,12 @@ Kirigami.ApplicationWindow {
                                     asynchronous: true
                                 }
                                 QQC2.Label {
-                                    anchors.centerIn: parent
+                                    anchors.fill: parent
+                                    anchors.margins: 4
                                     visible: opt.value === ""
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    wrapMode: Text.WordWrap
                                     text: opt.modelData.emptyLabel || "Default"
                                     font: Kirigami.Theme.smallFont
                                     opacity: 0.7
@@ -688,7 +696,7 @@ Kirigami.ApplicationWindow {
                             ColumnLayout {
                                 QQC2.Button {
                                     text: "Choose…"; icon.name: "document-open"
-                                    onClicked: imagePicker.pick(opt.modelData.key)
+                                    onClicked: lookImagePicker.pick(opt.modelData.key)
                                 }
                                 QQC2.Button {
                                     text: opt.modelData.emptyLabel || "Default"
@@ -719,7 +727,7 @@ Kirigami.ApplicationWindow {
                                 icon.name: "color-picker"
                                 text: "Other…"
                                 display: QQC2.AbstractButton.IconOnly
-                                onClicked: colorPicker.pick(opt.modelData.key, opt.value)
+                                onClicked: lookColorPicker.pick(opt.modelData.key, opt.value)
                             }
                         }
                     }
@@ -740,9 +748,12 @@ Kirigami.ApplicationWindow {
                                 Layout.preferredWidth: Kirigami.Units.gridUnit * 12
                                 from: opt.modelData.min !== undefined ? opt.modelData.min : 0
                                 to: opt.modelData.max !== undefined ? opt.modelData.max : 1
-                                stepSize: opt.modelData.step || 0.05
                                 value: Number(opt.value)
-                                onMoved: appearanceDialog.set(opt.modelData.key, Math.round(value * 1000) / 1000)
+                                // no stepSize: the desktop style draws tick marks for it; round instead
+                                onMoved: {
+                                    const st = opt.modelData.step || 0.05
+                                    appearanceDialog.set(opt.modelData.key, Math.round(Math.round(value / st) * st * 1000) / 1000)
+                                }
                             }
                             QQC2.Label {
                                 text: opt.modelData.percent ? Math.round(Number(opt.value) * 100) + "%" : String(opt.value)
@@ -766,9 +777,10 @@ Kirigami.ApplicationWindow {
                     }
                 }
             }
+        }
             QQC2.Label {
                 Layout.fillWidth: true
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 26
                 visible: !!(appearanceDialog.it && appearanceDialog.it.customizeNote)
                 text: appearanceDialog.it ? (appearanceDialog.it.customizeNote || "") : ""
                 wrapMode: Text.WordWrap
@@ -778,7 +790,7 @@ Kirigami.ApplicationWindow {
         }
 
         Dialogs.FileDialog {
-            id: imagePicker
+            id: lookImagePicker
             property string key: ""
             function pick(k) { key = k; open() }
             title: "Choose a picture"
@@ -787,7 +799,7 @@ Kirigami.ApplicationWindow {
             onAccepted: appearanceDialog.set(key, decodeURIComponent(selectedFile.toString().replace("file://", "")))
         }
         Dialogs.ColorDialog {
-            id: colorPicker
+            id: lookColorPicker
             property string key: ""
             function pick(k, current) { key = k; selectedColor = current || "#3daee9"; open() }
             onAccepted: appearanceDialog.set(key, selectedColor.toString())
