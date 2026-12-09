@@ -7,7 +7,7 @@
             }
         ],
         "Category": "System Information",
-        "Description": "Network icon for the system tray that opens the Network.",
+        "Description": "Network icon for the system tray: shows your connection, its details and Wi-Fi networks.",
         "EnabledByDefault": true,
         "Icon": "network-wired-activated",
         "Id": "org.achref.networkpanel.tray",
