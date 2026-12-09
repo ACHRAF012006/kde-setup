@@ -12,5 +12,8 @@
       "ttf-jetbrains-mono-nerd",
       "noto-fonts"
     ]
-  }
+  },
+  "hardware": [
+    "bluetooth"
+  ]
 }

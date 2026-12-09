@@ -184,6 +184,17 @@ class Store(QObject):
     def uninstall(self, item_id: str) -> None:
         self._start(item_id, lambda log: backend.uninstall(item_id, log))
 
+    @pyqtProperty("QVariantMap", constant=True)
+    def hardware(self) -> dict:
+        """What this PC has, detected once: {laptop, wifi, bluetooth}."""
+        if not hasattr(self, "_hw"):
+            self._hw = backend.detect_hardware()
+        return self._hw
+
+    @pyqtProperty("QVariantMap", constant=True)
+    def hardwareLabels(self) -> dict:
+        return dict(backend.HARDWARE)
+
     @pyqtProperty(str, constant=True)
     def picturesDir(self) -> str:
         from PyQt6.QtCore import QStandardPaths

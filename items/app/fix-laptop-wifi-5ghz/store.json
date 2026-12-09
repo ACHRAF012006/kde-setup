@@ -10,5 +10,8 @@
     "pacman": [
       "iw"
     ]
-  }
+  },
+  "hardware": [
+    "wifi"
+  ]
 }

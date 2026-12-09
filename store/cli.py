@@ -4,6 +4,7 @@
   setup-store list                   everything in the store (✓ installed, ↑ update available)
   setup-store install <id>...        install items (and what they need), e.g. ks/winsnap
   setup-store install --all          install everything not installed yet, update the rest
+                                     (skips what this PC can't use: no Wi-Fi, not a laptop…)
   setup-store remove <id>...         uninstall items
   setup-store update                 update everything installed
   setup-store self-update            update the Setup Store app itself
@@ -34,7 +35,12 @@ def main(argv: list[str]) -> int:
                     mark = "↑" if i["updateAvailable"] else ("✓" if i["installed"] else " ")
                     print(f"  {mark} {i['id']:<28} {i['name']}  {i['version']}")
         elif cmd == "install" and args == ["--all"]:
-            todo = [i["id"] for i in backend.catalog() if not i["installed"] or i["updateAvailable"]]
+            hw = backend.detect_hardware()
+            pending = [i for i in backend.catalog() if not i["installed"] or i["updateAvailable"]]
+            for i in pending:
+                if not i["installed"] and not backend.fits(i, hw):
+                    print(f"  skipping {i['id']}: " + ", ".join(backend.HARDWARE[h] for h in i["hardware"] if not hw.get(h)).lower())
+            todo = [i["id"] for i in pending if i["installed"] or backend.fits(i, hw)]
             if not todo:
                 print("Everything is installed and up to date.")
             else:

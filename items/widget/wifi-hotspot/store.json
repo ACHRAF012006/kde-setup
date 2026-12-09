@@ -13,5 +13,8 @@
     "aur": [
       "linux-wifi-hotspot"
     ]
-  }
+  },
+  "hardware": [
+    "wifi"
+  ]
 }

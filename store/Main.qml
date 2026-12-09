@@ -41,7 +41,6 @@ Kirigami.ApplicationWindow {
     function openAppearance(item) { appearanceDialog.load(item); appearanceDialog.open(); }
     // everything in the current view that isn't installed yet or has an update
     readonly property var pendingItems: shownItems.filter(i => !i.installed || i.updateAvailable)
-    function startInstallAll() { logText = ""; logDialog.open(); store.installAll(pendingItems.map(i => i.id)); }
 
     Connections {
         target: store
@@ -596,14 +595,110 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    Kirigami.PromptDialog {
+    // ---- Download all: what kind of PC is this? Then pick what to install.
+    Kirigami.Dialog {
         id: downloadAllDialog
-        title: "Download all?"
-        subtitle: "This installs or updates " + root.pendingItems.length + " item"
-                  + (root.pendingItems.length === 1 ? "" : "s") + " and runs each one's install script:\n\n"
-                  + root.pendingItems.map(i => "• " + i.name).join("\n")
-        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
-        onAccepted: root.startInstallAll()
+        title: "Download all"
+        preferredWidth: Kirigami.Units.gridUnit * 30
+        padding: Kirigami.Units.largeSpacing * 2
+        standardButtons: Kirigami.Dialog.NoButton
+
+        // this PC, detected; the switches below can change it
+        property var hw: ({})
+        property var picked: ({})       // item id -> install it?
+        function missing(item) { return (item.hardware || []).filter(h => !hw[h]) }
+        // installed items only get updated; new ones are picked if this PC can use them
+        function resetPicks() {
+            const p = {}
+            for (const i of root.pendingItems) p[i.id] = i.installed || missing(i).length === 0
+            picked = p
+        }
+        function setHw(key, value) { const h = Object.assign({}, hw); h[key] = value; hw = h; resetPicks() }
+        function toggle(id) { const p = Object.assign({}, picked); p[id] = !p[id]; picked = p }
+        readonly property var chosen: root.pendingItems.filter(i => picked[i.id])
+        onAboutToShow: { hw = Object.assign({}, store.hardware); resetPicks() }
+
+        customFooterActions: [
+            Kirigami.Action {
+                text: downloadAllDialog.chosen.length ? "Install " + downloadAllDialog.chosen.length : "Nothing to install"
+                icon.name: "download"
+                enabled: downloadAllDialog.chosen.length > 0 && store.job === ""
+                onTriggered: {
+                    const ids = downloadAllDialog.chosen.map(i => i.id)
+                    downloadAllDialog.close()
+                    root.logText = ""; logDialog.open()
+                    store.installAll(ids)
+                }
+            }
+        ]
+
+        ColumnLayout {
+            spacing: Kirigami.Units.largeSpacing
+
+            Kirigami.Heading { level: 4; text: "This PC" }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                opacity: 0.7
+                text: "Detected automatically. Change it if it's wrong: things this PC can't use are left out."
+            }
+            RowLayout {
+                spacing: Kirigami.Units.smallSpacing
+                QQC2.ButtonGroup { id: kindGroup }
+                QQC2.RadioButton {
+                    text: "Laptop"
+                    icon.name: "computer-laptop"
+                    QQC2.ButtonGroup.group: kindGroup
+                    checked: !!downloadAllDialog.hw.laptop
+                    onClicked: downloadAllDialog.setHw("laptop", true)
+                }
+                QQC2.RadioButton {
+                    text: "Desktop"
+                    icon.name: "computer"
+                    QQC2.ButtonGroup.group: kindGroup
+                    checked: !downloadAllDialog.hw.laptop
+                    onClicked: downloadAllDialog.setHw("laptop", false)
+                }
+            }
+            QQC2.CheckBox {
+                text: "Has Wi-Fi"
+                checked: !!downloadAllDialog.hw.wifi
+                onClicked: downloadAllDialog.setHw("wifi", checked)
+            }
+            QQC2.CheckBox {
+                text: "Has Bluetooth"
+                checked: !!downloadAllDialog.hw.bluetooth
+                onClicked: downloadAllDialog.setHw("bluetooth", checked)
+            }
+
+            Kirigami.Separator { Layout.fillWidth: true }
+            Kirigami.Heading { level: 4; text: "Install or update" }
+
+            QQC2.ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(list.implicitHeight, Kirigami.Units.gridUnit * 16)
+                ColumnLayout {
+                    id: list
+                    width: parent.width
+                    spacing: 0
+                    Repeater {
+                        model: root.pendingItems
+                        delegate: QQC2.CheckDelegate {
+                            required property var modelData
+                            readonly property var lacks: downloadAllDialog.missing(modelData)
+                            Layout.fillWidth: true
+                            icon.name: modelData.icon.indexOf("/") === -1 ? modelData.icon : ""
+                            icon.source: modelData.icon.indexOf("/") !== -1 ? modelData.icon : ""
+                            text: modelData.name + (modelData.installed ? "  (update)" : "")
+                                  + (lacks.length ? "  · " + lacks.map(h => store.hardwareLabels[h]).join(", ") : "")
+                            opacity: lacks.length && !checked ? 0.55 : 1
+                            checked: !!downloadAllDialog.picked[modelData.id]
+                            onClicked: downloadAllDialog.toggle(modelData.id)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // ---- Appearance: a form built from the item's "customize" list

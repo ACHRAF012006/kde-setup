@@ -253,6 +253,7 @@ def catalog() -> list[dict]:
                 "customize": list(m.get("customize", [])),
                 "customizeNote": m.get("customizeNote", ""),
                 "requires": [_item_id(source, r) for r in m.get("requires", [])],
+                "hardware": [h for h in m.get("hardware", []) if h in HARDWARE],
                 "pacman": list(m.get("packages", {}).get("pacman", [])),
                 "aur": list(m.get("packages", {}).get("aur", [])),
                 "category": parts[1] if parts[1] in CATEGORIES else "other",
@@ -271,11 +272,41 @@ def catalog() -> list[dict]:
                 "id": iid, "path": path, "source": "", "name": inst.get("name", iid),
                 "description": "This item was removed from the store.", "icon": cat_icon,
                 "screenshot": "", "version": inst.get("version", ""), "author": "", "license": "",
-                "homepage": "", "customize": [], "customizeNote": "", "requires": [], "pacman": [], "aur": [],
+                "homepage": "", "customize": [], "customizeNote": "", "requires": [], "hardware": [], "pacman": [], "aur": [],
                 "category": cat if cat in CATEGORIES else "other", "categoryLabel": label,
                 "community": iid.startswith("@"), "installed": True, "updateAvailable": False,
             })
     return items
+
+
+# ------------------------------------------------------------------ hardware
+# Items can say what they need in store.json:  "hardware": ["wifi"] | ["laptop"] | ["bluetooth"]
+HARDWARE = {
+    "laptop": "Laptop only",
+    "wifi": "Needs Wi-Fi",
+    "bluetooth": "Needs Bluetooth",
+}
+
+
+def detect_hardware() -> dict:
+    """What this PC has: {laptop, wifi, bluetooth} (best guesses, the app lets you change them)."""
+    sys_ = Path("/sys/class")
+    def read(p: Path) -> str:
+        try:
+            return p.read_text().strip()
+        except OSError:
+            return ""
+    # a laptop: a system battery (not a mouse's), or a portable chassis type
+    laptop = any(read(b / "type") == "Battery" and read(b / "scope") != "Device"
+                 for b in (sys_ / "power_supply").glob("*"))
+    laptop = laptop or read(Path("/sys/class/dmi/id/chassis_type")) in {"8", "9", "10", "11", "14", "30", "31", "32"}
+    wifi = any((n / "wireless").exists() or (n / "phy80211").exists() for n in (sys_ / "net").glob("*"))
+    bluetooth = any((sys_ / "bluetooth").glob("hci*"))
+    return {"laptop": laptop, "wifi": wifi, "bluetooth": bluetooth}
+
+
+def fits(item: dict, hw: dict) -> bool:
+    return all(hw.get(h, True) for h in item.get("hardware", []))
 
 
 # ------------------------------------------------------------------ install
