@@ -24,9 +24,21 @@ if [[ -n "$custom" && -f "$custom" ]]; then
     v=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("country",""))' "$custom" 2>/dev/null || true)
     [[ -n "$v" ]] && cc="$v"
 fi
+cc="${cc^^}"
+# already set (an update, or installing again): no password needed
+if grep -qsx "options cfg80211 ieee80211_regdom=$cc" /etc/modprobe.d/wifi-regdom.conf \
+   && grep -qs "iw reg set $cc\$" /etc/systemd/system/wifi-regdom.service \
+   && iw reg get 2>/dev/null | grep -q "^country $cc:"; then
+    echo "The Wi-Fi country is already $cc, now and after reboots."
+    exit 0
+fi
 root=pkexec
 [[ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && root=sudo
 echo "Setting the Wi-Fi country to $cc (asks for your password)…"
-"$root" bash "$share/root-apply.sh" "$cc"
+if ! "$root" bash "$share/root-apply.sh" "$cc"; then
+    echo "!! The Wi-Fi country wasn't changed: the password prompt was cancelled or refused."
+    echo "   Install it again, or open the 'Fix Laptop Wi-Fi 5 GHz' app, to try once more."
+    exit 1
+fi
 echo "Done: 5 GHz channels up to 165 are usable now and after reboots."
 echo "Another country: ⋮ › Appearance in the store, or the 'Fix Laptop Wi-Fi 5 GHz' app."
