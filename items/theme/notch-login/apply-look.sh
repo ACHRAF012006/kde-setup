@@ -16,7 +16,7 @@ if [[ -n "$pic" && -f "$pic" ]]; then
     chmod a+r "$dir/background.jpg"
 fi
 
-for key in blur darken accent clockFormat position; do
+for key in blur darken accent clockFormat position motion; do
     val="$(get "$key")"
     [[ -z "$val" ]] && continue
     esc=$(printf '%s' "$val" | sed 's/[&|\\]/\\&/g')

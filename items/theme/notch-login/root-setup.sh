@@ -5,7 +5,7 @@ set -euo pipefail
 src="$1" wall="$2" user="$3" face="$4" cursor="$5" custom="${6:-}"
 theme=/usr/share/sddm/themes/achref-notch
 
-pacman -S --needed --noconfirm sddm layer-shell-qt >/dev/null
+pacman -S --needed --noconfirm sddm layer-shell-qt inter-font >/dev/null
 
 rm -rf "$theme"
 mkdir -p "$theme"
@@ -49,7 +49,7 @@ CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --loc
 [Theme]
 Current=achref-notch
 ${cursor:+CursorTheme=$cursor}
-Font=Noto Sans
+Font=Inter
 CONF
 
 # switch login managers (takes effect at the next boot; the running session is left alone)

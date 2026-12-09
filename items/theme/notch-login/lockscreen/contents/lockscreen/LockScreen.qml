@@ -50,6 +50,7 @@ Item {
         property string accent: "#3daee9"
         property string clockFormat: "HH:mm"
         property string position: "high"
+        property string motion: "lively"
     }
     QtObject {
         id: keyboard
@@ -99,5 +100,18 @@ Item {
         anchors.fill: parent
         focus: true
         source: "Main.qml"
+    }
+
+    // what's playing, at the bottom (lock screen only). Loaded on its own: if it fails, unlocking still works.
+    Loader {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 28
+        source: "MediaCard.qml"
+        asynchronous: true
+        onLoaded: {
+            item.accent = Qt.binding(() => config.accent)
+            item.opacityScale = Qt.binding(() => ui.item ? ui.item.introCard : 1)
+        }
     }
 }

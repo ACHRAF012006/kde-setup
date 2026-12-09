@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import threading
 import time
 from configparser import ConfigParser
 from pathlib import Path
@@ -157,8 +158,16 @@ def self_update(log: Log) -> bool:
 
 
 # ------------------------------------------------------------------ catalog
+_mirror_lock = threading.Lock()   # the app refreshes the list while a job may be installing
+
+
 def sync_mirror() -> None:
     """Bring the local bare mirror up to date with main and user/* branches."""
+    with _mirror_lock:
+        _sync_mirror()
+
+
+def _sync_mirror() -> None:
     if not (MIRROR / "HEAD").exists():
         MIRROR.parent.mkdir(parents=True, exist_ok=True)
         shutil.rmtree(MIRROR, ignore_errors=True)

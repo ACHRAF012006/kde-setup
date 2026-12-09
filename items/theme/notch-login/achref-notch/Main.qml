@@ -1,6 +1,8 @@
 // Notch: an SDDM login theme that matches the Notch.
 // A notch at the top tells you what's happening (Caps Lock, signing in, wrong password),
 // a big clock sits in the middle, and a frosted card takes the password.
+// Alive, not busy: things glide in, the greeting and the notch type themselves out,
+// clock digits roll, password dots pop in and the avatar ring answers each key.
 import QtQuick
 import QtQuick.Effects
 
@@ -16,12 +18,14 @@ Rectangle {
         return v !== undefined && v !== null && String(v) !== "" ? String(v) : fallback
     }
     readonly property color accent: cfg("accent", "#3daee9")
-    readonly property string font: cfg("font", "Noto Sans")
+    readonly property string font: cfg("font", "Inter")
+    readonly property string clockFont: cfg("clockFont", "Inter")
     readonly property string mono: cfg("mono", "JetBrainsMono Nerd Font")
     readonly property real blurAmount: Number(cfg("blur", "0.55"))
     readonly property string clockFormat: cfg("clockFormat", "HH:mm")
     readonly property real darken: Number(cfg("darken", "0.12"))        // how much darker the wallpaper is
     readonly property string position: cfg("position", "high")         // the sign-in card: high (under the clock) | center
+    readonly property bool lively: cfg("motion", "lively") !== "calm"  // calm: no background drift or glow
     // set by the installer when the fingerprint reader is set up for login (fprintd)
     readonly property bool fingerprint: cfg("fingerprint", "false") === "true"
     // the same screen doubles as the lock screen (set by the lock screen's wrapper)
@@ -37,6 +41,41 @@ Rectangle {
     readonly property color border: Qt.rgba(1, 1, 1, 0.10)
 
     function glyph(code) { return String.fromCodePoint(code) }
+
+    // ------------------------------------------------------------ time, greeting
+    property date now: new Date()
+    Timer { interval: 1000; repeat: true; running: true; onTriggered: root.now = new Date() }
+    readonly property string clockText: Qt.formatTime(now, clockFormat)
+    readonly property string firstName: {
+        const n = (realName || userName || "").trim().split(" ")[0]
+        return n ? n.charAt(0).toUpperCase() + n.slice(1) : ""
+    }
+    readonly property string greeting: {
+        const h = now.getHours()
+        const hello = lockMode ? "Welcome back"
+            : h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
+        return firstName ? hello + ", " + firstName : hello
+    }
+
+    // the screen glides in: notch, then clock, then the card
+    property real introNotch: 0
+    property real introClock: 0
+    property real introCard: 0
+    SequentialAnimation {
+        running: true
+        PauseAnimation { duration: 120 }
+        ParallelAnimation {
+            NumberAnimation { target: root; property: "introNotch"; to: 1; duration: 700; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
+            SequentialAnimation {
+                PauseAnimation { duration: 140 }
+                NumberAnimation { target: root; property: "introClock"; to: 1; duration: 800; easing.type: Easing.OutCubic }
+            }
+            SequentialAnimation {
+                PauseAnimation { duration: 300 }
+                NumberAnimation { target: root; property: "introCard"; to: 1; duration: 800; easing.type: Easing.OutCubic }
+            }
+        }
+    }
 
     // ------------------------------------------------------------ who and what
     property int userIndex: typeof userModel !== "undefined" && userModel.lastIndex >= 0 ? userModel.lastIndex : 0
@@ -75,7 +114,7 @@ Rectangle {
         }
     }
 
-    // ------------------------------------------------------------ state: idle | busy | failed | power
+    // ------------------------------------------------------------ state: idle | busy | failed | power | success
     property string phase: "idle"
     property string powerText: ""
     property string info: ""            // what the login system says while signing in (e.g. "Place your finger…")
@@ -103,6 +142,9 @@ Rectangle {
         function onInformationMessage(message) {
             root.info = message
         }
+        function onLoginSucceeded() {
+            root.phase = "success"
+        }
         function onLoginFailed() {
             root.info = ""
             root.phase = "failed"
@@ -126,6 +168,7 @@ Rectangle {
         visible: false
     }
     MultiEffect {
+        id: bgView
         anchors.fill: parent
         source: bg
         visible: bg.status === Image.Ready
@@ -134,6 +177,13 @@ Rectangle {
         blur: root.blurAmount
         brightness: -root.darken
         saturation: 0.1
+        // a very slow drift, so the screen never looks frozen
+        SequentialAnimation on scale {
+            running: root.lively
+            loops: Animation.Infinite
+            NumberAnimation { from: 1.0; to: 1.06; duration: 45000; easing.type: Easing.InOutSine }
+            NumberAnimation { from: 1.06; to: 1.0; duration: 45000; easing.type: Easing.InOutSine }
+        }
     }
     // no image: a quiet gradient in the accent colour
     Rectangle {
@@ -157,21 +207,24 @@ Rectangle {
     // ------------------------------------------------------------ the notch
     Item {
         id: notch
-        readonly property string mode: root.phase === "failed" ? "failed"
+        readonly property string mode: root.phase === "success" ? "success"
+            : root.phase === "failed" ? "failed"
             : root.info !== "" ? "info"
             : root.phase === "busy" ? "busy"
             : root.phase === "power" ? "power"
             : root.capsLock ? "caps" : "idle"
-        readonly property color tint: mode === "failed" ? root.bad : mode === "caps" ? root.warn
+        readonly property color tint: mode === "success" ? root.good : mode === "failed" ? root.bad : mode === "caps" ? root.warn
             : mode === "busy" || mode === "info" ? root.accent : root.subtext
-        readonly property string label: mode === "failed" ? "Wrong password"
+        readonly property string label: mode === "success" ? (root.lockMode ? "Unlocked" : "Welcome")
+            : mode === "failed" ? "Wrong password"
             : mode === "busy" ? (root.lockMode ? "Unlocking…" : "Signing in…")
             : mode === "info" ? root.info
             : mode === "caps" ? "Caps Lock is on"
             : mode === "power" ? root.powerText
             : root.lockMode ? "Locked"
             : (typeof sddm !== "undefined" && sddm.hostName ? sddm.hostName : "Welcome")
-        readonly property string icon: mode === "failed" ? root.glyph(0xF0026)
+        readonly property string icon: mode === "success" ? root.glyph(0xF012C)
+            : mode === "failed" ? root.glyph(0xF0026)
             : mode === "caps" ? root.glyph(0xF0632)
             : mode === "power" ? root.glyph(0xF0425)
             : mode === "info" ? root.glyph(0xF0237)
@@ -180,7 +233,7 @@ Rectangle {
         width: Math.max(150, notchRow.implicitWidth + 44)
         height: mode === "idle" ? 34 : 42
         x: Math.round((root.width - width) / 2)
-        y: 0
+        y: Math.round(-(height + 14) * (1 - root.introNotch))
         Behavior on width { NumberAnimation { duration: 460; easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
         Behavior on height { NumberAnimation { duration: 460; easing.type: Easing.OutBack } }
 
@@ -239,14 +292,17 @@ Rectangle {
                 font.family: root.mono
                 font.pixelSize: 15
             }
-            Text {
+            Typewriter {
                 id: notchText
                 anchors.verticalCenter: parent.verticalCenter
-                text: notch.label
-                color: notch.mode === "idle" ? root.subtext : root.text
-                font.family: root.mono
-                font.pixelSize: 13
-                font.weight: Font.Bold
+                full: notch.label
+                speed: 22
+                textColor: notch.mode === "idle" ? root.subtext : root.text
+                caretColor: notch.tint
+                family: root.mono
+                pixelSize: 13
+                weight: Font.Bold
+                caretHold: 0
             }
         }
     }
@@ -255,16 +311,48 @@ Rectangle {
     Column {
         id: clockBox
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(root.height * 0.11)
-        spacing: 2
-        Text {
+        y: Math.round(root.height * 0.11 + 40 * (1 - root.introClock))
+        opacity: root.introClock
+        spacing: 4
+        // each character rolls up when it changes
+        Row {
             id: clock
             anchors.horizontalCenter: parent.horizontalCenter
-            color: root.text
-            font.family: root.mono
-            font.pixelSize: Math.round(Math.min(root.height * 0.15, 150))
-            font.weight: Font.Bold
-            text: Qt.formatTime(new Date(), root.clockFormat)
+            readonly property int size: Math.round(Math.min(root.height * 0.16, 160))
+            Repeater {
+                model: root.clockText.length
+                Item {
+                    id: cell
+                    required property int index
+                    readonly property string ch: root.clockText.charAt(index)
+                    width: cur.implicitWidth
+                    height: cur.implicitHeight
+                    onChChanged: if (cur.text !== ch) { old.text = cur.text; cur.text = ch; roll.restart() }
+                    Text {
+                        id: cur
+                        text: cell.ch
+                        color: root.text
+                        font.family: root.clockFont
+                        font.pixelSize: clock.size
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: -clock.size * 0.02
+                        font.features: { "tnum": 1 }
+                    }
+                    Text {
+                        id: old
+                        opacity: 0
+                        color: root.text
+                        font: cur.font
+                    }
+                    ParallelAnimation {
+                        id: roll
+                        NumberAnimation { target: cur; property: "y"; from: clock.size * 0.32; to: 0; duration: 520; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: cur; property: "opacity"; from: 0; to: 1; duration: 420; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: old; property: "y"; from: 0; to: -clock.size * 0.32; duration: 520; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: old; property: "opacity"; from: 1; to: 0; duration: 300 }
+                    }
+                }
+            }
         }
         Text {
             id: date
@@ -272,15 +360,25 @@ Rectangle {
             color: root.subtext
             font.family: root.font
             font.pixelSize: 20
-            text: Qt.formatDate(new Date(), "dddd, d MMMM")
+            font.weight: Font.Medium
+            text: Qt.formatDate(root.now, "dddd, d MMMM")
         }
-        Timer {
-            interval: 1000
-            repeat: true
-            running: true
-            onTriggered: {
-                clock.text = Qt.formatTime(new Date(), root.clockFormat)
-                date.text = Qt.formatDate(new Date(), "dddd, d MMMM")
+        // typed out, like someone just wrote it for you
+        Item {
+            width: greet.implicitWidth
+            height: greet.implicitHeight + 10
+            anchors.horizontalCenter: parent.horizontalCenter
+            Typewriter {
+                id: greet
+                anchors.bottom: parent.bottom
+                full: root.introClock > 0.6 ? root.greeting : ""
+                speed: 55
+                textColor: root.text
+                caretColor: root.accent
+                family: root.font
+                pixelSize: 17
+                weight: Font.Normal
+                opacity: 0.85
             }
         }
     }
@@ -292,8 +390,13 @@ Rectangle {
         height: root.fingerprint ? 330 : 300
         anchors.horizontalCenter: parent.horizontalCenter
         // just under the clock, with a little air
-        y: root.position === "center" ? Math.round((root.height - height) / 2 + root.height * 0.04)
-            : Math.round(clockBox.y + clockBox.height + root.height * 0.06)
+        readonly property real restY: root.position === "center" ? Math.round((root.height - height) / 2 + root.height * 0.04)
+            : Math.round(root.height * 0.11 + clockBox.height + root.height * 0.06)
+        y: restY + Math.round(60 * (1 - root.introCard))
+        opacity: root.phase === "success" ? 0 : root.introCard
+        scale: root.phase === "success" ? 1.04 : 1
+        Behavior on opacity { enabled: root.phase === "success"; NumberAnimation { duration: 350 } }
+        Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
         transform: Translate { id: shakeX }
 
         SequentialAnimation {
@@ -314,7 +417,7 @@ Rectangle {
             ShaderEffectSource {
                 anchors.fill: parent
                 sourceItem: bg
-                sourceRect: Qt.rect(cardBox.x, cardBox.y, cardBox.width, cardBox.height)
+                sourceRect: Qt.rect(cardBox.x, cardBox.restY, cardBox.width, cardBox.height)
                 // bg is scaled to the screen; map the card's area onto it
             }
         }
@@ -354,6 +457,35 @@ Rectangle {
             Item {
                 width: parent.width
                 height: 96
+                // a soft glow behind the picture that breathes, and flares when you type
+                Item {
+                    id: haloSrc
+                    width: 96; height: 96
+                    anchors.centerIn: ring
+                    visible: false
+                    layer.enabled: true
+                    Rectangle { anchors.fill: parent; radius: width / 2; color: root.phase === "failed" ? root.bad : root.accent }
+                }
+                MultiEffect {
+                    id: halo
+                    source: haloSrc
+                    anchors.fill: haloSrc
+                    visible: root.lively
+                    blurEnabled: true
+                    blurMax: 48
+                    blur: 1
+                    property real breath: 0.25
+                    property real flare: 0
+                    opacity: Math.min(0.9, breath + flare)
+                    scale: 1.05 + flare * 0.25
+                    SequentialAnimation on breath {
+                        running: root.lively
+                        loops: Animation.Infinite
+                        NumberAnimation { to: 0.45; duration: 2600; easing.type: Easing.InOutSine }
+                        NumberAnimation { to: 0.2; duration: 2600; easing.type: Easing.InOutSine }
+                    }
+                    NumberAnimation on flare { id: flareOut; running: false; from: 0.45; to: 0; duration: 600; easing.type: Easing.OutCubic }
+                }
                 Rectangle {
                     id: ring
                     width: 96; height: 96; radius: 48
@@ -362,6 +494,11 @@ Rectangle {
                     border.width: 3
                     border.color: root.phase === "failed" ? root.bad : root.accent
                     Behavior on border.color { ColorAnimation { duration: 200 } }
+                    SequentialAnimation {
+                        id: keyPulse
+                        NumberAnimation { target: ring; property: "scale"; to: 1.045; duration: 70; easing.type: Easing.OutQuad }
+                        NumberAnimation { target: ring; property: "scale"; to: 1; duration: 260; easing.type: Easing.OutBack }
+                    }
 
                     Rectangle {
                         anchors.fill: parent
@@ -453,8 +590,24 @@ Rectangle {
                         verticalAlignment: TextInput.AlignVCenter
                         echoMode: reveal.shown ? TextInput.Normal : TextInput.Password
                         passwordCharacter: "•"
-                        color: root.text
-                        selectionColor: root.accent
+                        // hidden mode draws its own dots (below); the real text stays invisible
+                        color: reveal.shown ? root.text : "transparent"
+                        selectionColor: reveal.shown ? root.accent : "transparent"
+                        selectedTextColor: reveal.shown ? "#ffffff" : "transparent"
+                        cursorDelegate: Rectangle {
+                            width: 2
+                            color: root.accent
+                            visible: reveal.shown && password.activeFocus
+                            SequentialAnimation on opacity { loops: Animation.Infinite; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
+                        }
+                        property int lastLength: 0
+                        property int dotsLive: 0        // characters with a dot (leaving dots are after them)
+                        onTextChanged: {
+                            while (dotsLive < text.length) { dotsModel.insert(dotsLive, { gone: false }); dotsLive++ }
+                            while (dotsLive > text.length) { dotsLive--; dotsModel.setProperty(dotsLive, "gone", true) }
+                            if (text.length > lastLength) { keyPulse.restart(); flareOut.restart() }
+                            lastLength = text.length
+                        }
                         font.family: root.mono
                         font.pixelSize: 15
                         clip: true
@@ -465,10 +618,100 @@ Rectangle {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: password.text === ""
+                            x: password.activeFocus && !reveal.shown ? 10 : 0
                             text: "Password"
                             color: root.dim
                             font.family: root.font
                             font.pixelSize: 14
+                        }
+                    }
+                    // the hidden password: each key drops a little accent bar out of the caret that
+                    // melts into a soft dot; deleted ones shrink away and the row glides to fit.
+                    // (the real characters are never drawn, not even for a moment)
+                    ListModel { id: dotsModel }
+                    Item {
+                        anchors.fill: password
+                        clip: true
+                        visible: !reveal.shown
+                        Row {
+                            id: dotsRow
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: Math.min(0, parent.width - width - 4)
+                            spacing: 0
+                            Repeater {
+                                model: dotsModel
+                                Item {
+                                    id: slot
+                                    required property int index
+                                    required property bool gone
+                                    property real t: 0          // 0: a bar just out of the caret, 1: a settled dot
+                                    property real wave: 0       // the signing-in ripple
+                                    width: 0
+                                    height: 22
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    function mix(a, b, k) { return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1) }
+                                    // a soft glow that fades as the dot settles
+                                    Rectangle {
+                                        anchors.centerIn: shape
+                                        width: 20; height: 20; radius: 10
+                                        color: root.accent
+                                        opacity: (1 - slot.t) * 0.35
+                                        scale: 0.6 + slot.t * 0.6
+                                    }
+                                    Rectangle {
+                                        id: shape
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.verticalCenterOffset: -slot.wave * 4
+                                        width: 2 + 7 * slot.t
+                                        height: 20 - 11 * slot.t
+                                        radius: Math.min(width, height) / 2
+                                        color: root.phase === "failed" ? root.bad : slot.mix(root.accent, root.text, slot.t)
+                                        Behavior on color { ColorAnimation { duration: 200 } }
+                                    }
+                                    Component.onCompleted: enter.start()
+                                    ParallelAnimation {
+                                        id: enter
+                                        NumberAnimation { target: slot; property: "width"; to: 16; duration: 240; easing.type: Easing.OutCubic }
+                                        SequentialAnimation {
+                                            PauseAnimation { duration: 40 }
+                                            NumberAnimation { target: slot; property: "t"; to: 1; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.6 }
+                                        }
+                                    }
+                                    onGoneChanged: if (gone) { enter.stop(); leave.start() }
+                                    SequentialAnimation {
+                                        id: leave
+                                        ParallelAnimation {
+                                            NumberAnimation { target: shape; property: "scale"; to: 0; duration: 200; easing.type: Easing.InBack }
+                                            NumberAnimation { target: slot; property: "width"; to: 0; duration: 240; easing.type: Easing.InOutCubic }
+                                        }
+                                        ScriptAction { script: dotsModel.remove(slot.index) }
+                                    }
+                                    // while signing in, a ripple runs along the dots
+                                    SequentialAnimation on wave {
+                                        running: root.phase === "busy" && !slot.gone
+                                        loops: Animation.Infinite
+                                        PauseAnimation { duration: (slot.index % 12) * 70 }
+                                        NumberAnimation { to: 1; duration: 260; easing.type: Easing.OutQuad }
+                                        NumberAnimation { to: 0; duration: 300; easing.type: Easing.InQuad }
+                                        PauseAnimation { duration: 500 }
+                                        onRunningChanged: if (!running) slot.wave = 0
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                width: 2; height: 20
+                                anchors.verticalCenter: parent.verticalCenter
+                                radius: 1
+                                color: root.accent
+                                visible: password.activeFocus && root.phase !== "busy"
+                                SequentialAnimation on opacity {
+                                    loops: Animation.Infinite
+                                    running: password.activeFocus
+                                    NumberAnimation { to: 0; duration: 520; easing.type: Easing.InOutQuad }
+                                    NumberAnimation { to: 1; duration: 520; easing.type: Easing.InOutQuad }
+                                }
+                            }
                         }
                     }
                     Text {
@@ -530,6 +773,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: 28
+        opacity: root.introCard
         visible: !root.lockMode
         glyph: root.glyph(0xF0379)
         label: root.sessionName || "Session"
@@ -543,6 +787,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 28
+        opacity: root.introCard
         glyph: root.glyph(0xF030C)
         label: visible ? kb.layouts[kb.currentLayout].shortName.toUpperCase() : ""
         clickable: true
@@ -553,6 +798,7 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 28
+        opacity: root.introCard
         spacing: 10
         SquareButton {
             visible: typeof sddm === "undefined" || sddm.canSuspend
@@ -575,7 +821,71 @@ Rectangle {
         }
     }
 
+    // signed in: a soft fade to black while the desktop starts
+    Rectangle {
+        anchors.fill: parent
+        color: "#000000"
+        opacity: root.phase === "success" ? 0.6 : 0
+        Behavior on opacity { NumberAnimation { duration: 500 } }
+    }
+
     // ------------------------------------------------------------ small parts
+    // text that types itself out, with a caret that blinks for a moment afterwards
+    component Typewriter: Item {
+        id: tw
+        property string full: ""
+        property int speed: 40              // ms per character
+        property color textColor: "#ffffff"
+        property color caretColor: "#3daee9"
+        property string family: "Inter"
+        property int pixelSize: 14
+        property int weight: Font.Normal
+        property int caretHold: 2600        // how long the caret stays after typing (0: none)
+        property int count: 0
+        readonly property bool typing: count < full.length
+        property bool caretOn: false
+        // the full width from the start, so centred text doesn't slide while it types
+        implicitWidth: Math.ceil(metrics.advanceWidth) + 4
+        implicitHeight: label.implicitHeight
+        onFullChanged: { count = 0; caretOn = full !== ""; typer.restart() }
+        Timer {
+            id: typer
+            interval: tw.speed
+            repeat: true
+            onTriggered: {
+                if (tw.count < tw.full.length) tw.count++
+                else { stop(); if (tw.caretHold > 0) hide.restart(); else tw.caretOn = false }
+            }
+        }
+        Timer { id: hide; interval: tw.caretHold; onTriggered: tw.caretOn = false }
+        TextMetrics { id: metrics; text: tw.full; font: label.font }
+        Text {
+            id: label
+            text: tw.full.substring(0, tw.count)
+            color: tw.textColor
+            font.family: tw.family
+            font.pixelSize: tw.pixelSize
+            font.weight: tw.weight
+        }
+        Rectangle {
+            x: label.contentWidth + 2       // right after the last typed letter
+            width: 2
+            height: Math.round(tw.pixelSize * 1.15)
+            anchors.verticalCenter: label.verticalCenter
+            radius: 1
+            color: tw.caretColor
+            visible: tw.caretOn
+            opacity: tw.typing ? 1 : blink.value
+            QtObject { id: blink; property real value: 1 }
+            SequentialAnimation {
+                running: tw.caretOn && !tw.typing
+                loops: Animation.Infinite
+                NumberAnimation { target: blink; property: "value"; to: 0; duration: 480; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: blink; property: "value"; to: 1; duration: 480; easing.type: Easing.InOutQuad }
+            }
+        }
+    }
+
     component SquareButton: Rectangle {
         id: sb
         property string glyph: ""

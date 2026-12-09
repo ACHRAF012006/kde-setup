@@ -1,9 +1,9 @@
 {
   "name": "Login & Lock Screen",
-  "description": "A new login screen and a matching lock screen: your wallpaper blurred, a big clock, your picture and a password box, and a notch at the top that tells you what's happening (Caps Lock, wrong password, fingerprint prompts). Change the wallpaper, blur, accent colour, clock and layout from ⋮ › Appearance in the store. Supports fingerprint unlock on laptops with a reader (install fprintd and add a finger first). Switches the login manager to SDDM; asks for your password once. Takes effect at the next login.",
+  "description": "A new login screen and a matching lock screen: your wallpaper blurred, a big rolling clock, a greeting that types itself out, your picture and a password box where each key drops a glowing bar that melts into a dot, and a notch at the top that tells you what's happening (Caps Lock, wrong password, fingerprint prompts). When you lock the screen, a media player shows what's playing, with its album art and controls. Change the wallpaper, blur, accent colour, clock and layout from ⋮ › Appearance in the store. Supports fingerprint unlock on laptops with a reader (install fprintd and add a finger first). Switches the login manager to SDDM; asks for your password once. Takes effect at the next login.",
   "icon": "preferences-system-login",
   "screenshot": "screenshot.png",
-  "version": "1.3",
+  "version": "1.4",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],
@@ -12,7 +12,8 @@
       "sddm",
       "layer-shell-qt",
       "ttf-jetbrains-mono-nerd",
-      "noto-fonts"
+      "noto-fonts",
+      "inter-font"
     ]
   },
   "customize": [
@@ -78,6 +79,22 @@
         {
           "value": "center",
           "label": "Centre of the screen"
+        }
+      ]
+    },
+    {
+      "key": "motion",
+      "label": "Motion",
+      "type": "choice",
+      "default": "lively",
+      "choices": [
+        {
+          "value": "lively",
+          "label": "Lively (glow, drifting background)"
+        },
+        {
+          "value": "calm",
+          "label": "Calm"
         }
       ]
     }
