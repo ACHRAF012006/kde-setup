@@ -28,7 +28,7 @@ PlasmoidItem {
     // the tray may expand us instead of passing the click on: open the panel then
     onExpandedChanged: if (expanded) {
         expanded = false
-        runner.run("qs -c achref-sound ipc call panel close >/dev/null 2>&1; qs -c achref-network ipc call panel open ''")
+        runner.run("qs -c achref-tray ipc call panel open network ''")
     }
 
     P5Support.DataSource {
@@ -67,6 +67,6 @@ PlasmoidItem {
             fallback: "network-wired"
             active: area.containsMouse
         }
-        onClicked: runner.run("qs -c achref-sound ipc call panel close >/dev/null 2>&1; qs -c achref-network ipc call panel toggle '" + Screen.name + "'")
+        onClicked: runner.run("qs -c achref-tray ipc call panel toggle network '" + Screen.name + "'")
     }
 }

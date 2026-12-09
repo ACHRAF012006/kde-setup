@@ -23,7 +23,7 @@ PlasmoidItem {
     // the tray may expand us instead of passing the click on: open the panel then
     onExpandedChanged: if (expanded) {
         expanded = false
-        runner.run("qs -c achref-network ipc call panel close >/dev/null 2>&1; qs -c achref-sound ipc call panel open ''")
+        runner.run("qs -c achref-tray ipc call panel open sound ''")
     }
 
     // current volume of the default output
@@ -56,7 +56,7 @@ PlasmoidItem {
         }
         onClicked: m => {
             if (m.button === Qt.MiddleButton) runner.run("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
-            else runner.run("qs -c achref-network ipc call panel close >/dev/null 2>&1; qs -c achref-sound ipc call panel toggle '" + Screen.name + "'")
+            else runner.run("qs -c achref-tray ipc call panel toggle sound '" + Screen.name + "'")
         }
         onWheel: w => runner.run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%" + (w.angleDelta.y > 0 ? "+" : "-"))
     }

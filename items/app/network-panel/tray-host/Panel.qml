@@ -3,7 +3,8 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 
-// The panel, rising above the tray at the bottom right of the screen.
+// The panel, rising above the tray at the bottom right of the screen. It shows one page at a time:
+// pages/<name>/Page.qml, which sets the header (title, glyph, settings).
 // Click anywhere outside it (except the taskbar, so tray icons keep working) or press Esc to close.
 PanelWindow {
     id: win
@@ -25,7 +26,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "achref-sound"
+    WlrLayershell.namespace: "achref-tray"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     BackgroundEffect.blurRegion: open ? blur : null
     Region { id: blur; item: card; radius: Theme.radius }
@@ -107,11 +108,11 @@ PanelWindow {
                     Rectangle {
                         width: 30; height: 30; radius: 9
                         color: Theme.accentSoft
-                        Icon { anchors.centerIn: parent; text: Theme.iVolHigh; size: 16; color: Theme.accent }
+                        Icon { anchors.centerIn: parent; text: page.item ? page.item.glyph : ""; size: 16; color: Theme.accent }
                     }
                     Txt {
                         height: 30
-                        text: "Sound"
+                        text: page.item ? page.item.title : ""
                         font.family: Theme.mono
                         font.pixelSize: 16
                         font.weight: Font.Bold
@@ -124,14 +125,16 @@ PanelWindow {
                     square: true
                     glyphSize: 15
                     glyph: Theme.iSettings
-                    onClicked: { PanelState.open = false; Quickshell.execDetached(["kcmshell6", "kcm_pulseaudio"]) }
+                    visible: page.item && page.item.settings.length > 0
+                    onClicked: { PanelState.open = false; Quickshell.execDetached(page.item.settings) }
                 }
             }
 
             Loader {
+                id: page
                 width: parent.width
-                active: win.visible
-                sourceComponent: AudioPage {}
+                active: win.visible && PanelState.page !== ""
+                source: PanelState.page !== "" ? Qt.resolvedUrl("pages/" + PanelState.page + "/Page.qml") : ""
             }
         }
     }

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
+import qs
 
 // The volume mixer: output and input devices (click one to make it the default), and per-app volume.
 Item {

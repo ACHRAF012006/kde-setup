@@ -1,9 +1,10 @@
 import QtQuick
+import qs
 
 // Network panel: status with live speed, Wi-Fi networks (when there's a Wi-Fi adapter), saved connections.
 Item {
     id: page
-    implicitHeight: Math.min(460, body.implicitHeight)
+    implicitHeight: Math.min(580, body.implicitHeight)
 
     function speed(b) {
         if (b >= 1048576) return (b / 1048576).toFixed(1) + " MB/s"
