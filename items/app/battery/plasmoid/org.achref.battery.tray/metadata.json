@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [ { "Name": "achref" } ],
+        "Category": "System Information",
+        "Description": "Battery icon for the system tray: battery, power mode, keep awake and device batteries.",
+        "EnabledByDefault": true,
+        "Icon": "battery-good",
+        "Id": "org.achref.battery.tray",
+        "License": "GPL-3.0-or-later",
+        "Name": "Battery",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware",
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

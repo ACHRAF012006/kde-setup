@@ -1,0 +1,16 @@
+{
+  "name": "Battery",
+  "description": "Replaces the battery icon in the system tray. Battery level with time left or time to full and battery health, the power mode (saver, balanced, performance), Keep awake (no sleep or screen lock until you turn it off), and the batteries of your mouse, keyboard or headphones. On a desktop it lives in the tray's hidden part. Shares one background program with the other tray panels.",
+  "icon": "battery-good",
+  "version": "1.0",
+  "author": "achref",
+  "license": "GPL-3.0-or-later",
+  "requires": [],
+  "packages": {
+    "pacman": [
+      "quickshell",
+      "ttf-jetbrains-mono-nerd",
+      "noto-fonts"
+    ]
+  }
+}
