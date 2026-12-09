@@ -8,8 +8,8 @@ kw --file kdeglobals --group General --key XftAntialias true
 kw --file kdeglobals --group General --key XftHintStyle hintslight
 kw --file kdeglobals --group General --key XftSubPixel rgb
 kw --file kdeglobals --group KDE --key AnimationDurationFactor 0.75
-for p in blur wobblywindows squash; do kw --file kwinrc --group Plugins --key "${p}Enabled" true; done
-kw --file kwinrc --group Plugins --key magiclampEnabled false
+for p in blur wobblywindows magiclamp; do kw --file kwinrc --group Plugins --key "${p}Enabled" true; done
+kw --file kwinrc --group Plugins --key squashEnabled false   # Magic Lamp minimise instead
 kw --file kwinrc --group Effect-blur --key BlurStrength 9
 kw --file kwinrc --group Effect-blur --key NoiseStrength 1
 kw --file kwinrc --group Effect-blur --key Saturation 204
