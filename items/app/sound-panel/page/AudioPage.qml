@@ -11,8 +11,9 @@ Item {
     readonly property var nodes: Pipewire.nodes ? Pipewire.nodes.values : []
     readonly property var outputs: nodes.filter(n => n.audio && !n.isStream && n.isSink)
     readonly property var inputs: nodes.filter(n => n.audio && !n.isStream && !n.isSink)
-    readonly property var apps: nodes.filter(n => n.audio && n.isStream
-        && (n.properties["media.class"] || "") === "Stream/Output/Audio")
+    // apps playing sound. (Not by "media.class": a node's properties stay empty until it's tracked,
+    // and it's only tracked once it's in this list. isSink is known up front: true for playback.)
+    readonly property var apps: nodes.filter(n => n.audio && n.isStream && n.isSink)
     PwObjectTracker { objects: page.outputs.concat(page.inputs, page.apps) }
 
     property int view: 0          // 0 devices, 1 apps
