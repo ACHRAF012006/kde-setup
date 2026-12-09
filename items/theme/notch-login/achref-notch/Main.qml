@@ -77,6 +77,14 @@ Rectangle {
         }
     }
 
+    // signed in / unlocked: 0 -> 1. The card shrinks up into the notch, the clock floats away,
+    // the wallpaper comes into focus and the notch slides back into the top edge.
+    property real out: 0
+    readonly property int unlockMs: lively ? 950 : 500     // the lock screen waits this long before closing
+    function seg(a, b) { return Math.max(0, Math.min(1, (out - a) / (b - a))) }
+    NumberAnimation { id: outAnim; target: root; property: "out"; to: 1; duration: root.unlockMs; easing.type: Easing.InOutCubic }
+    onPhaseChanged: if (phase === "success") outAnim.start()
+
     // ------------------------------------------------------------ who and what
     property int userIndex: typeof userModel !== "undefined" && userModel.lastIndex >= 0 ? userModel.lastIndex : 0
     property int sessionIndex: typeof sessionModel !== "undefined" && sessionModel.lastIndex >= 0 ? sessionModel.lastIndex : 0
@@ -174,9 +182,10 @@ Rectangle {
         visible: bg.status === Image.Ready
         blurEnabled: true
         blurMax: 64
-        blur: root.blurAmount
-        brightness: -root.darken
-        saturation: 0.1
+        blur: root.blurAmount * (1 - root.seg(0.1, 0.9))
+        brightness: -root.darken * (1 - root.seg(0.1, 0.9))
+        saturation: 0.1 + 0.9 * root.seg(0.1, 0.9)
+        transform: Scale { origin.x: bgView.width / 2; origin.y: bgView.height / 2; xScale: 1 + 0.05 * root.seg(0.1, 1); yScale: xScale }
         // a very slow drift, so the screen never looks frozen
         SequentialAnimation on scale {
             running: root.lively
@@ -197,6 +206,7 @@ Rectangle {
     // darker towards the edges so the text always reads
     Rectangle {
         anchors.fill: parent
+        opacity: 1 - root.seg(0.1, 0.9)
         gradient: Gradient {
             GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.45) }
             GradientStop { position: 0.45; color: Qt.rgba(0, 0, 0, 0.15) }
@@ -233,7 +243,7 @@ Rectangle {
         width: Math.max(150, notchRow.implicitWidth + 44)
         height: mode === "idle" ? 34 : 42
         x: Math.round((root.width - width) / 2)
-        y: Math.round(-(height + 14) * (1 - root.introNotch))
+        y: Math.round(-(height + 14) * (1 - root.introNotch) - (height + 14) * root.seg(0.72, 1))
         Behavior on width { NumberAnimation { duration: 460; easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
         Behavior on height { NumberAnimation { duration: 460; easing.type: Easing.OutBack } }
 
@@ -311,8 +321,8 @@ Rectangle {
     Column {
         id: clockBox
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(root.height * 0.11 + 40 * (1 - root.introClock))
-        opacity: root.introClock
+        y: Math.round(root.height * 0.11 + 40 * (1 - root.introClock) - 80 * root.seg(0, 0.6))
+        opacity: root.introClock * (1 - root.seg(0, 0.5))
         spacing: 4
         // each character rolls up when it changes
         Row {
@@ -392,11 +402,11 @@ Rectangle {
         // just under the clock, with a little air
         readonly property real restY: root.position === "center" ? Math.round((root.height - height) / 2 + root.height * 0.04)
             : Math.round(root.height * 0.11 + clockBox.height + root.height * 0.06)
-        y: restY + Math.round(60 * (1 - root.introCard))
-        opacity: root.phase === "success" ? 0 : root.introCard
-        scale: root.phase === "success" ? 1.04 : 1
-        Behavior on opacity { enabled: root.phase === "success"; NumberAnimation { duration: 350 } }
-        Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
+        // unlocking: shrinks up into the notch
+        y: restY + Math.round(60 * (1 - root.introCard)) - (restY - 8) * root.seg(0, 0.6)
+        transformOrigin: Item.Top
+        scale: 1 - 0.86 * root.seg(0, 0.6)
+        opacity: root.introCard * (1 - root.seg(0.3, 0.62))
         transform: Translate { id: shakeX }
 
         SequentialAnimation {
@@ -773,7 +783,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: 28
-        opacity: root.introCard
+        opacity: root.introCard * (1 - root.seg(0, 0.4))
         visible: !root.lockMode
         glyph: root.glyph(0xF0379)
         label: root.sessionName || "Session"
@@ -787,7 +797,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 28
-        opacity: root.introCard
+        opacity: root.introCard * (1 - root.seg(0, 0.4))
         glyph: root.glyph(0xF030C)
         label: visible ? kb.layouts[kb.currentLayout].shortName.toUpperCase() : ""
         clickable: true
@@ -798,7 +808,7 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 28
-        opacity: root.introCard
+        opacity: root.introCard * (1 - root.seg(0, 0.4))
         spacing: 10
         SquareButton {
             visible: typeof sddm === "undefined" || sddm.canSuspend
@@ -821,12 +831,12 @@ Rectangle {
         }
     }
 
-    // signed in: a soft fade to black while the desktop starts
+    // signed in at boot: ends in black, where Plasma's splash starts. (The lock screen ends on the
+    // un-blurred wallpaper instead: the desktop behind it has the same one.)
     Rectangle {
         anchors.fill: parent
         color: "#000000"
-        opacity: root.phase === "success" ? 0.6 : 0
-        Behavior on opacity { NumberAnimation { duration: 500 } }
+        opacity: root.lockMode ? 0 : 0.85 * root.seg(0.6, 1)
     }
 
     // ------------------------------------------------------------ small parts

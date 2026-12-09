@@ -75,7 +75,9 @@ Item {
         }
         function onSucceeded() {
             authenticator.stopAuthenticating()
-            Qt.quit()
+            sddm.loginSucceeded()               // plays the unlock animation, then the locker closes
+            closeLater.interval = ui.item && ui.item.unlockMs ? ui.item.unlockMs + 50 : 0
+            closeLater.start()
         }
         function onInfoMessageChanged() { if (authenticator.infoMessage) sddm.informationMessage(authenticator.infoMessage) }
         function onErrorMessageChanged() { if (authenticator.errorMessage) sddm.informationMessage(authenticator.errorMessage) }
@@ -86,6 +88,7 @@ Item {
             }
         }
     }
+    Timer { id: closeLater; onTriggered: Qt.quit() }
     // keeps PAM (and the fingerprint reader) listening while the lock screen is on screen
     Timer {
         interval: 1000
@@ -111,7 +114,7 @@ Item {
         asynchronous: true
         onLoaded: {
             item.accent = Qt.binding(() => config.accent)
-            item.opacityScale = Qt.binding(() => ui.item ? ui.item.introCard : 1)
+            item.opacityScale = Qt.binding(() => ui.item ? ui.item.introCard * (1 - ui.item.seg(0, 0.4)) : 1)
         }
     }
 }
