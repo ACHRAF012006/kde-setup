@@ -26,6 +26,8 @@ Wi-Fi country: TN
 5 GHz channels blocked : 100 104 ... 149 153 157 161 165
 ```
 
+Installed from the Setup Store, this happens automatically (US by default, change it under ⋮ › Appearance).
+
 After choosing a country that allows them, channels 149-165 become usable and
 the hotspot shows up.
 

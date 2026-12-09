@@ -23,23 +23,11 @@ show() {
   echo "5 GHz channels blocked : ${off:-none}"
 }
 
-persist() {   # $1 = country code, or empty to remove
-  local cc=$1
-  if [[ -f /etc/conf.d/wireless-regdom ]]; then           # Arch-based (wireless-regdb)
-    sudo sed -i 's/^WIRELESS_REGDOM=/#WIRELESS_REGDOM=/' /etc/conf.d/wireless-regdom
-    if [[ -n $cc ]]; then
-      if grep -q "^#WIRELESS_REGDOM=\"$cc\"" /etc/conf.d/wireless-regdom; then
-        sudo sed -i "s/^#WIRELESS_REGDOM=\"$cc\"/WIRELESS_REGDOM=\"$cc\"/" /etc/conf.d/wireless-regdom
-      else
-        echo "WIRELESS_REGDOM=\"$cc\"" | sudo tee -a /etc/conf.d/wireless-regdom >/dev/null
-      fi
-    fi
-  fi
-  if [[ -n $cc ]]; then                                    # works on every distro
-    echo "options cfg80211 ieee80211_regdom=$cc" | sudo tee /etc/modprobe.d/wifi-regdom.conf >/dev/null
-  else
-    sudo rm -f /etc/modprobe.d/wifi-regdom.conf
-  fi
+persist() {   # $1 = country code, or empty to remove (root-apply.sh does the work)
+  local here; here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+  local helper="$here/root-apply.sh"
+  [[ -f $helper ]] || helper="$HOME/.local/share/fix-laptop-wifi-5ghz/root-apply.sh"
+  sudo bash "$helper" "${1:---reset}"
 }
 
 show
@@ -54,7 +42,6 @@ fi
 
 if [[ $cc == --reset ]]; then
   persist ""
-  sudo iw reg set 00
   echo "Reset to the default. Reboot to fully apply."
   exit 0
 fi
@@ -62,7 +49,6 @@ fi
 cc=${cc^^}
 [[ $cc =~ ^[A-Z]{2}$ ]] || { echo "'$cc' is not a 2-letter country code." >&2; exit 1; }
 
-sudo iw reg set "$cc"
 persist "$cc"
 sleep 1
 echo

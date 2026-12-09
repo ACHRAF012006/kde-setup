@@ -1,8 +1,8 @@
 {
   "name": "5 GHz Wi-Fi Fix",
-  "description": "For laptops that can't see some 5 GHz networks or phone hotspots. Adds an app that shows which 5 GHz channels your Wi-Fi country setting allows and lets you change the country, now and after reboots. Each country's channels are set by law, so pick yours.",
+  "description": "For laptops that can't see some 5 GHz networks or phone hotspots (channels 100-165). Installing it unlocks them right away and keeps them unlocked after reboots, by setting the Wi-Fi country to US (asks for your password once). Each country's channels are set by law: pick yours under ⋮ › Appearance. Also adds an app that shows which channels are allowed or blocked.",
   "icon": "network-wireless",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "achref",
   "license": "GPL-2.0-or-later",
   "requires": [],
@@ -13,5 +13,52 @@
   },
   "hardware": [
     "wifi"
-  ]
+  ],
+  "customize": [
+    {
+      "key": "country",
+      "label": "Wi-Fi country",
+      "type": "choice",
+      "default": "US",
+      "choices": [
+        {
+          "value": "US",
+          "label": "United States (unlocks 36-165)"
+        },
+        {
+          "value": "CA",
+          "label": "Canada"
+        },
+        {
+          "value": "AU",
+          "label": "Australia"
+        },
+        {
+          "value": "GB",
+          "label": "United Kingdom"
+        },
+        {
+          "value": "FR",
+          "label": "France"
+        },
+        {
+          "value": "DE",
+          "label": "Germany"
+        },
+        {
+          "value": "TN",
+          "label": "Tunisia"
+        },
+        {
+          "value": "MA",
+          "label": "Morocco"
+        },
+        {
+          "value": "DZ",
+          "label": "Algeria"
+        }
+      ]
+    }
+  ],
+  "customizeNote": "Asks for your password. Takes effect right away and after reboots."
 }
