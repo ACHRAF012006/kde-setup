@@ -59,6 +59,6 @@ ShellRoot {
         function open(): void { const w = dashboards.instances[0]; if (w && !w.open) w.toggle() }
         function close(): void { for (const w of dashboards.instances) w.open = false }
         function popup(kind: string, title: string, detail: string, value: string, valueText: string): void { Osd.popup(kind, title, detail, Number(value), valueText) }
-        function tab(index: int): void { const w = dashboards.instances[0]; if (w) { w.tab = index; if (!w.open) w.toggle() } }
+        function tab(index: int): void { const w = dashboards.instances[0]; if (w && index >= 0 && index < w.tabCount) { w.tab = index; if (!w.open) w.toggle() } }
     }
 }

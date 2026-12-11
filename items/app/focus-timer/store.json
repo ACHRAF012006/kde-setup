@@ -1,13 +1,17 @@
 {
   "name": "Focus Timer",
-  "description": "Start a 25- or 50-minute focus session or take a five-minute break from the system tray. Pause and resume anytime. The timer keeps running with the panel closed and sends a Plasma notification when it finishes.",
+  "description": "Adds a Focus tab to Notch with 25- and 50-minute sessions and a five-minute break. The closed notch displays the countdown. Pause, resume or reset from the dashboard, and get a Plasma notification when time is up.",
   "icon": "chronometer",
   "screenshot": "screenshot.png",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "achref",
   "license": "GPL-3.0-or-later",
-  "requires": [],
+  "requires": [
+    "app/dashboard"
+  ],
   "packages": {
-    "pacman": ["quickshell", "libnotify", "noto-fonts", "ttf-jetbrains-mono-nerd"]
+    "pacman": [
+      "libnotify"
+    ]
   }
 }

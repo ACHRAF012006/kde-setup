@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")"
-source tray-host/tray-item.sh
-
-install_plasmoid plasmoid/org.achref.focus-timer.tray
-bash tray-host/install-page.sh add focus_timer page
-echo "Focus Timer installed. Enable it in Plasma's System Tray settings if it is hidden."
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+if [[ ! -f "$config_home/quickshell/achref-dashboard/FocusTimer.qml" ]]; then
+    echo "Update Notch to version 1.12 or later before installing Focus Timer." >&2
+    exit 1
+fi
+mkdir -p "$config_home/kde-setup"
+touch "$config_home/kde-setup/focus-timer.enabled"
+qs -c achref-dashboard kill >/dev/null 2>&1 || true
+setsid -f qs -c achref-dashboard >/dev/null 2>&1 < /dev/null
+echo "Focus Timer installed. Hover over the notch and open Focus."

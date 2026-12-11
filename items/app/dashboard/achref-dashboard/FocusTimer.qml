@@ -17,6 +17,7 @@ Singleton {
     property real now: Date.now()
     property bool finished: false
     property bool ready: false
+    property bool available: false
     readonly property bool running: deadline > 0
     readonly property bool paused: pausedSeconds > 0
     readonly property int totalSeconds: presets[selected].seconds
@@ -37,6 +38,12 @@ Singleton {
     }
     Process {
         running: true
+        command: ["test", "-f", clock.configHome + "/kde-setup/focus-timer.enabled"]
+        onExited: code => clock.available = code === 0
+    }
+
+    Process {
+        running: clock.available && !clock.ready
         command: ["cat", clock.stateFile]
         stdout: StdioCollector { onStreamFinished: clock.restore(text) }
     }

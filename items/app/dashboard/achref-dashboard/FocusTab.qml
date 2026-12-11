@@ -1,13 +1,9 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
-import qs
 
 Item {
     id: page
-    readonly property string title: "Focus Timer"
-    readonly property string glyph: Theme.iClock
-    readonly property var settings: []
     implicitHeight: body.implicitHeight
 
     component TimerButton: QQC2.Button {
@@ -39,7 +35,8 @@ Item {
 
     ColumnLayout {
         id: body
-        width: parent.width
+        width: Math.min(parent.width, 480)
+        anchors.horizontalCenter: parent.horizontalCenter
         spacing: Theme.gap
 
         RowLayout {
@@ -63,7 +60,7 @@ Item {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 118
+            Layout.preferredHeight: 146
             radius: Theme.radiusSmall
             color: Theme.card
 

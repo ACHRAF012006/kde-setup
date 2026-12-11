@@ -45,12 +45,13 @@ PanelWindow {
     readonly property int notchRadius: osdShown ? 20 : 14   // its rounded bottom corners
     readonly property int earSize: 10          // the curves where it meets the screen edge
     readonly property real notchW: osdShown ? 340 : notch.media ? 164 : 112
+    readonly property int tabCount: FocusTimer.available ? 4 : 3
     readonly property int growMs: Theme.duration(360)
     readonly property int shrinkMs: Theme.duration(240)
 
     function openFromNotch() {
         if (fullscreen) return
-        tab = Media.playing ? 1 : 0
+        tab = FocusTimer.running ? 3 : Media.playing ? 1 : 0
         pinned = false
         fly()
         open = true
@@ -224,8 +225,8 @@ PanelWindow {
             focus: win.open && win.pinned
             Keys.priority: Keys.AfterItem
             Keys.onEscapePressed: win.open = false
-            Keys.onLeftPressed: win.tab = (win.tab + 2) % 3
-            Keys.onRightPressed: win.tab = (win.tab + 1) % 3
+            Keys.onLeftPressed: win.tab = (win.tab + win.tabCount - 1) % win.tabCount
+            Keys.onRightPressed: win.tab = (win.tab + 1) % win.tabCount
             opacity: win.contentShown ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.duration(win.contentShown ? 180 : 100) } }
@@ -298,7 +299,7 @@ PanelWindow {
                                 { name: "Dashboard", icon: Theme.iDashboard },
                                 { name: "Media", icon: Theme.iMusic },
                                 { name: "Performance", icon: Theme.iGauge }
-                            ]
+                            ].concat(FocusTimer.available ? [{name: "Focus", icon: Theme.iClock}] : [])
                             Item {
                                 required property var modelData
                                 required property int index
@@ -325,7 +326,7 @@ PanelWindow {
                         }
                     }
                     WheelHandler {
-                        onWheel: e => win.tab = Math.max(0, Math.min(2, win.tab + (e.angleDelta.y < 0 ? 1 : -1)))
+                        onWheel: e => win.tab = Math.max(0, Math.min(win.tabCount - 1, win.tab + (e.angleDelta.y < 0 ? 1 : -1)))
                     }
                 }
 
@@ -333,13 +334,20 @@ PanelWindow {
                 Item {
                     id: pages
                     width: parent.width
-                    height: [dash, media, perf][win.tab].implicitHeight
+                    height: [dash, media, perf, focusPage][Math.max(0, Math.min(win.tabCount - 1, win.tab))].implicitHeight
                     clip: true
                     Behavior on height { enabled: win.settled; NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
 
                     DashboardTab { id: dash; opacity: win.tab === 0 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
                     MediaTab { id: media; width: parent.width; opacity: win.tab === 1 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
                     PerformanceTab { id: perf; opacity: win.tab === 2 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
+                    FocusTab {
+                        id: focusPage
+                        width: parent.width
+                        opacity: win.tab === 3 && FocusTimer.available ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+                    }
                 }
             }
         }
@@ -354,7 +362,7 @@ PanelWindow {
     // ---------------------------------------------------------------- shared-element flights
     // The notch's time travels to the big clock in the open dashboard.
     function fly() {
-        if (Theme.reduceMotion || Media.playing) return          // media opens with the panel growing, no flying cover
+        if (Theme.reduceMotion || Media.playing || FocusTimer.running) return          // media opens with the panel growing, no flying cover
         const root = win.contentItem
         const t = notch.timeItem, c = dash.clockText
         const s = t.mapToItem(root, t.width / 2, t.height / 2)
