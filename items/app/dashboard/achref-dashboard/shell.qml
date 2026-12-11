@@ -14,8 +14,13 @@ ShellRoot {
         command: ["python3", Quickshell.shellPath("fullscreen.py")]
         stdout: SplitParser {
             onRead: data => {
-                shell.fullscreenOutput = JSON.parse(data)
-                shell.tracksFullscreen = true
+                const event = JSON.parse(data)
+                if (typeof event === "string") {
+                    shell.fullscreenOutput = event
+                    shell.tracksFullscreen = true
+                } else if (event.osd) {
+                    Osd.showSystem(event.icon, event.text, event.percent, event.maximum)
+                }
             }
         }
         onExited: {

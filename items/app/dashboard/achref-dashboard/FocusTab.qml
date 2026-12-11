@@ -115,12 +115,16 @@ Rectangle {
             Layout.alignment: Qt.AlignHCenter
             spacing: 8
             TimerControl {
-                text: FocusTimer.running ? "Pause" : FocusTimer.paused ? "Resume" : "Start"
-                icon: FocusTimer.running ? "pause" : "play_arrow"
+                text: FocusTimer.finished ? "Dismiss" : FocusTimer.running ? "Pause" : FocusTimer.paused ? "Resume" : "Start"
+                icon: FocusTimer.finished ? "bell-off" : FocusTimer.running ? "pause" : "play_arrow"
                 primary: true
                 motion: timerAdapter.motion
                 enabled: FocusTimer.ready && FocusTimer.totalSeconds > 0
-                onClicked: FocusTimer.running ? FocusTimer.pause() : FocusTimer.start()
+                onClicked: {
+                    if (FocusTimer.finished) FocusTimer.reset();
+                    else if (FocusTimer.running) FocusTimer.pause();
+                    else FocusTimer.start();
+                }
             }
             TimerControl {
                 id: resetButton
@@ -128,7 +132,7 @@ Rectangle {
                 implicitWidth: 38
                 Accessible.name: "Reset timer"
                 motion: timerAdapter.motion
-                enabled: root.activeCountdown || FocusTimer.finished
+                enabled: root.activeCountdown
                 onClicked: {
                     resetButton.rotationTarget += 360;
                     FocusTimer.reset();

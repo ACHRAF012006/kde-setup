@@ -1,9 +1,9 @@
 {
   "name": "Timer",
-  "description": "Set a countdown in the Notch dashboard with rolling digits and a live hourglass. The notch shows the remaining time while the dashboard is closed. Pause, resume or reset from the dashboard, and get a Plasma notification when time is up.",
+  "description": "Set a countdown in the Notch dashboard with rolling digits and a live hourglass. On completion, Timer plays an alarm and shows a bell in the notch. System pop-ups take priority, with media displayed before an active countdown.",
   "icon": "chronometer",
   "screenshot": "screenshot.png",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [
@@ -11,7 +11,9 @@
   ],
   "packages": {
     "pacman": [
-      "libnotify"
+      "libnotify",
+      "pipewire-audio",
+      "sound-theme-freedesktop"
     ]
   }
 }

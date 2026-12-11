@@ -1,4 +1,4 @@
-"""Forward KWin fullscreen changes to the dashboard over stdout."""
+"""Forward KWin fullscreen changes and Plasma OSD signals to the Notch."""
 
 import json
 import sys
@@ -15,6 +15,17 @@ class Fullscreen(QObject):
         print(json.dumps(output), flush=True)
 
 
+class SystemOsd(QObject):
+    @pyqtSlot(str, int, int, str)
+    def progress(self, icon, percent, maximum, text):
+        print(json.dumps({"osd": True, "icon": icon, "text": text,
+                          "percent": percent, "maximum": maximum}), flush=True)
+
+    @pyqtSlot(str, str)
+    def message(self, icon, text):
+        self.progress(icon, -1, 0, text)
+
+
 def main():
     app = QCoreApplication(sys.argv)
     bus = QDBusConnection.sessionBus()
@@ -23,6 +34,13 @@ def main():
         return 1
     if not bus.registerObject("/Fullscreen", bridge, QDBusConnection.RegisterOption.ExportAllSlots):
         return 1
+
+    osd = SystemOsd()
+    service = "org.kde.plasmashell"
+    path = "/org/kde/osdService"
+    interface = "org.kde.osdService"
+    bus.connect(service, path, interface, "osdProgress", osd.progress)
+    bus.connect(service, path, interface, "osdText", osd.message)
 
     scripting = QDBusInterface("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", bus)
     plugin = "achref-notch-fullscreen"

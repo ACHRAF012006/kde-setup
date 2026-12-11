@@ -14,6 +14,7 @@ Singleton {
     property bool active: false
     property string kind: ""            // volume | mic | output | bluetooth | network
     property string glyph: ""
+    property string systemIcon: ""
     property string title: ""
     property string detail: ""
     property real value: -1             // 0..1 shows a bar, -1 none
@@ -22,7 +23,7 @@ Singleton {
     property string valueText: ""       // shown instead of the percentage, e.g. "+0:10"
 
     function show(k, g, t, d, v, dev, c) {
-        kind = k; glyph = g; title = t; detail = d || ""; valueText = ""
+        kind = k; glyph = g; systemIcon = ""; title = t; detail = d || ""; valueText = ""
         value = v === undefined ? -1 : v
         device = dev || null
         tint = c || Theme.accent
@@ -31,6 +32,17 @@ Singleton {
         hide.restart()
     }
     Timer { id: hide; onTriggered: osd.active = false }
+
+    function showSystem(icon, text, percent, maximum) {
+        const volume = icon.startsWith("audio-volume")
+        const label = text || (icon.includes("keyboard-brightness") ? "Keyboard brightness"
+            : icon.includes("brightness") ? "Brightness" : volume ? "Volume"
+            : icon.includes("microphone") ? "Microphone" : "System")
+        const value = percent >= 0 && maximum > 0 ? Math.max(0, Math.min(1, percent / maximum)) : -1
+        show(volume ? "volume" : "system", Theme.icon(0xF009A), label, "", value)
+        systemIcon = /^[a-zA-Z0-9_.-]+$/.test(icon) ? icon : ""
+        if (value >= 0) valueText = percent + "%"
+    }
 
     // pop-ups asked for by other apps (Trackpad Edges): ipc call dashboard popup <kind> <title> <detail> <value 0..1 or -1> <value text>
     function popup(k, t, d, v, vt) {

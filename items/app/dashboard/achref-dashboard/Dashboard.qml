@@ -44,7 +44,7 @@ PanelWindow {
     readonly property int notchTop: 0          // attached to the top edge of the screen
     readonly property int notchRadius: osdShown ? 20 : 14   // its rounded bottom corners
     readonly property int earSize: 10          // the curves where it meets the screen edge
-    readonly property real notchW: osdShown ? 340 : notch.media ? 164 : 112
+    readonly property real notchW: osdShown ? 340 : notch.media ? 164 : notch.alarm ? 132 : 112
     readonly property int tabCount: FocusTimer.available ? 4 : 3
     onTabCountChanged: if (tab >= tabCount) tab = 0
     readonly property int growMs: Theme.duration(360)
@@ -52,7 +52,7 @@ PanelWindow {
 
     function openFromNotch() {
         if (fullscreen) return
-        tab = FocusTimer.running || FocusTimer.paused ? 3 : Media.playing ? 1 : 0
+        tab = notch.alarm ? 3 : notch.media ? 1 : notch.focusActive ? 3 : 0
         pinned = false
         fly()
         open = true
@@ -364,7 +364,7 @@ PanelWindow {
     // ---------------------------------------------------------------- shared-element flights
     // The notch's time travels to the big clock in the open dashboard.
     function fly() {
-        if (Theme.reduceMotion || Media.playing || FocusTimer.running || FocusTimer.paused) return          // media opens with the panel growing, no flying cover
+        if (Theme.reduceMotion || notch.mode !== "clock") return
         const root = win.contentItem
         const t = notch.timeItem, c = dash.clockText
         const s = t.mapToItem(root, t.width / 2, t.height / 2)

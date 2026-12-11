@@ -25,7 +25,7 @@ Rectangle {
         anchors.centerIn: parent; spacing: 7
         Icon {
             visible: root.icon !== "" && root.icon !== "play_arrow" && root.icon !== "pause"
-            text: root.icon === "restart_alt" ? Theme.icon(0xF0450) : ""
+            text: root.icon === "restart_alt" ? Theme.icon(0xF0450) : root.icon === "bell-off" ? Theme.icon(0xF009B) : ""
             color: root.primary ? Theme.onAccent : Theme.text
             rotation: root.iconRotation
             size: 17

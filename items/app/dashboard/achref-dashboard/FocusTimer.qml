@@ -49,6 +49,7 @@ Singleton {
                 clock.pausedSeconds = 0
                 clock.totalSeconds = 0
                 clock.finished = false
+                alarmSound.running = false
             }
         }
     }
@@ -57,6 +58,11 @@ Singleton {
         running: clock.available && !clock.ready
         command: ["cat", clock.stateFile]
         stdout: StdioCollector { onStreamFinished: clock.restore(text) }
+    }
+
+    Process {
+        id: alarmSound
+        command: ["pw-play", "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"]
     }
 
     function refreshAvailability() { availability.running = true }
@@ -91,6 +97,7 @@ Singleton {
             deadline = 0
             finished = true
             save()
+            alarmSound.running = true
             Quickshell.execDetached(["notify-send", "--app-name=Timer", "--icon=chronometer",
                                       "Time’s up", format(totalSeconds) + " countdown complete."])
         }
@@ -124,6 +131,7 @@ Singleton {
     }
 
     function reset() {
+        alarmSound.running = false
         deadline = 0
         pausedSeconds = 0
         finished = false
