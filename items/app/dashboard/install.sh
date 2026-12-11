@@ -5,7 +5,7 @@ dest="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/achref-dashboard"
 mkdir -p "$dest"
 # Keep local preferences when replacing the dashboard files.
 rm -f "$dest"/*.qml
-cp achref-dashboard/*.qml achref-dashboard/*.conf "$dest/"
+cp achref-dashboard/*.qml achref-dashboard/*.conf achref-dashboard/fullscreen.{py,js} "$dest/"
 if [[ ! -f "$dest/config.json" ]]; then
     cp achref-dashboard/config.json "$dest/"
 fi

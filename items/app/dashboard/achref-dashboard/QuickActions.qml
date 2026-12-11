@@ -13,26 +13,27 @@ Grid {
         property string glyph
         property string label
         property bool on: false
-        property bool toggle: true
         property bool available: true
         signal activated()
         width: qa.tile
         height: 60
         radius: Theme.radiusSmall
         opacity: available ? 1 : 0.35
-        color: on ? Theme.accent : mouse.containsMouse ? Theme.cardHover : Qt.rgba(1, 1, 1, 0.06)
+        color: on ? Theme.accentSoft : mouse.containsMouse ? Theme.cardHover : Theme.card
+        border.width: 1
+        border.color: on ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.45) : Theme.border
         scale: mouse.pressed ? 0.94 : 1
         Behavior on color { ColorAnimation { duration: Theme.animFast } }
         Behavior on scale { NumberAnimation { duration: Theme.animFast } }
         Column {
             anchors.centerIn: parent
             spacing: 3
-            Icon { anchors.horizontalCenter: parent.horizontalCenter; text: t.glyph; size: 19; color: t.on ? "#ffffff" : Theme.text }
+            Icon { anchors.horizontalCenter: parent.horizontalCenter; text: t.glyph; size: 19; color: t.on ? Theme.accent : Theme.text }
             Txt {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: t.label
                 font.pixelSize: 10
-                color: t.on ? "#ffffff" : Theme.subtext
+                color: t.on ? Theme.text : Theme.subtext
             }
         }
         MouseArea {

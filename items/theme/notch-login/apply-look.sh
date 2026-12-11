@@ -16,9 +16,12 @@ if [[ -n "$pic" && -f "$pic" ]]; then
     chmod a+r "$dir/background.jpg"
 fi
 
-for key in blur darken accent clockFormat position motion; do
+for key in blur darken accent clockFormat position motion unlockStyle; do
     val="$(get "$key")"
     [[ -z "$val" ]] && continue
+    if [[ "$key" == unlockStyle && ! "$val" =~ ^(notch|fade|lift|instant)$ ]]; then
+        continue
+    fi
     esc=$(printf '%s' "$val" | sed 's/[&|\\]/\\&/g')
     if [[ "$where" == login ]]; then
         conf="$dir/theme.conf"

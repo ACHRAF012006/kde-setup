@@ -12,9 +12,18 @@ Rectangle {
     height: 1080
     color: "#0c0c0c"
 
+    property var previewSettings: null
+    function playPreview() {
+        if (!previewSettings) return
+        outAnim.stop()
+        out = 0
+        phase = "idle"
+        phase = "success"
+    }
+
     // ------------------------------------------------------------ settings (theme.conf)
     function cfg(key, fallback) {
-        const v = typeof config !== "undefined" ? config[key] : undefined
+        const v = previewSettings ? previewSettings[key] : (typeof config !== "undefined" ? config[key] : undefined)
         return v !== undefined && v !== null && String(v) !== "" ? String(v) : fallback
     }
     readonly property color accent: cfg("accent", "#3daee9")
@@ -26,6 +35,10 @@ Rectangle {
     readonly property real darken: Number(cfg("darken", "0.12"))        // how much darker the wallpaper is
     readonly property string position: cfg("position", "high")         // the sign-in card: high (under the clock) | center
     readonly property bool lively: cfg("motion", "lively") !== "calm"  // calm: no background drift or glow
+    readonly property string unlockStyle: {
+        const value = cfg("unlockStyle", "notch")
+        return ["notch", "fade", "lift", "instant"].includes(value) ? value : "notch"
+    }
     // set by the installer when the fingerprint reader is set up for login (fprintd)
     readonly property bool fingerprint: cfg("fingerprint", "false") === "true"
     // the same screen doubles as the lock screen (set by the lock screen's wrapper)
@@ -58,11 +71,11 @@ Rectangle {
     }
 
     // the screen glides in: notch, then clock, then the card
-    property real introNotch: 0
-    property real introClock: 0
-    property real introCard: 0
+    property real introNotch: previewSettings ? 1 : 0
+    property real introClock: previewSettings ? 1 : 0
+    property real introCard: previewSettings ? 1 : 0
     SequentialAnimation {
-        running: true
+        running: !root.previewSettings
         PauseAnimation { duration: 120 }
         ParallelAnimation {
             NumberAnimation { target: root; property: "introNotch"; to: 1; duration: 700; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
@@ -80,7 +93,8 @@ Rectangle {
     // signed in / unlocked: 0 -> 1. The card shrinks up into the notch, the clock floats away,
     // the wallpaper comes into focus and the notch slides back into the top edge.
     property real out: 0
-    readonly property int unlockMs: lively ? 950 : 500     // the lock screen waits this long before closing
+    readonly property int unlockMs: unlockStyle === "instant" ? 0
+        : unlockStyle === "fade" ? 380 : unlockStyle === "lift" ? 620 : lively ? 950 : 500
     function seg(a, b) { return Math.max(0, Math.min(1, (out - a) / (b - a))) }
     NumberAnimation { id: outAnim; target: root; property: "out"; to: 1; duration: root.unlockMs; easing.type: Easing.InOutCubic }
     onPhaseChanged: if (phase === "success") outAnim.start()
@@ -93,7 +107,7 @@ Rectangle {
 
     // read the model rows through invisible delegates (SDDM models only expose roles to delegates)
     property string userName: ""
-    property string realName: ""
+    property string realName: previewSettings ? "Preview" : ""
     property string userIcon: ""
     property string sessionName: ""
     Repeater {
@@ -131,12 +145,14 @@ Rectangle {
     readonly property bool capsLock: typeof keyboard !== "undefined" && keyboard.capsLock
 
     function login() {
+        if (previewSettings) return
         if (phase === "busy") return
         phase = "busy"
         info = ""
         if (typeof sddm !== "undefined") sddm.login(userName, password.text, sessionIndex)
     }
     function power(what, label) {
+        if (previewSettings) return
         phase = "power"
         powerText = label
         if (typeof sddm === "undefined") return
@@ -176,7 +192,7 @@ Rectangle {
     Image {
         id: bg
         anchors.fill: parent
-        source: root.cfg("background", "background.jpg")
+        source: root.cfg("background", root.previewSettings ? "" : "background.jpg")
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         visible: false
@@ -249,7 +265,8 @@ Rectangle {
         width: Math.max(150, notchRow.implicitWidth + 44)
         height: mode === "idle" ? 34 : 42
         x: Math.round((root.width - width) / 2)
-        y: Math.round(-(height + 14) * (1 - root.introNotch) - (height + 14) * root.seg(0.72, 1))
+        y: Math.round(-(height + 14) * (1 - root.introNotch) - (root.unlockStyle === "fade" ? 0 : height + 14) * root.seg(0.72, 1))
+        opacity: root.unlockStyle === "fade" ? 1 - root.out : 1
         Behavior on width { NumberAnimation { duration: 460; easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
         Behavior on height { NumberAnimation { duration: 460; easing.type: Easing.OutBack } }
 
@@ -327,7 +344,7 @@ Rectangle {
     Column {
         id: clockBox
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(root.height * 0.11 + 40 * (1 - root.introClock) - 80 * root.seg(0, 0.6))
+        y: Math.round(root.height * 0.11 + 40 * (1 - root.introClock) - (root.unlockStyle === "fade" ? 0 : 80) * root.seg(0, 0.6))
         opacity: root.introClock * (1 - root.seg(0, 0.5))
         spacing: 4
         // each character rolls up when it changes
@@ -408,11 +425,12 @@ Rectangle {
         // just under the clock, with a little air
         readonly property real restY: root.position === "center" ? Math.round((root.height - height) / 2 + root.height * 0.04)
             : Math.round(root.height * 0.11 + clockBox.height + root.height * 0.06)
-        // unlocking: shrinks up into the notch
-        y: restY + Math.round(60 * (1 - root.introCard)) - (restY - 8) * root.seg(0, 0.6)
+        readonly property real exitTravel: root.unlockStyle === "notch" ? restY - 8
+            : root.unlockStyle === "lift" ? 72 : 0
+        y: restY + Math.round(60 * (1 - root.introCard)) - exitTravel * root.seg(0, 0.6)
         transformOrigin: Item.Top
-        scale: 1 - 0.86 * root.seg(0, 0.6)
-        opacity: root.introCard * (1 - root.seg(0.3, 0.62))
+        scale: root.unlockStyle === "notch" ? 1 - 0.86 * root.seg(0, 0.6) : 1
+        opacity: root.introCard * (1 - (root.unlockStyle === "fade" ? root.out : root.seg(0.3, 0.62)))
         transform: Translate { id: shakeX }
 
         SequentialAnimation {

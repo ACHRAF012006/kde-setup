@@ -45,6 +45,17 @@ Kirigami.ApplicationWindow {
     function startInstall(item) { logText = ""; logDialog.open(); store.install(item.id); }
     function startUninstall(item) { logText = ""; logDialog.open(); store.uninstall(item.id); }
     function canCustomize(item) { return !!item && item.installed && (item.customize || []).length > 0 }
+    function appearanceValues(item) {
+        const saved = store.customValues(item.id)
+        const values = {}
+        for (const option of item.customize || [])
+            values[option.key] = saved[option.key] !== undefined ? saved[option.key] : (option.default ?? "")
+        return values
+    }
+    function loginPreviewOption(item) {
+        return item.path === "theme/notch-login"
+            ? (item.customize || []).find(option => option.preview === "loginAnimation") : undefined
+    }
     function openAppearance(item) { appearanceDialog.load(item); appearanceDialog.open(); }
     // everything in the current view that isn't installed yet or has an update
     readonly property var pendingItems: shownItems.filter(i => !i.installed || i.updateAvailable)
@@ -375,6 +386,14 @@ Kirigami.ApplicationWindow {
                 onTriggered: { detailsDialog.close(); root.openAppearance(detailsDialog.it); }
             },
             Kirigami.Action {
+                text: "Preview animation"; icon.name: "media-playback-start"
+                visible: !!root.loginPreviewOption(detailsDialog.it)
+                onTriggered: {
+                    const item = detailsDialog.it
+                    loginAnimationPreview.showSettings(root.appearanceValues(item), root.loginPreviewOption(item).choices)
+                }
+            },
+            Kirigami.Action {
                 text: "Install script"; icon.name: "text-x-script"
                 onTriggered: { scriptDialog.text = "Loading…"; scriptDialog.open(); store.loadScript(detailsDialog.it.id); }
             },
@@ -703,6 +722,75 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    Kirigami.Dialog {
+        id: loginAnimationPreview
+        objectName: "loginAnimationPreview"
+        title: "Sign-in animation preview"
+        preferredWidth: Kirigami.Units.gridUnit * 34
+        standardButtons: Kirigami.Dialog.Close
+
+        property var choices: []
+        property var settings: ({})
+        function showSettings(values, styles) {
+            choices = styles || []
+            settings = Object.assign({}, values)
+            settings.background = typeof settings.background === "string" && settings.background.startsWith("/")
+                ? "file://" + settings.background : ""
+            loadScreen()
+            open()
+        }
+        function loadScreen() {
+            previewScreen.source = ""
+            previewScreen.setSource(Qt.resolvedUrl("../items/theme/notch-login/achref-notch/Main.qml"),
+                                    { previewSettings: settings })
+        }
+        onClosed: previewScreen.source = ""
+
+        customFooterActions: Kirigami.Action {
+            text: "Play animation"
+            icon.name: "media-playback-start"
+            enabled: previewScreen.status === Loader.Ready
+            onTriggered: previewScreen.item.playPreview()
+        }
+
+        ColumnLayout {
+            QQC2.ComboBox {
+                Layout.fillWidth: true
+                visible: loginAnimationPreview.choices.length > 1
+                model: loginAnimationPreview.choices
+                textRole: "label"
+                valueRole: "value"
+                currentIndex: Math.max(0, loginAnimationPreview.choices.findIndex(
+                    choice => choice.value === loginAnimationPreview.settings.unlockStyle))
+                onActivated: {
+                    loginAnimationPreview.settings = Object.assign({}, loginAnimationPreview.settings,
+                                                                     {unlockStyle: currentValue})
+                    loginAnimationPreview.loadScreen()
+                }
+            }
+            Item {
+                id: previewFrame
+                Layout.fillWidth: true
+                implicitHeight: width * 9 / 16
+                clip: true
+                Loader {
+                    id: previewScreen
+                    objectName: "loginPreviewScreen"
+                    width: 1280
+                    height: 720
+                    transformOrigin: Item.TopLeft
+                    scale: previewFrame.width / width
+                    enabled: false
+                }
+                QQC2.Label {
+                    anchors.centerIn: parent
+                    visible: previewScreen.status === Loader.Error
+                    text: "Preview unavailable"
+                }
+            }
+        }
+    }
+
     // ---- Appearance: a form built from the item's "customize" list
     Kirigami.Dialog {
         id: appearanceDialog
@@ -717,10 +805,7 @@ Kirigami.ApplicationWindow {
         function load(item) {
             it = item
             options = item.customize || []
-            const saved = store.customValues(item.id)
-            const v = {}
-            for (const o of options) v[o.key] = saved[o.key] !== undefined ? saved[o.key] : (o.default !== undefined ? o.default : "")
-            values = v
+            values = root.appearanceValues(item)
         }
         function set(key, value) { const v = Object.assign({}, values); v[key] = value; values = v }
         function resetValues() { const v = {}; for (const o of options) v[o.key] = o.default !== undefined ? o.default : ""; values = v }
@@ -830,14 +915,24 @@ Kirigami.ApplicationWindow {
                     }
                     Component {
                         id: choiceOpt
-                        QQC2.ComboBox {
-                            model: opt.modelData.choices || []
-                            textRole: "label"
-                            valueRole: "value"
-                            currentIndex: Math.max(0, (opt.modelData.choices || []).findIndex(c => String(c.value) === String(opt.value)))
-                            onActivated: i => appearanceDialog.set(opt.modelData.key, opt.modelData.choices[i].value)
+                        RowLayout {
+                            QQC2.ComboBox {
+                                model: opt.modelData.choices || []
+                                textRole: "label"
+                                valueRole: "value"
+                                currentIndex: Math.max(0, (opt.modelData.choices || []).findIndex(c => String(c.value) === String(opt.value)))
+                                onActivated: i => appearanceDialog.set(opt.modelData.key, opt.modelData.choices[i].value)
+                            }
+                            QQC2.Button {
+                                visible: opt.modelData.preview === "loginAnimation" && appearanceDialog.it
+                                         && appearanceDialog.it.path === "theme/notch-login"
+                                text: "Preview…"
+                                icon.name: "media-playback-start"
+                                onClicked: loginAnimationPreview.showSettings(appearanceDialog.values, opt.modelData.choices)
+                            }
                         }
                     }
+
                     Component {
                         id: sliderOpt
                         RowLayout {

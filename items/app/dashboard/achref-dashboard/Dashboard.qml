@@ -10,6 +10,13 @@ PanelWindow {
     id: win
     required property var modelData
     screen: modelData
+    property bool tracksFullscreen: false
+    property bool fullscreen: false
+    property real notchVisibility: fullscreen ? 0 : 1
+    Behavior on notchVisibility {
+        NumberAnimation { duration: 240; easing.type: Easing.InOutCubic }
+    }
+    onFullscreenChanged: if (fullscreen) open = false
 
     property bool open: false
     property bool pinned: false        // opened by shortcut: stay until the mouse has been inside once
@@ -37,12 +44,14 @@ PanelWindow {
     readonly property int shrinkMs: 360
 
     function openFromNotch() {
+        if (fullscreen) return
         tab = Media.playing ? 1 : 0
         pinned = false
         fly()
         open = true
     }
     function toggle() {
+        if (fullscreen) return
         if (open) { open = false } else { pinned = true; open = true }
     }
 
@@ -67,7 +76,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.keyboardFocus: open && pinned ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.layer: tracksFullscreen ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "achref-dashboard"
 
     implicitWidth: contentWidth + 2 * panelPad + 2 * shadowPad
@@ -75,15 +84,15 @@ PanelWindow {
 
     // only the notch / panel takes the mouse; the rest of the window is click-through
     mask: Region {
-        item: panel
-        Region { item: topBridge }
+        item: fullscreen ? null : panel
+        Region { item: fullscreen ? null : topBridge }
     }
     // blur only behind the open dashboard; the closed island stays see-through
     BackgroundEffect.blurRegion: win.open ? openBlur : null
     Region { id: openBlur; item: panel; radius: Theme.radius }
 
     TapHandler {
-        enabled: !win.open && !Stats.openOnHover
+        enabled: !win.fullscreen && !win.open && !Stats.openOnHover
         onTapped: win.openFromNotch()
     }
 
@@ -120,6 +129,9 @@ PanelWindow {
         height: win.open ? win.fullH : win.notchH
         x: Math.round((win.width - width) / 2)
         y: win.open ? win.topGap : win.notchTop
+        opacity: win.notchVisibility
+        visible: opacity > 0
+        transform: Translate { y: (win.notchVisibility - 1) * (panel.height + win.shadowPad) }
         clip: true
 
         Behavior on width {

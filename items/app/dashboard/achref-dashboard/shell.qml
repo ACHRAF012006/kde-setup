@@ -5,10 +5,32 @@ import Quickshell
 import Quickshell.Io
 
 ShellRoot {
+    id: shell
+    property string fullscreenOutput: ""
+    property bool tracksFullscreen: false
+
+    Process {
+        running: true
+        command: ["python3", Quickshell.shellPath("fullscreen.py")]
+        stdout: SplitParser {
+            onRead: data => {
+                shell.fullscreenOutput = JSON.parse(data)
+                shell.tracksFullscreen = true
+            }
+        }
+        onExited: {
+            shell.fullscreenOutput = ""
+            shell.tracksFullscreen = false
+        }
+    }
+
     Variants {
         id: dashboards
         model: Quickshell.screens
-        Dashboard {}
+        Dashboard {
+            tracksFullscreen: shell.tracksFullscreen
+            fullscreen: shell.fullscreenOutput === modelData.name
+        }
     }
 
     Binding {
@@ -20,7 +42,7 @@ ShellRoot {
     Binding {
         target: Ui
         property: "notchVisible"
-        value: dashboards.instances.some(w => !w.open)
+        value: dashboards.instances.some(w => !w.open && !w.fullscreen)
     }
 
     Binding {

@@ -55,6 +55,7 @@ Item {
         property string clockFormat: "HH:mm"
         property string position: "high"
         property string motion: "lively"
+        property string unlockStyle: "notch"
     }
     QtObject {
         id: keyboard
