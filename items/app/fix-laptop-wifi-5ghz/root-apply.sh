@@ -6,10 +6,11 @@ set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Run as root (sudo or pkexec)." >&2; exit 1; }
 cc="${1:?country code or --reset}"
 unit=/etc/systemd/system/wifi-regdom.service
+timer=/etc/systemd/system/wifi-regdom-reapply.timer
 
 if [[ "$cc" == --reset ]]; then
-    systemctl disable --now wifi-regdom.service >/dev/null 2>&1 || true
-    rm -f "$unit" /etc/modprobe.d/wifi-regdom.conf
+    systemctl disable --now wifi-regdom-reapply.timer wifi-regdom.service >/dev/null 2>&1 || true
+    rm -f "$unit" "$timer" /etc/modprobe.d/wifi-regdom.conf
     [[ -f /etc/conf.d/wireless-regdom ]] && sed -i 's/^WIRELESS_REGDOM=/#WIRELESS_REGDOM=/' /etc/conf.d/wireless-regdom
     systemctl daemon-reload
     iw reg set 00 || true
@@ -45,8 +46,21 @@ ExecStart=/usr/bin/iw reg set $cc
 [Install]
 WantedBy=multi-user.target
 UNIT
+# Repeat once after early boot, when the driver and network manager have started.
+cat > "$timer" <<'UNIT'
+[Unit]
+Description=Reapply the configured Wi-Fi country after startup
+
+[Timer]
+OnBootSec=25s
+AccuracySec=1s
+Unit=wifi-regdom.service
+
+[Install]
+WantedBy=timers.target
+UNIT
 systemctl daemon-reload
-systemctl enable wifi-regdom.service >/dev/null 2>&1
-# and now
-iw reg set "$cc"
-echo "Wi-Fi country set to $cc, now and after reboots."
+systemctl enable wifi-regdom.service >/dev/null
+systemctl start wifi-regdom.service
+systemctl enable --now wifi-regdom-reapply.timer >/dev/null
+echo "Wi-Fi country $cc applied. It will be applied again after startup."

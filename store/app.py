@@ -178,6 +178,10 @@ class Store(QObject):
     def forceInstall(self, item_id: str) -> None:
         self._start(item_id, lambda log: backend.install(item_id, log, gui=True, force=True))
 
+    @pyqtSlot(str)
+    def reapplyWifi(self, item_id: str) -> None:
+        self._start(item_id, lambda log: backend.reapply_wifi(item_id, log))
+
     @pyqtSlot("QStringList")
     def installAll(self, item_ids: list) -> None:
         ids = list(item_ids)

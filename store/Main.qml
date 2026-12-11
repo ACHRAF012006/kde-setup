@@ -40,6 +40,8 @@ Kirigami.ApplicationWindow {
     }
     function supported(item) { return missingHardware(item).length === 0 }
     function forceInstall(item) { logText = ""; logDialog.open(); store.forceInstall(item.id); }
+    function canReapplyWifi(item) { return item.installed && item.path === "app/fix-laptop-wifi-5ghz" }
+    function reapplyWifi(item) { logText = ""; logDialog.open(); store.reapplyWifi(item.id); }
     function startInstall(item) { logText = ""; logDialog.open(); store.install(item.id); }
     function startUninstall(item) { logText = ""; logDialog.open(); store.uninstall(item.id); }
     function canCustomize(item) { return !!item && item.installed && (item.customize || []).length > 0 }
@@ -342,6 +344,13 @@ Kirigami.ApplicationWindow {
                         text: "Appearance…"
                         onClicked: card.app.openAppearance(card.item)
                     }
+                    QQC2.Button {
+                        visible: card.app.canReapplyWifi(card.item)
+                        enabled: store.job === ""
+                        icon.name: "view-refresh"
+                        text: "Reapply"
+                        onClicked: card.app.reapplyWifi(card.item)
+                    }
                     ActionButton { item: card.item }
                 }
             }
@@ -379,6 +388,12 @@ Kirigami.ApplicationWindow {
                 visible: detailsDialog.it.installed && detailsDialog.it.updateAvailable
                 enabled: store.job === ""
                 onTriggered: root.startUninstall(detailsDialog.it)
+            },
+            Kirigami.Action {
+                text: "Reapply"; icon.name: "view-refresh"
+                visible: root.canReapplyWifi(detailsDialog.it)
+                enabled: store.job === ""
+                onTriggered: root.reapplyWifi(detailsDialog.it)
             },
             Kirigami.Action {
                 text: "Reinstall"; icon.name: "view-refresh"

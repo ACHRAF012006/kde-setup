@@ -29,6 +29,8 @@ cc="${cc^^}"
 if grep -qsx "options cfg80211 ieee80211_regdom=$cc" /etc/modprobe.d/wifi-regdom.conf \
    && grep -qs "iw reg set $cc\$" /etc/systemd/system/wifi-regdom.service \
    && systemctl is-enabled --quiet wifi-regdom.service \
+   && systemctl is-enabled --quiet wifi-regdom-reapply.timer \
+   && systemctl is-active --quiet wifi-regdom-reapply.timer \
    && iw reg get 2>/dev/null | grep -q "^country $cc:"; then
     echo "The Wi-Fi country is already $cc, now and after reboots."
     exit 0
@@ -41,5 +43,5 @@ if ! "$root" bash "$share/root-apply.sh" "$cc"; then
     echo "   Install it again, or open the 'Fix Laptop Wi-Fi 5 GHz' app, to try once more."
     exit 1
 fi
-echo "Done: 5 GHz channels up to 165 are usable now and after reboots."
+echo "Done: Wi-Fi country $cc is configured. Available channels depend on the adapter and country."
 echo "Another country: ⋮ › Appearance in the store, or the 'Fix Laptop Wi-Fi 5 GHz' app."

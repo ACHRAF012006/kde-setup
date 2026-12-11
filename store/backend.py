@@ -71,11 +71,12 @@ def category_of(cat: str) -> tuple[str, str]:
     return CATEGORIES.get(cat, OTHER)
 
 
-def _git(*args: str, cwd: Path | None = None, check: bool = True, log: Log | None = None) -> str:
+def _git(*args: str, cwd: Path | None = None, check: bool = True, log: Log | None = None,
+         timeout: float | None = None) -> str:
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     if log:
         log("$ git " + " ".join(args))
-    p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=env)
+    p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=env, timeout=timeout)
     if log and (p.stdout.strip() or p.stderr.strip()):
         for line in (p.stdout + p.stderr).strip().splitlines():
             log(line)
@@ -173,7 +174,7 @@ def _sync_mirror() -> None:
         shutil.rmtree(MIRROR, ignore_errors=True)
         _git("init", "--quiet", "--bare", str(MIRROR))
     _git("--git-dir", str(MIRROR), "fetch", "--quiet", "--prune", "--depth", "1", repo_url(),
-         "+refs/heads/main:refs/heads/main", "+refs/heads/user/*:refs/heads/user/*")
+         "+refs/heads/main:refs/heads/main", "+refs/heads/user/*:refs/heads/user/*", timeout=6)
 
 
 def _refs() -> list[tuple[str, str]]:
@@ -212,7 +213,11 @@ def _extract_asset(ref: str, path: str, tree: str) -> str | None:
 
 
 def catalog() -> list[dict]:
-    sync_mirror()
+    offline = False
+    try:
+        sync_mirror()
+    except (StoreError, subprocess.TimeoutExpired):
+        offline = True
     state = load_state()
     items, seen = [], set()
     for ref, source in _refs():
@@ -271,7 +276,8 @@ def catalog() -> list[dict]:
             items.append({
                 "id": iid, "path": path, "source": ref.removeprefix("user/") if iid.startswith("@") else "",
                 "removed": True, "name": inst.get("name", iid),
-                "description": "This item was removed from the store.", "icon": cat_icon,
+                "description": ("Installed locally. Catalog unavailable." if offline else "This item was removed from the store."),
+                "icon": cat_icon,
                 "screenshot": "", "version": inst.get("version", ""), "author": "", "license": "",
                 "homepage": "", "customize": [], "customizeNote": "", "requires": [], "hardware": [], "pacman": [], "aur": [],
                 "category": cat if cat in CATEGORIES else "other", "categoryLabel": label,
@@ -473,6 +479,23 @@ def install_all(item_ids: list[str], log: Log, gui: bool = False) -> None:
     if failed:
         raise StoreError(f"{len(failed)} of {len(item_ids)} failed: {', '.join(failed)}")
     log(f"✓ All {len(item_ids)} done")
+
+
+WIFI_FIX_PATH = "app/fix-laptop-wifi-5ghz"
+
+
+def reapply_wifi(item_id: str, log: Log) -> None:
+    """Restart the installed Wi-Fi service and request a new scan without GitHub."""
+    if _parse_id(item_id)[1] != WIFI_FIX_PATH or item_id not in load_state():
+        raise StoreError("The 5 GHz Wi-Fi Fix is not installed.")
+    log("── Reapplying the saved Wi-Fi country")
+    _run(["pkexec", "/usr/bin/systemctl", "restart", "wifi-regdom.service"], log)
+    if shutil.which("nmcli"):
+        scan = subprocess.run(["nmcli", "--wait", "10", "device", "wifi", "rescan"],
+                              capture_output=True, text=True)
+        if scan.returncode:
+            log("Wi-Fi scan unavailable. Turn Wi-Fi on to look for your hotspot.")
+    log("✓ Wi-Fi country reapplied")
 
 
 def uninstall(item_id: str, log: Log) -> None:
