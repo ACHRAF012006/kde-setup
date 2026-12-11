@@ -49,6 +49,14 @@ Kirigami.ApplicationWindow {
             return Number(right.installed) - Number(left.installed) || byName
         return byName
     })
+    readonly property var featuredItem: filter === "all" && sortOrder === "featured"
+        && !search.trim() && !publisherFilter
+        ? shownItems.find(item => !!item.screenshot && !!loginPreviewOption(item)) : null
+    readonly property var catalogRows: featuredItem ? shownItems.filter(item => item.id !== featuredItem.id) : shownItems
+    readonly property bool galleryView: filter === "all" && sortOrder === "featured" && !search.trim() && !publisherFilter
+    readonly property bool darkSurfaces: Kirigami.Theme.backgroundColor.r + Kirigami.Theme.backgroundColor.g
+        + Kirigami.Theme.backgroundColor.b < 1.5
+    readonly property color imageOutline: darkSurfaces ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.10)
     readonly property int updateCount: store.items.filter(i => i.updateAvailable).length
     readonly property int installedCount: store.items.filter(i => i.installed).length
     readonly property int communityCount: store.items.filter(i => i.community).length
@@ -320,12 +328,105 @@ Kirigami.ApplicationWindow {
                     GridView {
                         id: grid
                         clip: true
-                        model: root.shownItems
+                        model: root.catalogRows
+                        currentIndex: -1
+                        function positionAtCatalogStart() {
+                            positionViewAtBeginning()
+                            if (headerItem && headerItem.height > 0)
+                                contentY = headerItem.y - topMargin
+                        }
+                        onModelChanged: Qt.callLater(positionAtCatalogStart)
+                        Component.onCompleted: Qt.callLater(positionAtCatalogStart)
                         readonly property int columns: Math.max(1, Math.floor(width / (Kirigami.Units.gridUnit * 17)))
                         cellWidth: Math.floor(width / columns)
-                        cellHeight: Kirigami.Units.gridUnit * 15
+                        cellHeight: Kirigami.Units.gridUnit * (root.galleryView ? 15 : 8)
                         topMargin: Kirigami.Units.largeSpacing
                         leftMargin: 0
+
+                        header: Item {
+                            width: grid.width
+                            height: root.featuredItem ? spotlight.implicitHeight + Kirigami.Units.largeSpacing : 0
+                            visible: height > 0
+                            onHeightChanged: Qt.callLater(grid.positionAtCatalogStart)
+
+                            Rectangle {
+                                id: spotlight
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.margins: Kirigami.Units.largeSpacing / 1.5
+                                implicitHeight: featureLayout.implicitHeight + 28
+                                height: implicitHeight
+                                radius: 16
+                                color: Kirigami.Theme.alternateBackgroundColor
+                                border.color: root.imageOutline
+
+                                GridLayout {
+                                    id: featureLayout
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: 14
+                                    columns: width >= Kirigami.Units.gridUnit * 30 ? 2 : 1
+                                    rowSpacing: 14
+                                    columnSpacing: 18
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: Kirigami.Units.gridUnit * 11
+                                        Layout.alignment: Qt.AlignVCenter
+                                        Kirigami.Heading {
+                                            Layout.fillWidth: true
+                                            text: root.featuredItem ? root.featuredItem.name : ""
+                                            wrapMode: Text.WordWrap
+                                            level: 2
+                                        }
+                                        QQC2.Label {
+                                            Layout.fillWidth: true
+                                            text: "Preview the sign-in and unlock animations."
+                                            wrapMode: Text.WordWrap
+                                        }
+                                        QQC2.Button {
+                                            text: "Play a preview"
+                                            icon.name: "media-playback-start"
+                                            onClicked: {
+                                                const item = root.featuredItem
+                                                loginAnimationPreview.showSettings(root.appearanceValues(item),
+                                                                                    root.loginPreviewOption(item).choices)
+                                            }
+                                        }
+                                        QQC2.Button {
+                                            text: "View details"
+                                            flat: true
+                                            onClicked: root.openDetails(root.featuredItem)
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: featureLayout.columns === 2 ? featureLayout.width * 0.55 : featureLayout.width
+                                        Layout.preferredHeight: Math.min(width * 9 / 16, Kirigami.Units.gridUnit * 13)
+                                        radius: 10
+                                        color: Kirigami.Theme.backgroundColor
+                                        clip: true
+                                        Image {
+                                            anchors.fill: parent
+                                            anchors.margins: 1
+                                            source: root.featuredItem ? root.featuredItem.screenshot : ""
+                                            fillMode: Image.PreserveAspectCrop
+                                            sourceSize.width: 900
+                                            asynchronous: true
+                                        }
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            anchors.margins: 1
+                                            radius: 9
+                                            color: "transparent"
+                                            border.color: root.imageOutline
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
                         Kirigami.PlaceholderMessage {
                             anchors.centerIn: parent
@@ -371,7 +472,14 @@ Kirigami.ApplicationWindow {
         property int count
         property bool highlightCount: false
         Layout.fillWidth: true
-        highlighted: app.filter === key
+        readonly property bool selected: app.filter === key
+        background: Rectangle {
+            radius: 7
+            color: entry.selected ? Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g,
+                                               Kirigami.Theme.highlightColor.b, 0.16)
+                : entry.hovered ? root.imageOutline : "transparent"
+            border.color: entry.activeFocus ? Kirigami.Theme.highlightColor : "transparent"
+        }
         onClicked: app.filter = key
         contentItem: RowLayout {
             spacing: Kirigami.Units.smallSpacing
@@ -412,6 +520,7 @@ Kirigami.ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
+                visible: root.galleryView
                 Layout.preferredHeight: Kirigami.Units.gridUnit * 7
                 radius: 9
                 color: Kirigami.Theme.alternateBackgroundColor
@@ -440,12 +549,19 @@ Kirigami.ApplicationWindow {
                     anchors.margins: 1
                     radius: 8
                     color: "transparent"
-                    border.color: Qt.rgba(1, 1, 1, 0.10)
+                    border.color: root.imageOutline
                     visible: thumbnail.status === Image.Ready
                 }
             }
             RowLayout {
                 Layout.fillWidth: true
+                Kirigami.Icon {
+                    visible: !root.galleryView
+                    source: card.item.icon
+                    fallback: "package-x-generic"
+                    implicitWidth: Kirigami.Units.iconSizes.medium
+                    implicitHeight: implicitWidth
+                }
                 Kirigami.Heading {
                     level: 4
                     text: card.item.name

@@ -86,16 +86,16 @@ Rectangle {
     property real introCard: previewSettings || reducedMotion ? 1 : 0
     SequentialAnimation {
         running: !root.previewSettings && !root.reducedMotion
-        PauseAnimation { duration: 120 }
+        PauseAnimation { duration: 55 }
         ParallelAnimation {
-            NumberAnimation { target: root; property: "introNotch"; to: 1; duration: 700; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
+            NumberAnimation { target: root; property: "introNotch"; to: 1; duration: 340; easing.type: Easing.OutCubic }
             SequentialAnimation {
-                PauseAnimation { duration: 140 }
-                NumberAnimation { target: root; property: "introClock"; to: 1; duration: 800; easing.type: Easing.OutCubic }
+                PauseAnimation { duration: 65 }
+                NumberAnimation { target: root; property: "introClock"; to: 1; duration: 400; easing.type: Easing.OutCubic }
             }
             SequentialAnimation {
-                PauseAnimation { duration: 300 }
-                NumberAnimation { target: root; property: "introCard"; to: 1; duration: 800; easing.type: Easing.OutCubic }
+                PauseAnimation { duration: 120 }
+                NumberAnimation { target: root; property: "introCard"; to: 1; duration: 400; easing.type: Easing.OutCubic }
             }
         }
     }
@@ -227,8 +227,8 @@ Rectangle {
         SequentialAnimation on scale {
             running: root.lively
             loops: Animation.Infinite
-            NumberAnimation { from: 1.0; to: 1.06; duration: 45000; easing.type: Easing.InOutSine }
-            NumberAnimation { from: 1.06; to: 1.0; duration: 45000; easing.type: Easing.InOutSine }
+            NumberAnimation { from: 1.0; to: 1.025; duration: 45000; easing.type: Easing.InOutSine }
+            NumberAnimation { from: 1.025; to: 1.0; duration: 45000; easing.type: Easing.InOutSine }
         }
     }
     // no image: a quiet gradient in the accent colour
@@ -282,8 +282,8 @@ Rectangle {
         x: Math.round((root.width - width) / 2)
         y: Math.round(-(height + 14) * (1 - root.introNotch) - (root.unlockStyle === "fade" ? 0 : height + 14) * root.seg(0.72, 1))
         opacity: root.unlockStyle === "fade" ? 1 - root.out : 1
-        Behavior on width { enabled: !root.reducedMotion; NumberAnimation { duration: 460; easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
-        Behavior on height { enabled: !root.reducedMotion; NumberAnimation { duration: 460; easing.type: Easing.OutBack } }
+        Behavior on width { enabled: !root.reducedMotion; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on height { enabled: !root.reducedMotion; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
         // small inward curves where it meets the screen edge
         Canvas {
@@ -449,7 +449,7 @@ Rectangle {
             (root.height - restY - (root.lockMode ? 130 : 48)) / height))
         readonly property real exitTravel: root.unlockStyle === "notch" ? restY - 8
             : root.unlockStyle === "lift" ? 72 : 0
-        y: restY + Math.round(60 * (1 - root.introCard)) - exitTravel * root.seg(0, 0.6)
+        y: restY + Math.round(28 * (1 - root.introCard)) - exitTravel * root.seg(0, 0.6)
         transformOrigin: Item.Top
         scale: fitScale * (root.unlockStyle === "notch" ? 1 - 0.86 * root.seg(0, 0.6) : 1)
         opacity: root.introCard * (1 - (root.unlockStyle === "fade" ? root.out : root.seg(0.3, 0.62)))

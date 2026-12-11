@@ -28,7 +28,7 @@ Grid {
         color: on ? Theme.accentSoft : mouse.containsMouse ? Theme.cardHover : Theme.card
         border.width: 1
         border.color: activeFocus ? Theme.accentInk : on ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.45) : Theme.border
-        scale: mouse.pressed && !Theme.reduceMotion ? 0.94 : 1
+        scale: mouse.pressed && !Theme.reduceMotion ? 0.96 : 1
         Behavior on color { ColorAnimation { duration: Theme.animFast } }
         Behavior on scale { NumberAnimation { duration: Theme.animFast } }
         Column {

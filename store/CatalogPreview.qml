@@ -7,6 +7,8 @@ ColumnLayout {
     id: root
     property var images: []
     property var layouts: []
+    readonly property color imageOutline: Kirigami.Theme.backgroundColor.r + Kirigami.Theme.backgroundColor.g
+        + Kirigami.Theme.backgroundColor.b < 1.5 ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.10)
     property int photoIndex: 0
     property int layoutIndex: 0
     readonly property var selectedPhoto: images[photoIndex] || null
@@ -55,7 +57,7 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 1
             radius: 11
-            border.color: Qt.rgba(1, 1, 1, 0.10)
+            border.color: root.imageOutline
             color: "transparent"
         }
     }

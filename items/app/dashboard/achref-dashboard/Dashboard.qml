@@ -45,8 +45,8 @@ PanelWindow {
     readonly property int notchRadius: osdShown ? 20 : 14   // its rounded bottom corners
     readonly property int earSize: 10          // the curves where it meets the screen edge
     readonly property real notchW: osdShown ? 340 : notch.media ? 164 : 112
-    readonly property int growMs: Theme.duration(560)
-    readonly property int shrinkMs: Theme.duration(360)
+    readonly property int growMs: Theme.duration(360)
+    readonly property int shrinkMs: Theme.duration(240)
 
     function openFromNotch() {
         if (fullscreen) return
@@ -142,17 +142,15 @@ PanelWindow {
         Behavior on width {
             enabled: !win.settled
             NumberAnimation {
-                duration: win.open ? win.growMs : win.osdShown ? Theme.duration(440) : win.shrinkMs
-                easing.type: win.open || win.osdShown ? Easing.OutBack : Easing.InOutCubic
-                easing.overshoot: 0.7
+                duration: win.open ? win.growMs : win.osdShown ? Theme.duration(260) : win.shrinkMs
+                easing.type: Easing.OutCubic
             }
         }
         Behavior on height {
             enabled: !win.settled
             NumberAnimation {
-                duration: win.open ? win.growMs : win.osdShown ? Theme.duration(440) : win.shrinkMs
-                easing.type: win.open || win.osdShown ? Easing.OutBack : Easing.InOutCubic
-                easing.overshoot: 0.5
+                duration: win.open ? win.growMs : win.osdShown ? Theme.duration(260) : win.shrinkMs
+                easing.type: Easing.OutCubic
             }
         }
         Behavior on y { NumberAnimation { duration: win.open ? win.growMs : win.shrinkMs; easing.type: Easing.OutCubic } }
@@ -230,7 +228,7 @@ PanelWindow {
             Keys.onRightPressed: win.tab = (win.tab + 1) % 3
             opacity: win.contentShown ? 1 : 0
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: Theme.duration(win.contentShown ? 260 : 110) } }
+            Behavior on opacity { NumberAnimation { duration: Theme.duration(win.contentShown ? 180 : 100) } }
 
             // the playing album's colours, very soft, across the whole panel
             Image {
@@ -393,7 +391,7 @@ PanelWindow {
     ParallelAnimation {
         id: clockFlight
         NumberAnimation { id: clockX; target: flyClock; property: "cx"; duration: win.growMs; easing.type: Easing.OutCubic }
-        NumberAnimation { id: clockY; target: flyClock; property: "cy"; duration: win.growMs; easing.type: Easing.OutBack; easing.overshoot: 0.6 }
+        NumberAnimation { id: clockY; target: flyClock; property: "cy"; duration: win.growMs; easing.type: Easing.OutCubic }
         NumberAnimation { id: clockS; target: flyClock; property: "size"; duration: win.growMs; easing.type: Easing.OutCubic }
         onFinished: Ui.flyingClock = false
     }

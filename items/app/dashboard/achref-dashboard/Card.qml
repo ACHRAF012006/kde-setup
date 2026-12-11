@@ -25,7 +25,7 @@ Rectangle {
         } else {
             enter.stop()
             opacity = Ui.shown ? 1 : 0
-            lift.y = Theme.reduceMotion ? 0 : 16
+            lift.y = Theme.reduceMotion ? 0 : 6
         }
     }
 
@@ -42,10 +42,10 @@ Rectangle {
     Component.onCompleted: if (order >= 0) syncEntrance()
     SequentialAnimation {
         id: enter
-        PauseAnimation { duration: 40 + Math.max(0, card.order) * 45 }
+        PauseAnimation { duration: Math.min(3, Math.max(0, card.order)) * 18 }
         ParallelAnimation {
-            NumberAnimation { target: card; property: "opacity"; to: 1; duration: 260; easing.type: Easing.OutCubic }
-            NumberAnimation { target: lift; property: "y"; to: 0; duration: 380; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+            NumberAnimation { target: card; property: "opacity"; to: 1; duration: 150; easing.type: Easing.OutCubic }
+            NumberAnimation { target: lift; property: "y"; to: 0; duration: 180; easing.type: Easing.OutCubic }
         }
     }
 

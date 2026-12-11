@@ -65,10 +65,10 @@ Singleton {
     readonly property string font: "Noto Sans"
     readonly property string mono: "JetBrainsMono Nerd Font"
 
-    readonly property int anim: duration(260)
-    readonly property int animFast: duration(160)
+    readonly property int anim: duration(220)
+    readonly property int animFast: duration(140)
     readonly property real shadowBlur: 0.9
-    readonly property int shadowDrop: 6
+    readonly property int shadowDrop: 4
     readonly property color shadow: "#99000000"
 
     function duration(milliseconds) { return reduceMotion ? 0 : milliseconds }

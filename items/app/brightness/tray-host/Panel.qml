@@ -19,7 +19,7 @@ PanelWindow {
     readonly property int sideGap: 12
 
     property real shown: open ? 1 : 0
-    Behavior on shown { NumberAnimation { duration: Theme.duration(win.open ? 320 : 200); easing.type: win.open ? Easing.OutCubic : Easing.InCubic } }
+    Behavior on shown { NumberAnimation { duration: Theme.duration(win.open ? 220 : 150); easing.type: Easing.OutCubic } }
     visible: shown > 0.001
 
     anchors { top: true; bottom: true; left: true; right: true }
@@ -47,12 +47,10 @@ PanelWindow {
     Item {
         id: card
         width: win.cardWidth
-        height: column.implicitHeight + 2 * 14
+        height: column.implicitHeight + 2 * Theme.pad
         x: win.width - width - win.sideGap
-        y: win.height - height - win.bottomGap + (1 - win.shown) * 24
+        y: win.height - height - win.bottomGap + (1 - win.shown) * 10
         opacity: win.shown
-        scale: 0.96 + 0.04 * win.shown
-        transformOrigin: Item.BottomRight
         Behavior on height { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
 
         MouseArea { anchors.fill: parent }      // clicks on the card don't close it
@@ -95,8 +93,8 @@ PanelWindow {
 
         Column {
             id: column
-            x: 14; y: 14
-            width: parent.width - 28
+            x: Theme.pad; y: Theme.pad
+            width: parent.width - 2 * Theme.pad
             spacing: 12
 
             Item {
@@ -104,18 +102,17 @@ PanelWindow {
                 height: 30
                 Row {
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 10
+                    spacing: Theme.gap
                     Rectangle {
-                        width: 30; height: 30; radius: 9
-                        color: Theme.accentSoft
+                        width: 30; height: 30; radius: 8
+                        color: Theme.card
                         Icon { anchors.centerIn: parent; text: page.item ? page.item.glyph : ""; size: 16; color: Theme.accentInk }
                     }
                     Txt {
                         height: 30
                         text: page.item ? page.item.title : ""
-                        font.family: Theme.mono
                         font.pixelSize: 16
-                        font.weight: Font.Bold
+                        font.weight: Font.DemiBold
                     }
                 }
                 IconButton {

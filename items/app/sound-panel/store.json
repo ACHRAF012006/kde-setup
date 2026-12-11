@@ -2,7 +2,7 @@
   "name": "Sound Mixer",
   "description": "Replaces the volume icon in the system tray. Shows your speakers and microphones with live level meters (click one to make it the default) and a volume slider for each app playing sound. Scroll on the icon to change the volume, middle-click to mute. Closes by itself when you open another pop-up or window. Each app's volume is remembered and put back whenever it plays again, and apps that have played sound stay in the Apps tab while they're running, even when silent.",
   "icon": "audio-volume-high",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],
