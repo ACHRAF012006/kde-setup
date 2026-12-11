@@ -13,6 +13,7 @@ Singleton {
     property int pausedSeconds: 0
     property real now: Date.now()
     property bool finished: false
+    property bool ringing: false
     property bool ready: false
     property bool available: false
     readonly property bool running: deadline > 0
@@ -49,7 +50,7 @@ Singleton {
                 clock.pausedSeconds = 0
                 clock.totalSeconds = 0
                 clock.finished = false
-                alarmSound.running = false
+                stopAlarm()
             }
         }
     }
@@ -62,7 +63,23 @@ Singleton {
 
     Process {
         id: alarmSound
-        command: ["pw-play", "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"]
+        command: ["pw-play", "--media-role", "Alarm", "--volume", "0.85",
+                  "--properties", "application.name=NotchTimerAlarm",
+                  Quickshell.shellPath("timer-chime.wav")]
+        stderr: SplitParser { onRead: message => console.warn("Timer alarm: " + message) }
+    }
+
+    Timer {
+        interval: 2400
+        repeat: true
+        triggeredOnStart: true
+        running: clock.ringing
+        onTriggered: if (!alarmSound.running) alarmSound.running = true
+    }
+
+    function stopAlarm() {
+        ringing = false
+        alarmSound.running = false
     }
 
     function refreshAvailability() { availability.running = true }
@@ -97,7 +114,7 @@ Singleton {
             deadline = 0
             finished = true
             save()
-            alarmSound.running = true
+            ringing = true
             Quickshell.execDetached(["notify-send", "--app-name=Timer", "--icon=chronometer",
                                       "Time’s up", format(totalSeconds) + " countdown complete."])
         }
@@ -106,6 +123,7 @@ Singleton {
     function setDuration(value) {
         if (!ready || running || paused || !Number.isInteger(value)
                 || value < 0 || value > maximumSeconds || value === totalSeconds) return
+        stopAlarm()
         totalSeconds = value
         finished = false
         save()
@@ -114,8 +132,9 @@ Singleton {
     function start() {
         if (!ready || running || totalSeconds === 0) return
         now = Date.now()
-        if (!paused) cycle++
-        deadline = now + (paused ? pausedSeconds : totalSeconds) * 1000
+        const resuming = paused
+        deadline = now + (resuming ? pausedSeconds : totalSeconds) * 1000
+        if (!resuming) cycle++
         pausedSeconds = 0
         finished = false
         save()
@@ -131,7 +150,7 @@ Singleton {
     }
 
     function reset() {
-        alarmSound.running = false
+        stopAlarm()
         deadline = 0
         pausedSeconds = 0
         finished = false

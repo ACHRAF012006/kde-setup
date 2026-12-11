@@ -13,7 +13,7 @@ if [[ -f "$dest/shell.qml" ]]; then
 fi
 mkdir -p "$dest"
 cp restart-dashboard.sh "$dest/"
-cp achref-dashboard/*.qml achref-dashboard/*.conf achref-dashboard/fullscreen.{py,js} "$dest/"
+cp achref-dashboard/*.qml achref-dashboard/*.conf achref-dashboard/timer-chime.wav achref-dashboard/fullscreen.{py,js} "$dest/"
 if [[ ! -f "$dest/config.json" ]]; then
     cp achref-dashboard/config.json "$dest/"
 fi
