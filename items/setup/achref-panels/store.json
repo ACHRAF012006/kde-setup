@@ -1,7 +1,45 @@
 {
   "name": "Panel Layout",
-  "description": "A floating panel on each of two monitors with the app launcher, desktops, open apps, tray and clock. Replaces your current panels.",
+  "description": "Fit Clean’s floating panels to the primary display, a preferred external monitor, or every connected display. Keeps your desktop widgets, task pins and tray configuration.",
   "icon": "configure-toolbars",
-  "version": "1.1",
-  "author": "achref"
+  "version": "2.0",
+  "author": "achref",
+  "customize": [
+    {
+      "key": "layout",
+      "label": "Display layout",
+      "type": "choice",
+      "default": "adaptive",
+      "choices": [
+        {"value": "primary", "label": "Primary display"},
+        {"value": "external", "label": "External display"},
+        {"value": "adaptive", "label": "All connected displays"}
+      ]
+    }
+  ],
+  "customizeNote": "Applies to displays connected now. Existing panels and their widgets are retained. Uninstall restores the last applied layout change.",
+  "layoutPreviews": [
+    {
+      "value": "primary", "label": "Primary display",
+      "description": "A compact floating panel on Plasma’s primary display. Panels on other displays retain their settings.",
+      "screens": [
+        {"label": "Primary", "edge": "bottom", "floating": true, "height": 38, "widgets": ["Launcher", "Desktops", "Tasks", "Tray", "Clock"]}
+      ]
+    },
+    {
+      "value": "external", "label": "External display",
+      "description": "A taller floating panel on the preferred connected external display. The built-in display retains its panel settings.",
+      "screens": [
+        {"label": "External", "edge": "bottom", "floating": true, "height": 44, "widgets": ["Launcher", "Desktops", "Tasks", "Tray", "Clock"]}
+      ]
+    },
+    {
+      "value": "adaptive", "label": "All connected displays",
+      "description": "A compact panel on the primary display and a taller panel on each additional active display.",
+      "screens": [
+        {"label": "Primary", "edge": "bottom", "floating": true, "height": 38, "widgets": ["Launcher", "Desktops", "Tasks", "Tray", "Clock"]},
+        {"label": "Additional", "edge": "bottom", "floating": true, "height": 44, "widgets": ["Launcher", "Desktops", "Tasks", "Tray", "Clock"]}
+      ]
+    }
+  ]
 }

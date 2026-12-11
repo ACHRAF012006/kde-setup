@@ -2,7 +2,7 @@
   "name": "Clean Theme",
   "description": "Matching dark and light themes: Willow Blur colours, Papirus icons, Capitaine cursors and the Darkly style. Plasma's light/dark switch flips between them.",
   "icon": "preferences-desktop-theme-global",
-  "version": "1.0",
+  "version": "1.1",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "packages": {
@@ -13,5 +13,34 @@
     "aur": [
       "darkly"
     ]
-  }
+  },
+  "previews": [
+    {
+      "label": "Clean Dark",
+      "path": "look-and-feel/org.achref.cleandark.desktop/contents/previews/fullscreenpreview.jpg"
+    },
+    {
+      "label": "Clean Light",
+      "path": "look-and-feel/org.achref.cleanlight.desktop/contents/previews/fullscreenpreview.jpg"
+    }
+  ],
+  "customize": [
+    {
+      "label": "Global theme",
+      "key": "variant",
+      "type": "choice",
+      "default": "dark",
+      "choices": [
+        {
+          "label": "Clean Dark",
+          "value": "dark"
+        },
+        {
+          "label": "Clean Light",
+          "value": "light"
+        }
+      ]
+    }
+  ],
+  "customizeNote": "Changes the global theme without requesting a panel layout reset."
 }

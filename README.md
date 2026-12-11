@@ -69,3 +69,42 @@ Fork this repo, then point the app at your fork with `setup-store repo yourname/
 ## Safety
 
 Installing an item runs its `install.sh` on your computer, so only use stores you trust. In the app, **Install script** shows exactly what an item will run.
+
+## Preview a local release
+
+Run this from the repository after committing the changes to its local `main`
+branch:
+
+```bash
+SETUP_STORE_LOCAL_REPO="$PWD" python3 -m store
+```
+
+The Store reads the local Git branch, uses a separate catalog cache and keeps
+your installed items and Appearance settings visible. Opening the catalog
+doesn't apply a desktop change. Use item details to inspect the preview and
+installation review, then update the items you want. Update **Notch** and the
+tray apps together to use the shared desktop appearance settings.
+
+### Rollback
+
+- **Panel Layout** keeps the original widget configuration and records the last
+  application in `${XDG_STATE_HOME:-$HOME/.local/state}/setup-store/panel-layout`.
+  Use **Uninstall** on the item or run `bash items/setup/achref-panels/uninstall.sh`
+  from this checkout to undo that layout change.
+- **Login & Lock Screen** creates backups under
+  `${XDG_STATE_HOME:-$HOME/.local/state}/setup-store/notch-login` and
+  `/var/lib/setup-store/notch-login`. Prefer **Appearance** to change or reset
+  animation settings. Keep the recorded backup paths before changing the active
+  login manager or restoring authentication configuration.
+- **Full Setup** keeps the original KDE motion keys in
+  `${XDG_STATE_HOME:-$HOME/.local/state}/kde-setup/full-setup-motion.tsv`. Run
+  `bash items/setup/achref/motion.sh restore` to restore just those keys.
+- **Clean Theme** can reapply the recorded global theme with
+  `bash items/theme/clean/configure.sh --restore`. This changes the active theme
+  and keeps the Clean packages installed.
+- **Notch** backs up the previous dashboard files under
+  `${XDG_STATE_HOME:-$HOME/.local/state}/kde-setup/dashboard/previous.*`.
+  Quit Notch before restoring a backup into
+  `${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/achref-dashboard`, then start it
+  again. Reset **Notch → Appearance** to restore the default shared palette,
+  panel opacity, and motion.

@@ -19,7 +19,7 @@ Rectangle {
          : checked ? Theme.accentSoft
          : mouse.containsMouse ? Qt.rgba(1, 1, 1, square ? 0.14 : 0.08)
          : square ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
-    scale: mouse.pressed ? 0.92 : 1
+    scale: mouse.pressed && !Theme.reduceMotion ? 0.92 : 1
     Behavior on color { ColorAnimation { duration: Theme.animFast } }
     Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
 
@@ -27,7 +27,7 @@ Rectangle {
         anchors.centerIn: parent
         text: b.glyph
         size: b.glyphSize
-        color: b.primary ? "#ffffff" : b.checked ? Theme.accent : Theme.text
+        color: b.primary ? Theme.onAccent : b.checked ? Theme.accentInk : Theme.text
     }
     MouseArea {
         id: mouse

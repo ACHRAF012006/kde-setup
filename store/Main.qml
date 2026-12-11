@@ -16,22 +16,57 @@ Kirigami.ApplicationWindow {
     property string search: ""
     property var selected: null            // item shown in the details dialog
     property string logText: ""
+    property string jobResult: ""
     property bool manualAppCheck: false
 
+    property string publisherFilter: ""
+    property bool compatibleOnly: false
+    property string sortOrder: "featured"
+
+    readonly property var publishers: [{label: "All publishers", value: ""}, {label: "Main catalog", value: "main"}]
+        .concat([...new Set(store.items.map(item => item.source).filter(Boolean))].sort()
+            .map(source => ({label: source, value: "user/" + source})))
+
     readonly property var shownItems: store.items.filter(function (i) {
-        if (filter === "installed" && !i.installed) return false;
-        if (filter === "updates" && !i.updateAvailable) return false;
-        if (filter === "community" && !i.community) return false;
-        if (["all", "installed", "updates", "community"].indexOf(filter) === -1 && i.category !== filter) return false;
-        if (search.length === 0) return true;
-        const q = search.toLowerCase();
-        return i.name.toLowerCase().indexOf(q) !== -1 || i.description.toLowerCase().indexOf(q) !== -1
-            || i.id.toLowerCase().indexOf(q) !== -1 || i.author.toLowerCase().indexOf(q) !== -1;
+        if (filter === "installed" && !i.installed) return false
+        if (filter === "updates" && !i.updateAvailable) return false
+        if (filter === "community" && !i.community) return false
+        if (filter === "appearance" && !canCustomize(i)) return false
+        if (["all", "installed", "updates", "community", "appearance"].indexOf(filter) === -1 && i.category !== filter) return false
+        if (publisherFilter && publisherFilter !== (i.source ? "user/" + i.source : "main")) return false
+        if (compatibleOnly && !supported(i)) return false
+        const haystack = [i.name, i.description, i.path, i.author, i.source, i.categoryLabel].join(" ").toLowerCase()
+        return search.toLowerCase().trim().split(/\s+/).every(word => haystack.includes(word))
+    }).sort((left, right) => {
+        const byName = left.name.localeCompare(right.name)
+        if (sortOrder === "featured" && filter === "all" && !search.trim() && !publisherFilter) {
+            const media = entry => Number(!!entry.screenshot) + Number(!!loginPreviewOption(entry))
+            return media(right) - media(left) || byName
+        }
+        if (sortOrder === "updates")
+            return Number(right.updateAvailable) - Number(left.updateAvailable) || byName
+        if (sortOrder === "installed")
+            return Number(right.installed) - Number(left.installed) || byName
+        return byName
     })
     readonly property int updateCount: store.items.filter(i => i.updateAvailable).length
     readonly property int installedCount: store.items.filter(i => i.installed).length
     readonly property int communityCount: store.items.filter(i => i.community).length
 
+    function activeSection() {
+        if (filter === "all") return "Discover"
+        if (filter === "installed") return "Installed"
+        if (filter === "updates") return "Updates"
+        if (filter === "community") return "Community"
+        if (filter === "appearance") return "Appearance"
+        const category = store.categories.find(entry => entry.key === filter)
+        return category ? category.label : "Discover"
+    }
+    function clearFilters() {
+        searchBox.clear()
+        publisherFilter = ""
+        compatibleOnly = false
+    }
     function countIn(key) { return store.items.filter(i => i.category === key).length; }
     function itemFor(id) { return store.items.find(i => i.id === id) || null; }
     function openDetails(item) { selected = item; detailsDialog.open(); }
@@ -39,11 +74,11 @@ Kirigami.ApplicationWindow {
         return (item.hardware || []).filter(h => !store.hardware[h])
     }
     function supported(item) { return missingHardware(item).length === 0 }
-    function forceInstall(item) { logText = ""; logDialog.open(); store.forceInstall(item.id); }
+    function forceInstall(item) { reviewDialog.review(item, "force") }
     function canReapplyWifi(item) { return item.installed && item.path === "app/fix-laptop-wifi-5ghz" }
     function reapplyWifi(item) { logText = ""; logDialog.open(); store.reapplyWifi(item.id); }
-    function startInstall(item) { logText = ""; logDialog.open(); store.install(item.id); }
-    function startUninstall(item) { logText = ""; logDialog.open(); store.uninstall(item.id); }
+    function startInstall(item) { reviewDialog.review(item, "install") }
+    function startUninstall(item) { reviewDialog.review(item, "remove") }
     function canCustomize(item) { return !!item && item.installed && (item.customize || []).length > 0 }
     function appearanceValues(item) {
         const saved = store.customValues(item.id)
@@ -62,6 +97,11 @@ Kirigami.ApplicationWindow {
 
     Connections {
         target: store
+        function onStateChanged() { if (store.job) root.jobResult = "" }
+        function onJobFinished(label, ok) {
+            root.jobResult = ok ? "Completed" : "Action failed"
+            if (ok && !logDialog.visible) root.showPassiveNotification(root.jobResult)
+        }
         function onLogLine(line) { root.logText += line + "\n"; }
         function onErrorOccurred(msg) { errorBanner.text = msg; errorBanner.visible = true; }
         function onItemsChanged() { if (root.selected) root.selected = root.itemFor(root.selected.id); }
@@ -76,6 +116,8 @@ Kirigami.ApplicationWindow {
     }
 
     function startSelfUpdate() { logText = ""; logDialog.open(); store.selfUpdate(); }
+
+    Shortcut { sequences: [StandardKey.Find]; onActivated: searchBox.forceActiveFocus() }
 
     Timer { id: restartTimer; interval: 1500; onTriggered: store.restart() }
 
@@ -100,9 +142,11 @@ Kirigami.ApplicationWindow {
             Kirigami.Action {
                 icon.name: "cloud-upload"
                 text: "Publish"
+                visible: !store.localCatalog
                 onTriggered: publishDialog.open()
             },
             Kirigami.Action {
+                visible: !store.localCatalog
                 icon.name: store.appUpdate.available ? "update-high" : "system-software-update"
                 text: store.appUpdate.available ? "Update app" : "Check for app update"
                 tooltip: store.appUpdate.message || ("Setup Store " + store.appUpdate.current)
@@ -113,6 +157,7 @@ Kirigami.ApplicationWindow {
             Kirigami.Action {
                 icon.name: "internet-services"
                 text: "Repository"
+                visible: !store.localCatalog
                 onTriggered: Qt.openUrlExternally("https://github.com/" + store.repo)
             }
         ]
@@ -128,46 +173,55 @@ Kirigami.ApplicationWindow {
                 color: Kirigami.Theme.backgroundColor
                 Kirigami.Theme.colorSet: Kirigami.Theme.View
 
-                ColumnLayout {
+                QQC2.ScrollView {
+                    id: navScroll
                     anchors.fill: parent
                     anchors.margins: Kirigami.Units.smallSpacing
-                    spacing: 2
+                    contentWidth: availableWidth
+                    QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+                    ColumnLayout {
+                        width: navScroll.availableWidth
+                        spacing: 2
 
-                    Kirigami.SearchField {
-                        Layout.fillWidth: true
-                        Layout.margins: Kirigami.Units.smallSpacing
-                        onTextChanged: root.search = text
-                    }
-
-                    SideEntry { key: "all"; label: "All"; iconName: "view-list-icons"; count: store.items.length }
-
-                    Kirigami.ListSectionHeader { text: "Categories"; Layout.fillWidth: true }
-                    Repeater {
-                        model: store.categories.filter(c => root.countIn(c.key) > 0)
-                        delegate: SideEntry {
-                            required property var modelData
-                            key: modelData.key; label: modelData.label; iconName: modelData.icon
-                            count: root.countIn(modelData.key)
+                        Kirigami.SearchField {
+                            id: searchBox
+                            placeholderText: "Search items"
+                            Accessible.name: "Search items"
+                            Layout.fillWidth: true
+                            Layout.margins: Kirigami.Units.smallSpacing
+                            onTextChanged: root.search = text
                         }
-                    }
 
-                    Kirigami.ListSectionHeader { text: "Library"; Layout.fillWidth: true }
-                    SideEntry { key: "installed"; label: "Installed"; iconName: "checkmark"; count: root.installedCount }
-                    SideEntry { key: "updates"; label: "Updates"; iconName: "update-none"; count: root.updateCount; highlightCount: root.updateCount > 0 }
-                    SideEntry { key: "community"; label: "Community"; iconName: "system-users"; count: root.communityCount; visible: root.communityCount > 0 }
+                        SideEntry { key: "all"; label: "Discover"; iconName: "view-list-icons"; count: store.items.length }
 
-                    Item { Layout.fillHeight: true }
+                        Kirigami.ListSectionHeader { text: "Categories"; Layout.fillWidth: true }
+                        Repeater {
+                            model: store.categories.filter(c => root.countIn(c.key) > 0)
+                            delegate: SideEntry {
+                                required property var modelData
+                                key: modelData.key; label: modelData.label; iconName: modelData.icon
+                                count: root.countIn(modelData.key)
+                            }
+                        }
 
-                    QQC2.Label {
-                        Layout.fillWidth: true
-                        Layout.margins: Kirigami.Units.smallSpacing
-                        text: store.repo + (store.appUpdate.current ? "  ·  " + store.appUpdate.current : "")
-                        opacity: 0.6
-                        font: Kirigami.Theme.smallFont
-                        elide: Text.ElideMiddle
+                        Kirigami.ListSectionHeader { text: "Library"; Layout.fillWidth: true }
+                        SideEntry { key: "appearance"; label: "Appearance"; iconName: "preferences-desktop-theme"; count: store.items.filter(root.canCustomize).length }
+                        SideEntry { key: "installed"; label: "Installed"; iconName: "checkmark"; count: root.installedCount }
+                        SideEntry { key: "updates"; label: "Updates"; iconName: "update-none"; count: root.updateCount; highlightCount: root.updateCount > 0 }
+                        SideEntry { key: "community"; label: "Community"; iconName: "system-users"; count: root.communityCount; visible: root.communityCount > 0 }
+
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            Layout.margins: Kirigami.Units.smallSpacing
+                            text: (store.localCatalog ? "Local catalog" : store.repo) + (store.appUpdate.current ? "  ·  " + store.appUpdate.current : "")
+                            opacity: 0.6
+                            font: Kirigami.Theme.smallFont
+                            elide: Text.ElideMiddle
+                        }
                     }
                 }
             }
+
             Kirigami.Separator { Layout.fillHeight: true }
 
             // ------------------------------------------------ content
@@ -217,6 +271,48 @@ Kirigami.ApplicationWindow {
                     actions: Kirigami.Action { text: "Show log"; icon.name: "view-list-text"; onTriggered: logDialog.open() }
                 }
 
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: Kirigami.Units.largeSpacing
+                    spacing: Kirigami.Units.smallSpacing
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Kirigami.Heading { text: root.activeSection(); level: 1; Layout.fillWidth: true }
+                        QQC2.Label {
+                            text: root.shownItems.length === 1 ? "1 item" : root.shownItems.length + " items"
+                            opacity: 0.8
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: implicitHeight
+                        spacing: Kirigami.Units.smallSpacing
+                        QQC2.ComboBox {
+                            model: root.publishers
+                            textRole: "label"
+                            valueRole: "value"
+                            currentIndex: Math.max(0, indexOfValue(root.publisherFilter))
+                            Accessible.name: "Publisher filter"
+                            onActivated: root.publisherFilter = currentValue
+                        }
+                        QQC2.ComboBox {
+                            model: [{label: "Featured", value: "featured"}, {label: "Name", value: "name"},
+                                    {label: "Updates first", value: "updates"},
+                                    {label: "Installed first", value: "installed"}]
+                            textRole: "label"
+                            valueRole: "value"
+                            Accessible.name: "Sort items"
+                            onActivated: root.sortOrder = currentValue
+                        }
+                        QQC2.CheckBox {
+                            text: "Compatible only"
+                            checked: root.compatibleOnly
+                            onToggled: root.compatibleOnly = checked
+                        }
+                    }
+                }
+
                 QQC2.ScrollView {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -227,7 +323,7 @@ Kirigami.ApplicationWindow {
                         model: root.shownItems
                         readonly property int columns: Math.max(1, Math.floor(width / (Kirigami.Units.gridUnit * 17)))
                         cellWidth: Math.floor(width / columns)
-                        cellHeight: Kirigami.Units.gridUnit * 9
+                        cellHeight: Kirigami.Units.gridUnit * 15
                         topMargin: Kirigami.Units.largeSpacing
                         leftMargin: 0
 
@@ -236,9 +332,14 @@ Kirigami.ApplicationWindow {
                             width: parent.width - Kirigami.Units.gridUnit * 4
                             visible: root.shownItems.length === 0
                             icon.name: store.loading ? "view-refresh" : "edit-none"
-                            text: store.loading ? "Scanning the store…"
-                                 : root.filter === "updates" ? "Everything is up to date"
-                                 : root.search ? "Nothing matches “" + root.search + "”" : "Nothing here yet"
+                            text: store.loading ? "Loading catalog…"
+                                 : root.search || root.publisherFilter || root.compatibleOnly ? "No matching items"
+                                 : root.filter === "updates" ? "Everything is up to date" : "Nothing here yet"
+                            helpfulAction: Kirigami.Action {
+                                text: "Clear filters"
+                                visible: !store.loading && !!(root.search || root.publisherFilter || root.compatibleOnly)
+                                onTriggered: root.clearFilters()
+                            }
                         }
 
                         delegate: Item {
@@ -263,7 +364,7 @@ Kirigami.ApplicationWindow {
     // ---------------------------------------------------- components
     component SideEntry: QQC2.ItemDelegate {
         id: entry
-        readonly property var app: QQC2.ApplicationWindow.window
+        readonly property var app: root
         property string key
         property string label
         property string iconName
@@ -287,7 +388,7 @@ Kirigami.ApplicationWindow {
     }
 
     component ActionButton: QQC2.Button {
-        readonly property var app: QQC2.ApplicationWindow.window
+        readonly property var app: root
         property var item
         readonly property bool working: store.job === (item ? item.id : "")
         enabled: item && store.job === "" && (app.supported(item) || (item.installed && !item.updateAvailable))
@@ -298,71 +399,107 @@ Kirigami.ApplicationWindow {
 
     component ItemCard: Kirigami.AbstractCard {
         id: card
-        readonly property var app: QQC2.ApplicationWindow.window
+        readonly property var app: root
         property var item
         showClickFeedback: true
         onClicked: app.openDetails(item)
 
-        contentItem: RowLayout {
-            spacing: Kirigami.Units.largeSpacing
+        activeFocusOnTab: true
+        Accessible.name: item ? item.name : ""
 
-            Kirigami.Icon {
-                Layout.alignment: Qt.AlignTop
-                source: card.item.icon
-                implicitWidth: Kirigami.Units.iconSizes.large
-                implicitHeight: implicitWidth
-                fallback: "package-x-generic"
+        contentItem: ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 7
+                radius: 9
+                color: Kirigami.Theme.alternateBackgroundColor
+                border.color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.10)
+                clip: true
+
+                Image {
+                    id: thumbnail
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    source: card.item.screenshot || ""
+                    sourceSize.width: 560
+                    asynchronous: true
+                    fillMode: Image.PreserveAspectCrop
+                }
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    width: Kirigami.Units.iconSizes.huge
+                    height: width
+                    source: card.item.icon
+                    fallback: "package-x-generic"
+                    visible: thumbnail.status !== Image.Ready
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 8
+                    color: "transparent"
+                    border.color: Qt.rgba(1, 1, 1, 0.10)
+                    visible: thumbnail.status === Image.Ready
+                }
             }
-            ColumnLayout {
+            RowLayout {
+                Layout.fillWidth: true
+                Kirigami.Heading {
+                    level: 4
+                    text: card.item.name
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+                Kirigami.Icon {
+                    visible: card.item.installed
+                    source: card.item.updateAvailable ? "update-none" : "checkmark"
+                    color: card.item.updateAvailable ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.positiveTextColor
+                    implicitWidth: Kirigami.Units.iconSizes.small
+                    implicitHeight: implicitWidth
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: [card.item.categoryLabel, card.item.community ? card.item.source : "", card.item.version].filter(Boolean).join("  ·  ")
+                opacity: 0.8
+                font: Kirigami.Theme.smallFont
+                elide: Text.ElideRight
+            }
+            QQC2.Label {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 2
-                RowLayout {
-                    Kirigami.Heading { level: 4; text: card.item.name; Layout.fillWidth: true; elide: Text.ElideRight }
-                    Kirigami.Icon {
-                        visible: card.item.installed
-                        source: card.item.updateAvailable ? "update-none" : "checkmark"
-                        color: card.item.updateAvailable ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.positiveTextColor
-                        implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth
-                    }
-
+                text: card.app.supported(card.item) ? card.item.description : "Not supported on this system"
+                wrapMode: Text.WordWrap
+                elide: Text.ElideRight
+                maximumLineCount: 2
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                QQC2.Button {
+                    text: card.item.screenshot || (card.item.layoutPreviews || []).length
+                          || card.app.loginPreviewOption(card.item) ? "Preview" : "Details"
+                    flat: true
+                    onClicked: card.app.openDetails(card.item)
                 }
-                QQC2.Label {
-                    text: [card.item.categoryLabel, card.item.version, card.item.community ? "by " + card.item.author : ""].filter(s => s).join("  ·  ")
-                    opacity: 0.6
-                    font: Kirigami.Theme.smallFont
+                Item { Layout.fillWidth: true }
+                QQC2.Button {
+                    visible: card.app.canReapplyWifi(card.item)
+                    enabled: store.job === ""
+                    icon.name: "view-refresh"
+                    text: "Reapply"
+                    onClicked: card.app.reapplyWifi(card.item)
                 }
-                QQC2.Label {
-                    visible: !card.app.supported(card.item)
-                    text: "Not supported on this system"
-                    font: Kirigami.Theme.smallFont
+                QQC2.Button {
+                    visible: card.app.canCustomize(card.item) && !card.app.canReapplyWifi(card.item) && !card.item.updateAvailable
+                    enabled: store.job === ""
+                    text: "Appearance"
+                    onClicked: card.app.openAppearance(card.item)
                 }
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    text: card.item.description
-                    wrapMode: Text.WordWrap
-                    elide: Text.ElideRight
-                    maximumLineCount: 2
-                    opacity: 0.85
-                }
-                RowLayout {
-                    Layout.alignment: Qt.AlignRight
-                    QQC2.Button {
-                        visible: card.app.canCustomize(card.item)
-                        enabled: store.job === ""
-                        icon.name: "preferences-desktop-theme"
-                        text: "Appearance…"
-                        onClicked: card.app.openAppearance(card.item)
-                    }
-                    QQC2.Button {
-                        visible: card.app.canReapplyWifi(card.item)
-                        enabled: store.job === ""
-                        icon.name: "view-refresh"
-                        text: "Reapply"
-                        onClicked: card.app.reapplyWifi(card.item)
-                    }
-                    ActionButton { item: card.item }
+                ActionButton {
+                    visible: !card.item.installed || card.item.updateAvailable
+                    item: card.item
                 }
             }
         }
@@ -448,7 +585,7 @@ Kirigami.ApplicationWindow {
                     implicitWidth: Kirigami.Units.iconSizes.huge; implicitHeight: implicitWidth
                 }
                 ColumnLayout {
-                    Kirigami.Heading { text: root.selected ? root.selected.name : ""; level: 2 }
+                    Kirigami.Heading { text: root.selected ? root.selected.categoryLabel : ""; level: 3 }
                     QQC2.Label {
                         opacity: 0.7
                         text: root.selected ? [root.selected.categoryLabel,
@@ -479,12 +616,10 @@ Kirigami.ApplicationWindow {
                 wrapMode: Text.WordWrap
             }
 
-            Image {
+            CatalogPreview {
                 Layout.fillWidth: true
-                Layout.preferredHeight: status === Image.Ready ? width * sourceSize.height / Math.max(1, sourceSize.width) : 0
-                visible: source != ""
-                source: root.selected ? root.selected.screenshot : ""
-                fillMode: Image.PreserveAspectFit
+                images: detailsDialog.it.previews || []
+                layouts: detailsDialog.it.layoutPreviews || []
             }
 
             Kirigami.FormLayout {
@@ -513,8 +648,94 @@ Kirigami.ApplicationWindow {
     }
 
     Kirigami.Dialog {
+        id: reviewDialog
+        objectName: "reviewDialog"
+        property var item: null
+        property string operation: "install"
+        readonly property string verb: operation === "remove" ? "Uninstall"
+            : operation === "force" ? "Force install"
+            : item && item.updateAvailable ? "Update" : item && item.installed ? "Reinstall" : "Install"
+        title: item ? verb + " " + item.name : verb
+        preferredWidth: Kirigami.Units.gridUnit * 29
+        standardButtons: Kirigami.Dialog.Cancel
+
+        function review(entry, action) {
+            item = entry
+            operation = action
+            open()
+        }
+
+        customFooterActions: Kirigami.Action {
+            text: reviewDialog.verb
+            icon.name: reviewDialog.operation === "remove" ? "edit-delete" : "download"
+            enabled: !!reviewDialog.item && store.job === ""
+            onTriggered: {
+                const id = reviewDialog.item.id
+                const action = reviewDialog.operation
+                reviewDialog.close()
+                detailsDialog.close()
+                root.logText = ""
+                logDialog.open()
+                if (action === "force") store.forceInstall(id)
+                else if (action === "remove") store.uninstall(id)
+                else store.install(id)
+            }
+        }
+
+        ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: reviewDialog.item ? "Publisher: " + (reviewDialog.item.source || "Main catalog") : ""
+                wrapMode: Text.WordWrap
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: reviewDialog.operation === "remove"
+                    ? "The item’s uninstall script may change desktop settings."
+                    : "Setup Store will run this item’s installation script."
+                wrapMode: Text.WordWrap
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                visible: text !== ""
+                text: reviewDialog.item && reviewDialog.operation !== "remove"
+                      && reviewDialog.item.requires.length
+                    ? "Required items: " + reviewDialog.item.requires.map(id => root.itemFor(id)?.name || id).join(", ") : ""
+                wrapMode: Text.WordWrap
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                visible: text !== ""
+                text: reviewDialog.item && reviewDialog.operation !== "remove"
+                      && (reviewDialog.item.pacman.length || reviewDialog.item.aur.length)
+                    ? "Packages: " + reviewDialog.item.pacman.concat(reviewDialog.item.aur.map(name => name + " (AUR)")).join(", ") : ""
+                wrapMode: Text.WordWrap
+            }
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                type: Kirigami.MessageType.Warning
+                visible: reviewDialog.operation === "force"
+                text: reviewDialog.item ? root.missingHardware(reviewDialog.item)
+                    .map(key => store.hardwareLabels[key]).join(" · ") : ""
+            }
+            QQC2.Button {
+                visible: reviewDialog.operation !== "remove"
+                flat: true
+                text: "View install script"
+                icon.name: "text-x-script"
+                onClicked: {
+                    scriptDialog.text = "Loading…"
+                    scriptDialog.open()
+                    store.loadScript(reviewDialog.item.id)
+                }
+            }
+        }
+    }
+
+    Kirigami.Dialog {
         id: logDialog
-        title: store.job ? "Working…" : "Done"
+        title: store.job ? "Working…" : root.jobResult || "Activity"
         preferredWidth: Kirigami.Units.gridUnit * 36
         preferredHeight: Kirigami.Units.gridUnit * 24
         standardButtons: store.job ? Kirigami.Dialog.NoButton : Kirigami.Dialog.Close
@@ -733,7 +954,7 @@ Kirigami.ApplicationWindow {
         property var settings: ({})
         function showSettings(values, styles) {
             choices = styles || []
-            settings = Object.assign({}, values)
+            settings = Object.assign({unlockStyle: "notch"}, values)
             settings.background = typeof settings.background === "string" && settings.background.startsWith("/")
                 ? "file://" + settings.background : ""
             loadScreen()
@@ -754,19 +975,31 @@ Kirigami.ApplicationWindow {
         }
 
         ColumnLayout {
-            QQC2.ComboBox {
+            Flow {
                 Layout.fillWidth: true
-                visible: loginAnimationPreview.choices.length > 1
-                model: loginAnimationPreview.choices
-                textRole: "label"
-                valueRole: "value"
-                currentIndex: Math.max(0, loginAnimationPreview.choices.findIndex(
-                    choice => choice.value === loginAnimationPreview.settings.unlockStyle))
-                onActivated: {
-                    loginAnimationPreview.settings = Object.assign({}, loginAnimationPreview.settings,
-                                                                     {unlockStyle: currentValue})
-                    loginAnimationPreview.loadScreen()
+                Layout.preferredHeight: implicitHeight
+                spacing: Kirigami.Units.smallSpacing
+                Repeater {
+                    model: loginAnimationPreview.choices
+                    delegate: QQC2.Button {
+                        required property var modelData
+                        text: modelData.label
+                        checkable: true
+                        checked: modelData.value === loginAnimationPreview.settings.unlockStyle
+                        onClicked: {
+                            loginAnimationPreview.settings = Object.assign({}, loginAnimationPreview.settings,
+                                                                             {unlockStyle: modelData.value})
+                            loginAnimationPreview.loadScreen()
+                        }
+                    }
                 }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: loginAnimationPreview.choices.find(choice =>
+                    choice.value === loginAnimationPreview.settings.unlockStyle)?.description || ""
+                wrapMode: Text.WordWrap
+                visible: text !== ""
             }
             Item {
                 id: previewFrame

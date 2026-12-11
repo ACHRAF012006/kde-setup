@@ -4,5 +4,15 @@
   "icon": "wallpaper/contents/screenshot.png",
   "version": "1.1",
   "author": "l4k1",
-  "license": "CC-BY-SA-4.0"
+  "license": "CC-BY-SA-4.0",
+  "previews": [
+    {
+      "label": "Dark wallpaper",
+      "path": "wallpaper/contents/images_dark/3840x2400.jpg"
+    },
+    {
+      "label": "Light wallpaper",
+      "path": "wallpaper/contents/images/3840x2400.jpg"
+    }
+  ]
 }

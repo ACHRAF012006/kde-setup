@@ -28,6 +28,7 @@ restart() {
 case "${1:-}" in
 add)
     page="$2"; src="$3"
+    bash "$here/ensure-appearance.sh"
     mkdir -p "$dest/pages"
     # the host: take this copy unless a newer one is already installed
     have="$(cat "$dest/VERSION" 2>/dev/null || echo 0)"

@@ -10,6 +10,7 @@ Item ids: "ks/winsnap" for main, "@login/ks/thing" for a community branch.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -42,7 +43,13 @@ DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "set
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "setup-store"
 STATE_FILE = DATA_DIR / "installed.json"
 CUSTOM_DIR = DATA_DIR / "custom"        # each item's Appearance choices: <item>.json
-MIRROR = CACHE_DIR / "mirror.git"      # bare copy of the store, for browsing/installing
+LOCAL_REPO = os.environ.get("SETUP_STORE_LOCAL_REPO", "")
+if LOCAL_REPO:
+    LOCAL_REPO = str(Path(LOCAL_REPO).expanduser().resolve())
+    catalog_key = hashlib.sha256(LOCAL_REPO.encode()).hexdigest()[:16]
+    MIRROR = CACHE_DIR / f"local-{catalog_key}.git"
+else:
+    MIRROR = CACHE_DIR / "mirror.git"
 WORK = DATA_DIR / "work"               # normal clone, for publishing
 
 Log = Callable[[str], None]
@@ -173,7 +180,7 @@ def _sync_mirror() -> None:
         MIRROR.parent.mkdir(parents=True, exist_ok=True)
         shutil.rmtree(MIRROR, ignore_errors=True)
         _git("init", "--quiet", "--bare", str(MIRROR))
-    _git("--git-dir", str(MIRROR), "fetch", "--quiet", "--prune", "--depth", "1", repo_url(),
+    _git("--git-dir", str(MIRROR), "fetch", "--quiet", "--prune", "--depth", "1", LOCAL_REPO or repo_url(),
          "+refs/heads/main:refs/heads/main", "+refs/heads/user/*:refs/heads/user/*", timeout=6)
 
 
@@ -202,14 +209,64 @@ def _parse_id(item_id: str) -> tuple[str, str]:
 
 
 def _extract_asset(ref: str, path: str, tree: str) -> str | None:
-    dest = CACHE_DIR / "assets" / tree / Path(path).name
+    asset_id = hashlib.sha256(path.encode()).hexdigest()[:16]
+    dest = CACHE_DIR / "assets" / tree / f"{asset_id}-{Path(path).name}"
     if not dest.exists():
-        p = subprocess.run(["git", "--git-dir", str(MIRROR), "show", f"{ref}:{path}"], capture_output=True)
-        if p.returncode != 0:
+        result = subprocess.run(["git", "--git-dir", str(MIRROR), "show", f"{ref}:{path}"], capture_output=True)
+        if result.returncode:
             return None
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(p.stdout)
+        with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as output:
+            output.write(result.stdout)
+        Path(output.name).replace(dest)
     return dest.as_uri()
+
+
+def _preview_images(ref: str, path: str, tree: str, manifest: dict) -> list[dict]:
+    previews = manifest.get("previews")
+    previews = previews[:6] if isinstance(previews, list) else []
+    if manifest.get("screenshot"):
+        previews = [*previews, {"path": manifest["screenshot"], "label": "Screenshot"}]
+    images = []
+    seen = set()
+    for entry in previews:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            continue
+        asset = Path(entry["path"])
+        if (asset.is_absolute() or ".." in asset.parts or asset in seen
+                or asset.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}):
+            continue
+        url = _extract_asset(ref, f"items/{path}/{asset.as_posix()}", tree)
+        if url:
+            images.append({"url": url, "label": str(entry.get("label", "Preview"))[:80]})
+            seen.add(asset)
+    return images
+
+
+def _layout_previews(manifest: dict) -> list[dict]:
+    entries = manifest.get("layoutPreviews")
+    if not isinstance(entries, list):
+        return []
+    result = []
+    for entry in entries[:8]:
+        if not isinstance(entry, dict) or not isinstance(entry.get("screens"), list):
+            continue
+        screens = []
+        for screen in entry["screens"][:4]:
+            if not isinstance(screen, dict) or screen.get("edge") not in ("top", "bottom"):
+                continue
+            widgets = screen.get("widgets")
+            height = screen.get("height")
+            screens.append({"label": str(screen.get("label", ""))[:50], "edge": screen["edge"],
+                            "floating": screen.get("floating") is True,
+                            "height": min(96, max(16, height)) if type(height) is int else 38,
+                            "widgets": [str(widget)[:32] for widget in widgets[:8]] if isinstance(widgets, list) else []})
+        if screens:
+            result.append({"label": str(entry.get("label", "Layout"))[:60],
+                           "value": str(entry.get("value", ""))[:60],
+                           "description": str(entry.get("description", ""))[:240],
+                           "screens": screens})
+    return result
 
 
 def catalog() -> list[dict]:
@@ -237,9 +294,8 @@ def catalog() -> list[dict]:
             icon = m.get("icon") or cat_icon
             if "." in icon:  # a file in the item folder
                 icon = _extract_asset(ref, f"items/{path}/{icon}", tree) or cat_icon
-            shot = m.get("screenshot", "")
-            if shot:
-                shot = _extract_asset(ref, f"items/{path}/{shot}", tree) or ""
+            previews = _preview_images(ref, path, tree, m)
+            layouts = _layout_previews(m)
             inst = state.get(iid)
             seen.add(iid)
             items.append({
@@ -249,7 +305,9 @@ def catalog() -> list[dict]:
                 "name": m.get("name") or parts[2].replace("-", " ").title(),
                 "description": m.get("description", ""),
                 "icon": icon,
-                "screenshot": shot,
+                "screenshot": previews[0]["url"] if previews else "",
+                "previews": previews,
+                "layoutPreviews": layouts,
                 "version": str(m.get("version", "")),
                 "author": m.get("author") or source,
                 "license": m.get("license", ""),
@@ -278,7 +336,7 @@ def catalog() -> list[dict]:
                 "removed": True, "name": inst.get("name", iid),
                 "description": ("Installed locally. Catalog unavailable." if offline else "This item was removed from the store."),
                 "icon": cat_icon,
-                "screenshot": "", "version": inst.get("version", ""), "author": "", "license": "",
+                "screenshot": "", "previews": [], "layoutPreviews": [], "version": inst.get("version", ""), "author": "", "license": "",
                 "homepage": "", "customize": [], "customizeNote": "", "requires": [], "hardware": [], "pacman": [], "aur": [],
                 "category": cat if cat in CATEGORIES else "other", "categoryLabel": label,
                 "community": iid.startswith("@"), "installed": True, "updateAvailable": False,
@@ -450,16 +508,26 @@ def custom_values(item_id: str) -> dict:
 
 def apply_custom(item_id: str, values: dict, log: Log) -> None:
     """Save an item's Appearance choices and run its configure.sh with them."""
-    sync_mirror()
+    try:
+        sync_mirror()
+    except (StoreError, subprocess.TimeoutExpired):
+        if item_id not in load_state():
+            raise
     src, _ = _export(item_id)
     if not (src / "configure.sh").exists():
         raise StoreError(f"{item_id} can't be customised")
     f = _custom_file(item_id)
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(values, indent=2))
-    log("── Applying your choices")
-    _run(["bash", str(src / "configure.sh"), str(f)], log, cwd=src,
-         env={**os.environ, "STORE_ITEM_DIR": str(src), "STORE_CUSTOM_FILE": str(f)})
+    with tempfile.NamedTemporaryFile(mode="w", dir=f.parent, delete=False) as output:
+        json.dump(values, output, indent=2)
+    draft = Path(output.name)
+    try:
+        log("── Applying your choices")
+        _run(["bash", str(src / "configure.sh"), str(draft)], log, cwd=src,
+             env={**os.environ, "STORE_ITEM_DIR": str(src), "STORE_CUSTOM_FILE": str(draft)})
+        draft.replace(f)
+    finally:
+        draft.unlink(missing_ok=True)
     log("✓ Done")
 
 

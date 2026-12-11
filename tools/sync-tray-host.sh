@@ -5,7 +5,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 for item in items/*/*/; do
     [[ -d "$item/tray-host" || -f "$item/page/Page.qml" ]] || continue
-    rm -rf "$item/tray-host"
-    cp -r shared/tray-host "$item/tray-host"
+    mkdir -p "$item/tray-host"
+    cp -r shared/tray-host/. "$item/tray-host/"
     echo "synced $item"
 done
+
+# Both Quickshell hosts use these components. Keep the separately shipped copy current.
+cp shared/tray-host/{Theme,IconButton}.qml items/app/dashboard/achref-dashboard/
+cp shared/tray-host/ensure-appearance.sh items/app/dashboard/

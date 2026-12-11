@@ -37,6 +37,16 @@ Item {
         Rectangle { anchors.fill: parent; radius: art.radius }
     }
 
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 1
+        radius: Math.max(0, art.radius - 1)
+        visible: img.status === Image.Ready
+        color: "transparent"
+        border.color: Qt.rgba(1, 1, 1, 0.10)
+        border.width: 1
+    }
+
     MouseArea {
         id: raiseArea
         anchors.fill: parent
@@ -47,7 +57,7 @@ Item {
     }
     // a gentle lift on hover, like a button
     states: State {
-        when: raiseArea.enabled && raiseArea.containsMouse
+        when: !Theme.reduceMotion && raiseArea.enabled && raiseArea.containsMouse
         PropertyChanges { art.scale: raiseArea.pressed ? 0.97 : 1.04 }
     }
     transitions: Transition { NumberAnimation { property: "scale"; duration: Theme.animFast; easing.type: Easing.OutCubic } }

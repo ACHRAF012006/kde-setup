@@ -65,6 +65,10 @@ class Store(QObject):
     def repo(self) -> str:
         return backend.repo_slug()
 
+    @pyqtProperty(bool, constant=True)
+    def localCatalog(self) -> bool:
+        return bool(backend.LOCAL_REPO)
+
     @pyqtProperty("QVariantList", constant=True)
     def categories(self) -> list:
         cats = [{"key": k, "label": v[0], "icon": v[1]} for k, v in backend.CATEGORIES.items()]
@@ -269,8 +273,9 @@ def main() -> int:
     if not engine.rootObjects():
         return 1
     store.refresh()
-    store.checkGithub()
-    store.checkAppUpdate()
+    if not backend.LOCAL_REPO:
+        store.checkGithub()
+        store.checkAppUpdate()
     code = app.exec()
     if store.restart_requested:
         # start the updated code in place of this process

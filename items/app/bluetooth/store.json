@@ -2,7 +2,7 @@
   "name": "Bluetooth",
   "description": "Replaces the Bluetooth icon in the system tray. Turn Bluetooth on or off, see connected devices with their battery, connect or disconnect with one click, forget a device, and search for new ones to pair (they connect right after pairing). Middle-click the icon to turn Bluetooth on or off. Hidden when the computer has no Bluetooth. Shares one background program with the other tray panels.",
   "icon": "preferences-system-bluetooth",
-  "version": "1.1",
+  "version": "1.1.1",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],

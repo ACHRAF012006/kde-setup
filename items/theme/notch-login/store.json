@@ -1,9 +1,9 @@
 {
   "name": "Login & Lock Screen",
-  "description": "A new login screen and a matching lock screen: your wallpaper blurred, a big rolling clock, a greeting that types itself out, your picture and a password box where each key drops a glowing bar that melts into a dot, and a notch at the top that tells you what's happening (Caps Lock, wrong password, fingerprint prompts). Signing in and unlocking play a short animation: the card shrinks into the notch and the wallpaper comes into focus. When you lock the screen, a media player shows what's playing, with its album art and controls. Change the wallpaper, blur, accent colour, clock and layout from ⋮ › Appearance in the store. Supports fingerprint unlock on laptops with a reader (install fprintd and add a finger first). Switches the login manager to SDDM; asks for your password once. Takes effect at the next login.",
+  "description": "A matching charcoal-and-blue login and lock screen with a frosted sign-in card, a rolling clock, and media controls while locked. Play five sign-in transitions in Setup Store before choosing one. Appearance also controls wallpaper, accent, clock, and reduced motion. Uses SDDM for login and Plasma for unlocking.",
   "icon": "preferences-system-login",
   "screenshot": "screenshot.png",
-  "version": "1.7",
+  "version": "1.8",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],
@@ -95,6 +95,11 @@
         {
           "value": "calm",
           "label": "Calm"
+        },
+        {
+          "value": "reduced",
+          "label": "Reduced motion",
+          "description": "Keep the screen still and finish sign-in immediately."
         }
       ]
     },
@@ -107,19 +112,28 @@
       "choices": [
         {
           "value": "notch",
-          "label": "Into the notch"
+          "label": "Into the notch",
+          "description": "The sign-in card folds up into the notch as the clock lifts away."
         },
         {
           "value": "fade",
-          "label": "Soft fade"
+          "label": "Soft fade",
+          "description": "The sign-in card dissolves in place as the wallpaper comes into focus."
         },
         {
           "value": "lift",
-          "label": "Rise and fade"
+          "label": "Rise and fade",
+          "description": "The sign-in card rises and fades at full size."
+        },
+        {
+          "value": "aperture",
+          "label": "Cinema aperture",
+          "description": "Charcoal panels close around a fine line of accent light before the desktop takes over."
         },
         {
           "value": "instant",
-          "label": "Instant"
+          "label": "Instant",
+          "description": "Go straight to the desktop without a hand-off transition."
         }
       ]
     }

@@ -39,7 +39,7 @@ Rectangle {
                 Row {
                     anchors.centerIn: parent
                     spacing: 7
-                    Icon { visible: !!modelData.icon; text: modelData.icon || ""; size: 14; height: 18; color: on ? Theme.accent : Theme.subtext }
+                    Icon { visible: !!modelData.icon; text: modelData.icon || ""; size: 14; height: 18; color: on ? Theme.accentInk : Theme.subtext }
                     Txt { text: modelData.name; height: 18; color: on ? Theme.text : Theme.subtext; font.weight: on ? Font.DemiBold : Font.Normal }
                 }
                 MouseArea {

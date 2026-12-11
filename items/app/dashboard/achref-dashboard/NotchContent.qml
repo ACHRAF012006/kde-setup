@@ -19,16 +19,16 @@ Item {
         font.weight: Font.Bold
         opacity: n.media ? 0 : 1
         scale: n.media ? 0.7 : 1
-        Behavior on opacity { NumberAnimation { duration: 200 } }
-        Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(200) } }
+        Behavior on scale { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutBack } }
     }
 
     Item {
         anchors.fill: parent
         opacity: n.media ? 1 : 0
         scale: n.media ? 1 : 0.7
-        Behavior on opacity { NumberAnimation { duration: 200 } }
-        Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(200) } }
+        Behavior on scale { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutBack } }
 
         AlbumArt {
             id: art
@@ -39,7 +39,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             // slow vinyl spin while playing
             RotationAnimation on rotation {
-                running: n.media && Ui.notchVisible
+                running: !Theme.reduceMotion && n.media && Ui.notchVisible
                 from: 0; to: 360
                 duration: 8000
                 loops: Animation.Infinite
@@ -50,7 +50,7 @@ Item {
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             height: 16
-            running: n.media && Ui.notchVisible
+            running: !Theme.reduceMotion && n.media && Ui.notchVisible
         }
     }
 }

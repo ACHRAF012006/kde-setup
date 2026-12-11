@@ -2,7 +2,7 @@
   "name": "Full Setup",
   "description": "Everything in one go: the Clean theme, Snap Layouts, KZones, the Amy wallpaper, JetBrains Mono, blur, wobbly windows, the Aura Glow open/close animation, Magic Lamp minimise and floating panels.",
   "icon": "preferences-desktop",
-  "version": "1.2",
+  "version": "1.3",
   "author": "achref",
   "requires": [
     "theme/clean",
@@ -15,5 +15,24 @@
     "pacman": [
       "ttf-jetbrains-mono-nerd"
     ]
-  }
+  },
+  "customize": [
+    {
+      "key": "motion",
+      "label": "KDE window motion",
+      "type": "choice",
+      "default": "balanced",
+      "choices": [
+        {
+          "value": "balanced",
+          "label": "Balanced"
+        },
+        {
+          "value": "calm",
+          "label": "Calm"
+        }
+      ]
+    }
+  ],
+  "customizeNote": "Calm shortens native KDE animations and turns off Wobbly Windows and Magic Lamp."
 }

@@ -71,7 +71,7 @@ Item {
                     opacity: Media.playing ? 0.55 : 0.25
                     maskEnabled: true
                     maskSource: glowMask
-                    Behavior on opacity { NumberAnimation { duration: 400 } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.duration(400) } }
                 }
                 Item {
                     id: glowMask
@@ -85,9 +85,9 @@ Item {
                     anchors.fill: parent
                     innerRadius: 92
                     maxLength: 36
-                    running: tab.visible && Ui.shown && Media.playing
+                    running: !Theme.reduceMotion && tab.visible && Ui.shown && Media.playing
                     opacity: Media.playing ? 1 : 0.35
-                    Behavior on opacity { NumberAnimation { duration: 400 } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.duration(400) } }
                 }
 
                 // dark rim, like the edge of a record
@@ -110,7 +110,7 @@ Item {
                         from: 0; to: 360
                         duration: 14000
                         loops: Animation.Infinite
-                        running: tab.visible && Ui.shown && Media.hasPlayer
+                        running: !Theme.reduceMotion && tab.visible && Ui.shown && Media.hasPlayer
                         paused: running && !Media.playing
                     }
                 }

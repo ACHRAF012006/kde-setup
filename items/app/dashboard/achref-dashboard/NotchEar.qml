@@ -7,13 +7,15 @@ Shape {
     property int size: 10
     property bool mirrored: false
     property bool hidden: false
+    property real reveal: 1
+    property real openOpacity: hidden ? 0 : 1
 
     width: size
     height: size
-    y: 0
-    opacity: hidden ? 0 : 1
+    y: (reveal - 1) * size
+    opacity: openOpacity * reveal
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: ear.hidden ? 90 : 300 } }
+    Behavior on openOpacity { NumberAnimation { duration: Theme.duration(ear.hidden ? 90 : 300) } }
     preferredRendererType: Shape.CurveRenderer
     transform: Scale { xScale: ear.mirrored ? -1 : 1; origin.x: ear.size / 2 }
 

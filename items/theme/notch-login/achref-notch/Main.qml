@@ -34,10 +34,13 @@ Rectangle {
     readonly property string clockFormat: cfg("clockFormat", "HH:mm")
     readonly property real darken: Number(cfg("darken", "0.12"))        // how much darker the wallpaper is
     readonly property string position: cfg("position", "high")         // the sign-in card: high (under the clock) | center
-    readonly property bool lively: cfg("motion", "lively") !== "calm"  // calm: no background drift or glow
+    readonly property string motion: cfg("motion", "lively")
+    readonly property bool reducedMotion: motion === "reduced"
+    readonly property bool lively: motion !== "calm" && !reducedMotion
     readonly property string unlockStyle: {
         const value = cfg("unlockStyle", "notch")
-        return ["notch", "fade", "lift", "instant"].includes(value) ? value : "notch"
+        if (reducedMotion) return "instant"
+        return ["notch", "fade", "lift", "aperture", "instant"].includes(value) ? value : "notch"
     }
     // set by the installer when the fingerprint reader is set up for login (fprintd)
     readonly property bool fingerprint: cfg("fingerprint", "false") === "true"
@@ -52,6 +55,13 @@ Rectangle {
     readonly property color good: "#27ae60"
     readonly property color card: Qt.rgba(1, 1, 1, 0.06)
     readonly property color border: Qt.rgba(1, 1, 1, 0.10)
+
+    function linearChannel(value) {
+        return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4)
+    }
+    readonly property real accentLuminance: 0.2126 * linearChannel(accent.r)
+        + 0.7152 * linearChannel(accent.g) + 0.0722 * linearChannel(accent.b)
+    readonly property color onAccent: accentLuminance > 0.179 ? "#000000" : "#ffffff"
 
     function glyph(code) { return String.fromCodePoint(code) }
 
@@ -71,11 +81,11 @@ Rectangle {
     }
 
     // the screen glides in: notch, then clock, then the card
-    property real introNotch: previewSettings ? 1 : 0
-    property real introClock: previewSettings ? 1 : 0
-    property real introCard: previewSettings ? 1 : 0
+    property real introNotch: previewSettings || reducedMotion ? 1 : 0
+    property real introClock: previewSettings || reducedMotion ? 1 : 0
+    property real introCard: previewSettings || reducedMotion ? 1 : 0
     SequentialAnimation {
-        running: !root.previewSettings
+        running: !root.previewSettings && !root.reducedMotion
         PauseAnimation { duration: 120 }
         ParallelAnimation {
             NumberAnimation { target: root; property: "introNotch"; to: 1; duration: 700; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
@@ -94,10 +104,15 @@ Rectangle {
     // the wallpaper comes into focus and the notch slides back into the top edge.
     property real out: 0
     readonly property int unlockMs: unlockStyle === "instant" ? 0
-        : unlockStyle === "fade" ? 380 : unlockStyle === "lift" ? 620 : lively ? 950 : 500
+        : unlockStyle === "fade" ? 380 : unlockStyle === "lift" ? 620
+        : unlockStyle === "aperture" ? 840 : lively ? 950 : 500
     function seg(a, b) { return Math.max(0, Math.min(1, (out - a) / (b - a))) }
     NumberAnimation { id: outAnim; target: root; property: "out"; to: 1; duration: root.unlockMs; easing.type: Easing.InOutCubic }
-    onPhaseChanged: if (phase === "success") outAnim.start()
+    onPhaseChanged: {
+        if (phase !== "success") return
+        if (unlockMs === 0) out = 1
+        else outAnim.start()
+    }
 
     // ------------------------------------------------------------ who and what
     property int userIndex: typeof userModel !== "undefined" && userModel.lastIndex >= 0 ? userModel.lastIndex : 0
@@ -180,7 +195,7 @@ Rectangle {
             root.phase = "failed"
             password.text = ""
             password.forceActiveFocus()
-            shake.restart()
+            if (!root.reducedMotion) shake.restart()
             backToIdle.restart()
         }
     }
@@ -207,7 +222,7 @@ Rectangle {
         blur: root.blurAmount * (1 - root.seg(0.1, 0.9))
         brightness: -root.darken * (1 - root.seg(0.1, 0.9))
         saturation: 0.1 + 0.9 * root.seg(0.1, 0.9)
-        transform: Scale { origin.x: bgView.width / 2; origin.y: bgView.height / 2; xScale: 1 + 0.05 * root.seg(0.1, 1); yScale: xScale }
+        transform: Scale { origin.x: bgView.width / 2; origin.y: bgView.height / 2; xScale: root.reducedMotion ? 1 : 1 + 0.05 * root.seg(0.1, 1); yScale: xScale }
         // a very slow drift, so the screen never looks frozen
         SequentialAnimation on scale {
             running: root.lively
@@ -267,8 +282,8 @@ Rectangle {
         x: Math.round((root.width - width) / 2)
         y: Math.round(-(height + 14) * (1 - root.introNotch) - (root.unlockStyle === "fade" ? 0 : height + 14) * root.seg(0.72, 1))
         opacity: root.unlockStyle === "fade" ? 1 - root.out : 1
-        Behavior on width { NumberAnimation { duration: 460; easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
-        Behavior on height { NumberAnimation { duration: 460; easing.type: Easing.OutBack } }
+        Behavior on width { enabled: !root.reducedMotion; NumberAnimation { duration: 460; easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
+        Behavior on height { enabled: !root.reducedMotion; NumberAnimation { duration: 460; easing.type: Easing.OutBack } }
 
         // small inward curves where it meets the screen edge
         Canvas {
@@ -307,7 +322,7 @@ Rectangle {
                         width: 6; height: 6; radius: 3
                         color: root.accent
                         SequentialAnimation on opacity {
-                            running: notch.mode === "busy"
+                            running: !root.reducedMotion && notch.mode === "busy"
                             loops: Animation.Infinite
                             PauseAnimation { duration: index * 150 }
                             NumberAnimation { from: 0.25; to: 1; duration: 300 }
@@ -360,7 +375,12 @@ Rectangle {
                     readonly property string ch: root.clockText.charAt(index)
                     width: cur.implicitWidth
                     height: cur.implicitHeight
-                    onChChanged: if (cur.text !== ch) { old.text = cur.text; cur.text = ch; roll.restart() }
+                    onChChanged: {
+                        if (cur.text === ch) return
+                        old.text = cur.text
+                        cur.text = ch
+                        if (!root.reducedMotion && !root.previewSettings) roll.restart()
+                    }
                     Text {
                         id: cur
                         text: cell.ch
@@ -425,11 +445,13 @@ Rectangle {
         // just under the clock, with a little air
         readonly property real restY: root.position === "center" ? Math.round((root.height - height) / 2 + root.height * 0.04)
             : Math.round(root.height * 0.11 + clockBox.height + root.height * 0.06)
+        readonly property real fitScale: Math.min(1, Math.max(0.58,
+            (root.height - restY - (root.lockMode ? 130 : 48)) / height))
         readonly property real exitTravel: root.unlockStyle === "notch" ? restY - 8
             : root.unlockStyle === "lift" ? 72 : 0
         y: restY + Math.round(60 * (1 - root.introCard)) - exitTravel * root.seg(0, 0.6)
         transformOrigin: Item.Top
-        scale: root.unlockStyle === "notch" ? 1 - 0.86 * root.seg(0, 0.6) : 1
+        scale: fitScale * (root.unlockStyle === "notch" ? 1 - 0.86 * root.seg(0, 0.6) : 1)
         opacity: root.introCard * (1 - (root.unlockStyle === "fade" ? root.out : root.seg(0.3, 0.62)))
         transform: Translate { id: shakeX }
 
@@ -479,7 +501,7 @@ Rectangle {
             color: Qt.rgba(25 / 255, 25 / 255, 25 / 255, 0.55)
             border.width: 1
             border.color: root.phase === "failed" ? Qt.rgba(root.bad.r, root.bad.g, root.bad.b, 0.6) : root.border
-            Behavior on border.color { ColorAnimation { duration: 200 } }
+            Behavior on border.color { enabled: !root.reducedMotion; ColorAnimation { duration: 200 } }
         }
 
         Column {
@@ -527,7 +549,7 @@ Rectangle {
                     color: "transparent"
                     border.width: 3
                     border.color: root.phase === "failed" ? root.bad : root.accent
-                    Behavior on border.color { ColorAnimation { duration: 200 } }
+                    Behavior on border.color { enabled: !root.reducedMotion; ColorAnimation { duration: 200 } }
                     SequentialAnimation {
                         id: keyPulse
                         NumberAnimation { target: ring; property: "scale"; to: 1.045; duration: 70; easing.type: Easing.OutQuad }
@@ -614,7 +636,7 @@ Rectangle {
                     color: Qt.rgba(0, 0, 0, 0.3)
                     border.width: 1
                     border.color: root.phase === "failed" ? root.bad : password.activeFocus ? root.accent : root.border
-                    Behavior on border.color { ColorAnimation { duration: 160 } }
+                    Behavior on border.color { enabled: !root.reducedMotion; ColorAnimation { duration: 160 } }
 
                     TextInput {
                         id: password
@@ -625,7 +647,7 @@ Rectangle {
                         echoMode: reveal.shown ? TextInput.Normal : TextInput.Password
                         passwordCharacter: "•"
                         // Use Qt's masked rendering while editing within the password.
-                        readonly property bool nativeRendering: reveal.shown || cursorPosition < length || selectedText.length > 0
+                        readonly property bool nativeRendering: root.reducedMotion || reveal.shown || cursorPosition < length || selectedText.length > 0
                         color: nativeRendering ? root.text : "transparent"
                         selectionColor: nativeRendering ? root.accent : "transparent"
                         selectedTextColor: nativeRendering ? "#ffffff" : "transparent"
@@ -633,11 +655,12 @@ Rectangle {
                             width: 2
                             color: root.accent
                             visible: password.nativeRendering && password.activeFocus
-                            SequentialAnimation on opacity { loops: Animation.Infinite; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
+                            SequentialAnimation on opacity { running: !root.reducedMotion; loops: Animation.Infinite; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
                         }
                         property int lastLength: 0
                         property int dotsLive: 0        // characters with a dot (leaving dots are after them)
                         onTextChanged: {
+                            if (root.reducedMotion) return
                             while (dotsLive < text.length) { dotsModel.insert(dotsLive, { gone: false }); dotsLive++ }
                             while (dotsLive > text.length) { dotsLive--; dotsModel.setProperty(dotsLive, "gone", true) }
                             if (text.length > lastLength) { keyPulse.restart(); flareOut.restart() }
@@ -646,6 +669,7 @@ Rectangle {
                         font.family: root.mono
                         font.pixelSize: 15
                         clip: true
+                        Accessible.name: "Password"
                         focus: true
                         enabled: root.phase !== "busy"
                         onAccepted: root.login()
@@ -702,7 +726,7 @@ Rectangle {
                                         height: 20 - 11 * slot.t
                                         radius: Math.min(width, height) / 2
                                         color: root.phase === "failed" ? root.bad : slot.mix(root.accent, root.text, slot.t)
-                                        Behavior on color { ColorAnimation { duration: 200 } }
+                                        Behavior on color { enabled: !root.reducedMotion; ColorAnimation { duration: 200 } }
                                     }
                                     Component.onCompleted: enter.start()
                                     ParallelAnimation {
@@ -724,7 +748,7 @@ Rectangle {
                                     }
                                     // while signing in, a ripple runs along the dots
                                     SequentialAnimation on wave {
-                                        running: root.phase === "busy" && !slot.gone
+                                        running: !root.reducedMotion && root.phase === "busy" && !slot.gone
                                         loops: Animation.Infinite
                                         PauseAnimation { duration: (slot.index % 12) * 70 }
                                         NumberAnimation { to: 1; duration: 260; easing.type: Easing.OutQuad }
@@ -742,7 +766,7 @@ Rectangle {
                                 visible: password.activeFocus && root.phase !== "busy"
                                 SequentialAnimation on opacity {
                                     loops: Animation.Infinite
-                                    running: password.activeFocus
+                                    running: !root.reducedMotion && password.activeFocus
                                     NumberAnimation { to: 0; duration: 520; easing.type: Easing.InOutQuad }
                                     NumberAnimation { to: 1; duration: 520; easing.type: Easing.InOutQuad }
                                 }
@@ -756,7 +780,13 @@ Rectangle {
                         anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.glyph(shown ? 0xF0209 : 0xF0208)
-                        color: revealMouse.containsMouse ? root.text : root.dim
+                        color: activeFocus ? root.accent : revealMouse.containsMouse ? root.text : root.subtext
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: shown ? "Hide password" : "Show password"
+                        Accessible.onPressAction: shown = !shown
+                        Keys.onSpacePressed: shown = !shown
+                        Keys.onReturnPressed: shown = !shown
                         font.family: root.mono
                         font.pixelSize: 16
                         MouseArea {
@@ -771,13 +801,22 @@ Rectangle {
                 }
                 Rectangle {
                     width: 44; height: 44; radius: 12
+                    activeFocusOnTab: enabled
+                    enabled: root.phase !== "busy" && root.phase !== "success"
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.lockMode ? "Unlock" : "Sign in"
+                    Accessible.onPressAction: root.login()
+                    Keys.onSpacePressed: root.login()
+                    Keys.onReturnPressed: root.login()
+                    border.width: activeFocus ? 2 : 0
+                    border.color: root.text
                     color: goMouse.pressed ? Qt.darker(root.accent, 1.2) : goMouse.containsMouse ? Qt.lighter(root.accent, 1.12) : root.accent
-                    scale: goMouse.pressed ? 0.94 : 1
-                    Behavior on scale { NumberAnimation { duration: 120 } }
+                    scale: !root.reducedMotion && goMouse.pressed ? 0.94 : 1
+                    Behavior on scale { enabled: !root.reducedMotion; NumberAnimation { duration: 120 } }
                     Text {
                         anchors.centerIn: parent
                         text: root.glyph(0xF0054)
-                        color: "#ffffff"
+                        color: root.onAccent
                         font.family: root.mono
                         font.pixelSize: 20
                     }
@@ -856,12 +895,46 @@ Rectangle {
         }
     }
 
+    // Two matte panels close around the accent seam. A lock screen opens again onto
+    // the wallpaper; SDDM holds the matte as a hand-off to Plasma's splash.
+    Item {
+        anchors.fill: parent
+        visible: root.unlockStyle === "aperture" && root.out > 0
+        readonly property real coverage: root.seg(0.08, 0.52)
+            * (root.lockMode ? 1 - root.seg(0.57, 0.95) : 1)
+        Rectangle {
+            anchors.top: parent.top
+            width: parent.width
+            height: Math.ceil(parent.height * parent.coverage / 2)
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#080a0d" }
+                GradientStop { position: 1; color: "#141a21" }
+            }
+        }
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: Math.ceil(parent.height * parent.coverage / 2)
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#141a21" }
+                GradientStop { position: 1; color: "#080a0d" }
+            }
+        }
+        Rectangle {
+            anchors.centerIn: parent
+            width: parent.width * 0.30 * root.seg(0.32, 0.54)
+            height: 1
+            opacity: root.seg(0.41, 0.53) * (1 - root.seg(0.56, 0.84))
+            color: root.accent
+        }
+    }
+
     // signed in at boot: ends in black, where Plasma's splash starts. (The lock screen ends on the
     // un-blurred wallpaper instead: the desktop behind it has the same one.)
     Rectangle {
         anchors.fill: parent
         color: "#000000"
-        opacity: root.lockMode ? 0 : 0.85 * root.seg(0.6, 1)
+        opacity: root.lockMode ? 0 : 0.85 * root.seg(root.unlockStyle === "aperture" ? 0.8 : 0.6, 1)
     }
 
     // ------------------------------------------------------------ small parts
@@ -882,7 +955,11 @@ Rectangle {
         // the full width from the start, so centred text doesn't slide while it types
         implicitWidth: Math.ceil(metrics.advanceWidth) + 4
         implicitHeight: label.implicitHeight
-        onFullChanged: { count = 0; caretOn = full !== ""; typer.restart() }
+        onFullChanged: {
+            count = root.reducedMotion ? full.length : 0
+            caretOn = !root.reducedMotion && !root.previewSettings && full !== ""
+            if (!root.reducedMotion && !root.previewSettings) typer.restart()
+        }
         Timer {
             id: typer
             interval: tw.speed
@@ -896,7 +973,7 @@ Rectangle {
         TextMetrics { id: metrics; text: tw.full; font: label.font }
         Text {
             id: label
-            text: tw.full.substring(0, tw.count)
+            text: root.reducedMotion || root.previewSettings ? tw.full : tw.full.substring(0, tw.count)
             color: tw.textColor
             font.family: tw.family
             font.pixelSize: tw.pixelSize
@@ -928,12 +1005,18 @@ Rectangle {
         property bool danger: false
         signal clicked()
         width: 42; height: 42; radius: 12
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: tip
+        Accessible.onPressAction: sb.clicked()
+        Keys.onSpacePressed: sb.clicked()
+        Keys.onReturnPressed: sb.clicked()
         color: sbMouse.containsMouse ? (danger ? Qt.rgba(0.85, 0.27, 0.33, 0.35) : Qt.rgba(1, 1, 1, 0.16)) : Qt.rgba(1, 1, 1, 0.08)
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.08)
-        scale: sbMouse.pressed ? 0.92 : 1
-        Behavior on color { ColorAnimation { duration: 140 } }
-        Behavior on scale { NumberAnimation { duration: 120 } }
+        border.color: activeFocus ? root.accent : Qt.rgba(1, 1, 1, 0.08)
+        scale: !root.reducedMotion && sbMouse.pressed ? 0.92 : 1
+        Behavior on color { enabled: !root.reducedMotion; ColorAnimation { duration: 140 } }
+        Behavior on scale { enabled: !root.reducedMotion; NumberAnimation { duration: 120 } }
         Text {
             anchors.centerIn: parent
             text: sb.glyph
@@ -949,11 +1032,11 @@ Rectangle {
             anchors.bottomMargin: 8
             text: sb.tip
             visible: sb.tip !== ""
-            opacity: sbMouse.containsMouse ? 1 : 0
+            opacity: sb.activeFocus || sbMouse.containsMouse ? 1 : 0
             color: "#ffffff"
             font.family: "JetBrainsMono Nerd Font"
             font.pixelSize: 11
-            Behavior on opacity { NumberAnimation { duration: 140 } }
+            Behavior on opacity { enabled: !root.reducedMotion; NumberAnimation { duration: 140 } }
         }
     }
 
@@ -964,12 +1047,18 @@ Rectangle {
         property bool clickable: false
         signal clicked()
         height: 34
+        activeFocusOnTab: clickable
+        Accessible.role: clickable ? Accessible.Button : Accessible.StaticText
+        Accessible.name: label
+        Accessible.onPressAction: if (clickable) pill.clicked()
+        Keys.onSpacePressed: if (clickable) pill.clicked()
+        Keys.onReturnPressed: if (clickable) pill.clicked()
         width: pillRow.implicitWidth + 26
         radius: 10
         color: pillMouse.containsMouse && clickable ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.08)
-        Behavior on color { ColorAnimation { duration: 140 } }
+        border.color: activeFocus ? root.accent : Qt.rgba(1, 1, 1, 0.08)
+        Behavior on color { enabled: !root.reducedMotion; ColorAnimation { duration: 140 } }
         Row {
             id: pillRow
             anchors.centerIn: parent

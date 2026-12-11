@@ -13,13 +13,13 @@ PanelWindow {
 
     readonly property bool open: PanelState.open && (PanelState.screen === "" ? Quickshell.screens.indexOf(modelData) === 0
                                                                               : modelData.name === PanelState.screen)
-    readonly property int cardWidth: 400
+    readonly property int cardWidth: Math.max(1, Math.min(400, win.width - 2 * sideGap))
     readonly property int bottomGap: 58          // above the floating taskbar
     readonly property int taskbar: 50            // the strip at the bottom that clicks pass through to
     readonly property int sideGap: 12
 
     property real shown: open ? 1 : 0
-    Behavior on shown { NumberAnimation { duration: win.open ? 320 : 200; easing.type: win.open ? Easing.OutCubic : Easing.InCubic } }
+    Behavior on shown { NumberAnimation { duration: Theme.duration(win.open ? 320 : 200); easing.type: win.open ? Easing.OutCubic : Easing.InCubic } }
     visible: shown > 0.001
 
     anchors { top: true; bottom: true; left: true; right: true }
@@ -28,7 +28,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "achref-tray"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    BackgroundEffect.blurRegion: open ? blur : null
+    BackgroundEffect.blurRegion: open && Theme.panelOpacity < 1 ? blur : null
     Region { id: blur; item: card; radius: Theme.radius }
 
     // the window takes the mouse everywhere but the taskbar
@@ -66,9 +66,9 @@ PanelWindow {
             layer.enabled: true
             layer.effect: MultiEffect {
                 shadowEnabled: true
-                shadowColor: "#99000000"
-                shadowBlur: 0.9
-                shadowVerticalOffset: 6
+                shadowColor: Theme.shadow
+                shadowBlur: Theme.shadowBlur
+                shadowVerticalOffset: Theme.shadowDrop
                 autoPaddingEnabled: true
             }
         }
@@ -108,7 +108,7 @@ PanelWindow {
                     Rectangle {
                         width: 30; height: 30; radius: 9
                         color: Theme.accentSoft
-                        Icon { anchors.centerIn: parent; text: page.item ? page.item.glyph : ""; size: 16; color: Theme.accent }
+                        Icon { anchors.centerIn: parent; text: page.item ? page.item.glyph : ""; size: 16; color: Theme.accentInk }
                     }
                     Txt {
                         height: 30
