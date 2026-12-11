@@ -1,0 +1,19 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [{"Name": "achref"}],
+    "Category": "Utilities",
+    "Description": "Focus and break timer for the system tray.",
+    "EnabledByDefault": true,
+    "Icon": "chronometer",
+    "Id": "org.achref.focus-timer.tray",
+    "License": "GPL-3.0-or-later",
+    "Name": "Focus Timer",
+    "Version": "1.0.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "X-Plasma-NotificationArea": "true",
+  "X-Plasma-NotificationAreaCategory": "ApplicationStatus",
+  "X-Plasma-API": "declarativeappletscript",
+  "X-Plasma-MainScript": "ui/main.qml"
+}
