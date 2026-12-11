@@ -265,11 +265,12 @@ def catalog() -> list[dict]:
             })
     for iid, inst in state.items():
         if iid not in seen:
-            _, path = _parse_id(iid)
+            ref, path = _parse_id(iid)
             cat = path.split("/")[0]
             label, cat_icon = category_of(cat)
             items.append({
-                "id": iid, "path": path, "source": "", "name": inst.get("name", iid),
+                "id": iid, "path": path, "source": ref.removeprefix("user/") if iid.startswith("@") else "",
+                "removed": True, "name": inst.get("name", iid),
                 "description": "This item was removed from the store.", "icon": cat_icon,
                 "screenshot": "", "version": inst.get("version", ""), "author": "", "license": "",
                 "homepage": "", "customize": [], "customizeNote": "", "requires": [], "hardware": [], "pacman": [], "aur": [],
@@ -280,16 +281,18 @@ def catalog() -> list[dict]:
 
 
 # ------------------------------------------------------------------ hardware
-# Items can say what they need in store.json:  "hardware": ["wifi"] | ["laptop"] | ["bluetooth"]
+# Items declare capability keys in the store.json "hardware" list.
 HARDWARE = {
     "laptop": "Laptop only",
     "wifi": "Needs Wi-Fi",
     "bluetooth": "Needs Bluetooth",
+    "touchpad": "Needs a touchpad",
+    "hotspot": "Needs Wi-Fi access point support",
 }
 
 
 def detect_hardware() -> dict:
-    """What this PC has: {laptop, wifi, bluetooth} (best guesses, the app lets you change them)."""
+    """Detect the hardware capabilities used by store manifests."""
     sys_ = Path("/sys/class")
     def read(p: Path) -> str:
         try:
@@ -302,7 +305,20 @@ def detect_hardware() -> dict:
     laptop = laptop or read(Path("/sys/class/dmi/id/chassis_type")) in {"8", "9", "10", "11", "14", "30", "31", "32"}
     wifi = any((n / "wireless").exists() or (n / "phy80211").exists() for n in (sys_ / "net").glob("*"))
     bluetooth = any((sys_ / "bluetooth").glob("hci*"))
-    return {"laptop": laptop, "wifi": wifi, "bluetooth": bluetooth}
+    touchpad = any(
+        "E:ID_INPUT_TOUCHPAD=1" in read(path).splitlines()
+        for path in Path("/run/udev/data").glob("c13:*")
+    )
+    hotspot = False
+    if wifi and shutil.which("nmcli"):
+        result = subprocess.run(["nmcli", "--terse", "--fields", "WIFI-PROPERTIES.AP", "device", "show"],
+                                capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
+        hotspot = "WIFI-PROPERTIES.AP:yes" in result.stdout.splitlines()
+    if wifi and not hotspot and shutil.which("iw"):
+        result = subprocess.run(["iw", "list"], capture_output=True, text=True)
+        hotspot = any(line.strip() == "* AP" for line in result.stdout.splitlines())
+    return {"laptop": laptop, "wifi": wifi, "bluetooth": bluetooth,
+            "touchpad": touchpad, "hotspot": hotspot}
 
 
 def fits(item: dict, hw: dict) -> bool:
@@ -355,13 +371,15 @@ def _export(item_id: str) -> tuple[Path, str]:
     return dest, tree
 
 
-def install(item_id: str, log: Log, gui: bool = False, _seen: set | None = None) -> None:
+def install(item_id: str, log: Log, gui: bool = False, _seen: set | None = None, *, force: bool = False,
+            _hw: dict | None = None) -> None:
     """Install (or update) an item and, first, everything it requires."""
     top = _seen is None
     seen = set() if top else _seen
     if item_id in seen:
         return
-    seen.add(item_id)
+    if _hw is None:
+        _hw = detect_hardware()
     if top:
         sync_mirror()
 
@@ -369,11 +387,23 @@ def install(item_id: str, log: Log, gui: bool = False, _seen: set | None = None)
     m = json.loads((src / "store.json").read_text()) if (src / "store.json").exists() else {}
     source = item_id[1:].split("/", 1)[0] if item_id.startswith("@") else ""
 
+    missing = [HARDWARE[h] for h in m.get("hardware", []) if h in HARDWARE and not _hw.get(h)]
+    if missing and not force:
+        raise StoreError(f"{item_id} is unsupported on this system: {', '.join(missing)}")
+    seen.add(item_id)
+    try:
+        _install_export(item_id, src, tree, m, source, seen, _hw, log, gui)
+    except Exception:
+        seen.discard(item_id)
+        raise
+
+
+def _install_export(item_id, src, tree, m, source, seen, hw, log, gui):
     for dep in m.get("requires", []):
         dep_id = _item_id(source, dep)
         if dep_id not in load_state():
             log(f"── {item_id} needs {dep_id}")
-            install(dep_id, log, gui, seen)
+            install(dep_id, log, gui, seen, _hw=hw)
 
     pkgs = m.get("packages", {})
     install_packages(list(pkgs.get("pacman", [])), list(pkgs.get("aur", [])), log, gui)
@@ -432,10 +462,11 @@ def install_all(item_ids: list[str], log: Log, gui: bool = False) -> None:
     sync_mirror()
     seen: set = set()
     failed: list[str] = []
+    hw = detect_hardware()
     for n, item_id in enumerate(item_ids, 1):
         log(f"━━ [{n}/{len(item_ids)}] {item_id}")
         try:
-            install(item_id, log, gui, seen)
+            install(item_id, log, gui, seen, _hw=hw)
         except Exception as e:
             log(f"✗ {item_id}: {e}")
             failed.append(item_id)
@@ -609,7 +640,6 @@ def _scripts(kind: str, payload: str, plugin_id: str) -> tuple[str, str]:
 def github_status() -> dict:
     """Who is signed in to GitHub and where publishing would go."""
     slug = repo_slug()
-    owner = slug.split("/")[0]
     if not shutil.which("gh"):
         return {"ready": False, "login": "", "mode": "", "message": "The GitHub CLI (gh) is not installed."}
     p = subprocess.run(["gh", "api", "user", "--jq", ".login"], capture_output=True, text=True)
@@ -618,15 +648,11 @@ def github_status() -> dict:
         return {"ready": False, "login": "", "mode": "", "message": "Not signed in to GitHub."}
     p = subprocess.run(["gh", "api", f"repos/{slug}", "--jq", ".permissions.push"], capture_output=True, text=True)
     can_push = p.stdout.strip() == "true"
-    if can_push and login.lower() == owner.lower():
-        return {"ready": True, "login": login, "mode": "main",
-                "message": f"Signed in as {login}. Publishing goes straight into the store (main)."}
     if can_push:
         return {"ready": True, "login": login, "mode": "branch",
                 "message": f"Signed in as {login}. Publishing goes to your branch user/{login}."}
-    return {"ready": True, "login": login, "mode": "fork",
-            "message": f"Signed in as {login}. You can't push to {slug}, so publishing copies it to your "
-                       f"account and sends the owner a pull request."}
+    return {"ready": False, "login": login, "mode": "",
+            "message": f"Signed in as {login}. Ask the owner of {slug} for write access to publish."}
 
 
 def publish(kind: str, source_path: str, name: str, description: str, version: str, log: Log) -> str:
@@ -634,7 +660,7 @@ def publish(kind: str, source_path: str, name: str, description: str, version: s
     gh = github_status()
     if not gh["ready"]:
         raise StoreError(gh["message"])
-    login, mode, slug = gh["login"], gh["mode"], repo_slug()
+    login, slug = gh["login"], repo_slug()
     if kind not in KINDS:
         raise StoreError(f"Unknown kind {kind}")
     src = Path(source_path)
@@ -656,13 +682,10 @@ def publish(kind: str, source_path: str, name: str, description: str, version: s
     _git("remote", "set-url", "origin", repo_url(slug), cwd=WORK)
     _git("fetch", "--quiet", "origin", cwd=WORK, log=log)
 
-    if mode == "main":
-        branch, base = "main", "origin/main"
-    else:
-        branch = f"user/{login}"
-        has_branch = bool(_git("ls-remote", "--heads", "origin", branch, cwd=WORK).strip())
-        base = f"origin/{branch}" if (mode == "branch" and has_branch) else "origin/main"
-    if mode == "branch" and base == "origin/main":
+    branch = f"user/{login}"
+    has_branch = bool(_git("ls-remote", "--heads", "origin", branch, cwd=WORK).strip())
+    base = f"origin/{branch}" if has_branch else "origin/main"
+    if not has_branch:
         # a new community branch starts empty and holds only its owner's items
         _git("checkout", "--quiet", "--force", "--detach", "origin/main", cwd=WORK)
         _git("branch", "-D", branch, cwd=WORK, check=False)
@@ -705,7 +728,7 @@ def publish(kind: str, source_path: str, name: str, description: str, version: s
     (dest / "store.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
 
     item_path = f"{cat}/{item_name}"
-    item_id = item_path if mode == "main" else f"@{login}/{item_path}"
+    item_id = f"@{login}/{item_path}"
     _git("add", "-A", ".", cwd=WORK)
     if not _git("status", "--porcelain", cwd=WORK).strip():
         log("Nothing changed: the store already has this exact version.")
@@ -714,20 +737,6 @@ def publish(kind: str, source_path: str, name: str, description: str, version: s
     title = f"{verb} {item_path}: {name.strip()}"
     _git("-c", f"user.name={login}", "-c", f"user.email={login}@users.noreply.github.com",
          "commit", "--quiet", "-m", title, cwd=WORK, log=log)
-
-    if mode == "fork":
-        _run(["gh", "repo", "fork", slug, "--clone=false", "--remote=false"], log)
-        fork_url = f"https://github.com/{login}/{slug.split('/')[1]}.git"
-        _git("push", "--force", fork_url, f"HEAD:refs/heads/{branch}", cwd=WORK, log=log)
-        body = f"{description.strip()}\n\nPublished from Setup Store by @{login}."
-        p = subprocess.run(["gh", "pr", "create", "--repo", slug, "--base", "main",
-                            "--head", f"{login}:{branch}", "--title", title, "--body", body],
-                           capture_output=True, text=True)
-        log((p.stdout + p.stderr).strip())
-        if p.returncode != 0 and "already exists" not in p.stderr:
-            raise StoreError("Pushed to your fork, but could not open the pull request.")
-        log("✓ Pull request sent. The item appears in the store once the owner merges it.")
-        return item_id
 
     _git("push", "origin", f"HEAD:refs/heads/{branch}", cwd=WORK, log=log)
     log(f"✓ Published to {branch}. Everyone sees it on their next refresh.")

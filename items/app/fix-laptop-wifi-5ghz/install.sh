@@ -28,6 +28,7 @@ cc="${cc^^}"
 # already set (an update, or installing again): no password needed
 if grep -qsx "options cfg80211 ieee80211_regdom=$cc" /etc/modprobe.d/wifi-regdom.conf \
    && grep -qs "iw reg set $cc\$" /etc/systemd/system/wifi-regdom.service \
+   && systemctl is-enabled --quiet wifi-regdom.service \
    && iw reg get 2>/dev/null | grep -q "^country $cc:"; then
     echo "The Wi-Fi country is already $cc, now and after reboots."
     exit 0

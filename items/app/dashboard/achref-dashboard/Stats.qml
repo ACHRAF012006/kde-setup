@@ -55,6 +55,7 @@ Singleton {
     property string weatherPlace: ""
     property string weatherHumidity: ""
     property string weatherWind: ""
+    property bool openOnHover: true
     property string weatherLocation: ""   // from config.json, empty = automatic
 
     readonly property real memFrac: memTotal > 0 ? memUsed / memTotal : 0
@@ -111,6 +112,7 @@ Singleton {
                 try {
                     const c = JSON.parse(text)
                     s.weatherLocation = c.weatherLocation || ""
+                    s.openOnHover = c.openOnHover !== false
                 } catch (e) {}
                 weatherProc.running = true
             }

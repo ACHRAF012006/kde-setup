@@ -150,6 +150,11 @@ Rectangle {
         function onInformationMessage(message) {
             if (root.phase !== "success") root.info = message
         }
+        function onResetRequested() {
+            password.clear()
+            root.phase = "idle"
+            root.info = ""
+        }
         function onLoginSucceeded() {
             root.phase = "success"
         }
@@ -601,14 +606,15 @@ Rectangle {
                         verticalAlignment: TextInput.AlignVCenter
                         echoMode: reveal.shown ? TextInput.Normal : TextInput.Password
                         passwordCharacter: "•"
-                        // hidden mode draws its own dots (below); the real text stays invisible
-                        color: reveal.shown ? root.text : "transparent"
-                        selectionColor: reveal.shown ? root.accent : "transparent"
-                        selectedTextColor: reveal.shown ? "#ffffff" : "transparent"
+                        // Use Qt's masked rendering while editing within the password.
+                        readonly property bool nativeRendering: reveal.shown || cursorPosition < length || selectedText.length > 0
+                        color: nativeRendering ? root.text : "transparent"
+                        selectionColor: nativeRendering ? root.accent : "transparent"
+                        selectedTextColor: nativeRendering ? "#ffffff" : "transparent"
                         cursorDelegate: Rectangle {
                             width: 2
                             color: root.accent
-                            visible: reveal.shown && password.activeFocus
+                            visible: password.nativeRendering && password.activeFocus
                             SequentialAnimation on opacity { loops: Animation.Infinite; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
                         }
                         property int lastLength: 0
@@ -643,7 +649,7 @@ Rectangle {
                     Item {
                         anchors.fill: password
                         clip: true
-                        visible: !reveal.shown
+                        visible: !password.nativeRendering
                         Row {
                             id: dotsRow
                             anchors.verticalCenter: parent.verticalCenter

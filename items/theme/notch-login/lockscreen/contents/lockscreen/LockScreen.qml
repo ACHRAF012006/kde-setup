@@ -33,6 +33,7 @@ Item {
         readonly property bool canPowerOff: false
         signal loginFailed()
         signal loginSucceeded()
+        signal resetRequested()
         signal informationMessage(string message)
         function login(user, password, session) {
             if (authenticator.pamTimeout) lock.pending = password
@@ -68,11 +69,21 @@ Item {
         icon: kscreenlocker_userImage !== "" ? "file://" + kscreenlocker_userImage : ""
     })
 
+    // Release the reader when the greeter goes idle. The timer starts a new
+    // authentication attempt as soon as the greeter becomes visible again.
+    onViewVisibleChanged: {
+        if (!viewVisible && !unlocking && !authenticator.unlocked) {
+            lock.pending = ""
+            authenticator.stopAuthenticating()
+            sddm.resetRequested()
+        }
+    }
+
     // ---- the locker's side
     Connections {
         target: authenticator
         function onFailed(kind) {
-            if (lock.unlocking) return
+            if (lock.unlocking || !lock.viewVisible) return
             if (kind === 0) sddm.loginFailed()                       // the password
             else sddm.informationMessage("Fingerprint not recognised") // fingerprint etc.
             authenticator.startAuthenticating()
@@ -85,8 +96,8 @@ Item {
             closeLater.interval = ui.item && ui.item.unlockMs ? ui.item.unlockMs + 50 : 0
             closeLater.start()
         }
-        function onInfoMessageChanged() { if (!lock.unlocking && authenticator.infoMessage) sddm.informationMessage(authenticator.infoMessage) }
-        function onErrorMessageChanged() { if (!lock.unlocking && authenticator.errorMessage) sddm.informationMessage(authenticator.errorMessage) }
+        function onInfoMessageChanged() { if (!lock.unlocking && lock.viewVisible && authenticator.infoMessage) sddm.informationMessage(authenticator.infoMessage) }
+        function onErrorMessageChanged() { if (!lock.unlocking && lock.viewVisible && authenticator.errorMessage) sddm.informationMessage(authenticator.errorMessage) }
         function onPamTimeoutChanged() {
             if (!authenticator.pamTimeout && lock.pending.length > 0) {
                 authenticator.respond(lock.pending)

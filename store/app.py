@@ -174,6 +174,10 @@ class Store(QObject):
     def install(self, item_id: str) -> None:
         self._start(item_id, lambda log: backend.install(item_id, log, gui=True))
 
+    @pyqtSlot(str)
+    def forceInstall(self, item_id: str) -> None:
+        self._start(item_id, lambda log: backend.install(item_id, log, gui=True, force=True))
+
     @pyqtSlot("QStringList")
     def installAll(self, item_ids: list) -> None:
         ids = list(item_ids)
@@ -186,7 +190,7 @@ class Store(QObject):
 
     @pyqtProperty("QVariantMap", constant=True)
     def hardware(self) -> dict:
-        """What this PC has, detected once: {laptop, wifi, bluetooth}."""
+        """Hardware capabilities detected when the Store opens."""
         if not hasattr(self, "_hw"):
             self._hw = backend.detect_hardware()
         return self._hw

@@ -3,11 +3,15 @@ set -euo pipefail
 cd "$(dirname "$0")"
 dest="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/achref-dashboard"
 mkdir -p "$dest"
-# keep the user's own config.json (weather city) on updates
-[[ -f "$dest/config.json" ]] && cp "$dest/config.json" /tmp/achref-dashboard-config.$$
+# Keep local preferences when replacing the dashboard files.
 rm -f "$dest"/*.qml
-cp achref-dashboard/* "$dest/"
-[[ -f /tmp/achref-dashboard-config.$$ ]] && mv /tmp/achref-dashboard-config.$$ "$dest/config.json"
+cp achref-dashboard/*.qml achref-dashboard/*.conf "$dest/"
+if [[ ! -f "$dest/config.json" ]]; then
+    cp achref-dashboard/config.json "$dest/"
+fi
+if [[ -f "${STORE_CUSTOM_FILE:-}" ]]; then
+    bash configure.sh "$STORE_CUSTOM_FILE" --no-restart
+fi
 
 mkdir -p "$HOME/.config/autostart"
 cat > "$HOME/.config/autostart/achref-dashboard.desktop" <<DESKTOP

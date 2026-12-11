@@ -66,8 +66,8 @@ PanelWindow {
     anchors.top: true
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    focusable: open
-    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: open && pinned ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "achref-dashboard"
 
     implicitWidth: contentWidth + 2 * panelPad + 2 * shadowPad
@@ -82,10 +82,15 @@ PanelWindow {
     BackgroundEffect.blurRegion: win.open ? openBlur : null
     Region { id: openBlur; item: panel; radius: Theme.radius }
 
+    TapHandler {
+        enabled: !win.open && !Stats.openOnHover
+        onTapped: win.openFromNotch()
+    }
+
     Timer {
         id: openDelay
         interval: 140
-        onTriggered: if (!win.open && panelHover.hovered) win.openFromNotch()
+        onTriggered: if (Stats.openOnHover && !win.open && panelHover.hovered) win.openFromNotch()
     }
     Timer {
         id: closeDelay
@@ -235,7 +240,7 @@ PanelWindow {
 
             Item {
                 anchors.fill: parent
-                focus: win.open
+                focus: win.open && win.pinned
                 Keys.onEscapePressed: win.open = false
                 Keys.onLeftPressed: win.tab = (win.tab + 2) % 3
                 Keys.onRightPressed: win.tab = (win.tab + 1) % 3

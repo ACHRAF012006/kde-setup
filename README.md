@@ -32,7 +32,7 @@ setup-store publish wallpaper ~/Pictures/sunset.jpg "Sunset" "Warm evening sky"
 
 ## How it's organised
 
-Everything is on `main`, one folder per item:
+The Store app is on `main`. Each published item lives in a folder on its publisher branch:
 
 ```
 items/<category>/<name>/
@@ -56,13 +56,9 @@ items/<category>/<name>/
 
 Click **Publish** in the app, pick the type (KWin script, effect, widget, global theme, splash screen, Plasma theme, colour scheme, icons, cursors or wallpaper), pick it from the list of things on your PC, and give it a name. The app writes `store.json`, `install.sh` and `uninstall.sh` for you. The first time, **Sign in to GitHub** opens a terminal for a one-time browser sign-in.
 
-Where it goes depends on who you are:
+The owner and collaborators with GitHub write access publish to their own `user/<github-login>` branch. Give your friend write access to let them publish. Both stores show publisher branches after refreshing, and **Download all** lets you install or update one publisher at a time.
 
-| You are | Publishing… |
-|---|---|
-| The repo owner | commits straight to `main`. |
-| A collaborator (the owner gave you write access) | commits to your own branch, `user/<your-login>`. The store shows community branches to everyone, marked with your name. |
-| Anyone else | forks the repo to your account, pushes your item there and opens a pull request. Once the owner merges it, it's in the store. |
+Items already on `main` still appear as **Main catalog**. The Store can check hardware requirements declared by an item. Unsupported items are skipped in bulk installs, and their details offer a separate **Force install** action.
 
 Publishing the same name again updates the item, and everyone who installed it gets an update.
 

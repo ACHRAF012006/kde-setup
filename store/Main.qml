@@ -35,6 +35,11 @@ Kirigami.ApplicationWindow {
     function countIn(key) { return store.items.filter(i => i.category === key).length; }
     function itemFor(id) { return store.items.find(i => i.id === id) || null; }
     function openDetails(item) { selected = item; detailsDialog.open(); }
+    function missingHardware(item) {
+        return (item.hardware || []).filter(h => !store.hardware[h])
+    }
+    function supported(item) { return missingHardware(item).length === 0 }
+    function forceInstall(item) { logText = ""; logDialog.open(); store.forceInstall(item.id); }
     function startInstall(item) { logText = ""; logDialog.open(); store.install(item.id); }
     function startUninstall(item) { logText = ""; logDialog.open(); store.uninstall(item.id); }
     function canCustomize(item) { return !!item && item.installed && (item.customize || []).length > 0 }
@@ -75,7 +80,7 @@ Kirigami.ApplicationWindow {
             Kirigami.Action {
                 icon.name: "download"
                 text: root.pendingItems.length ? "Download all (" + root.pendingItems.length + ")" : "Download all"
-                tooltip: "Install everything shown that isn't installed yet, and update the rest"
+                tooltip: "Choose one publisher to install or update its items"
                 enabled: store.job === "" && !store.loading && root.pendingItems.length > 0
                 onTriggered: downloadAllDialog.open()
             },
@@ -272,7 +277,7 @@ Kirigami.ApplicationWindow {
         readonly property var app: QQC2.ApplicationWindow.window
         property var item
         readonly property bool working: store.job === (item ? item.id : "")
-        enabled: item && store.job === ""
+        enabled: item && store.job === "" && (app.supported(item) || (item.installed && !item.updateAvailable))
         icon.name: working ? "" : item.updateAvailable ? "update-none" : item.installed ? "edit-delete" : "download"
         text: working ? "Working…" : item.updateAvailable ? "Update" : item.installed ? "Uninstall" : "Install"
         onClicked: item.installed && !item.updateAvailable ? app.startUninstall(item) : app.startInstall(item)
@@ -307,33 +312,16 @@ Kirigami.ApplicationWindow {
                         color: card.item.updateAvailable ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.positiveTextColor
                         implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth
                     }
-                    // ⋮ : more for this item (Appearance… when it has options)
-                    QQC2.ToolButton {
-                        visible: card.app.canCustomize(card.item)
-                        icon.name: "overflow-menu"
-                        display: QQC2.AbstractButton.IconOnly
-                        text: "More"
-                        implicitWidth: Kirigami.Units.iconSizes.medium; implicitHeight: implicitWidth
-                        onClicked: moreMenu.popup()
-                        QQC2.Menu {
-                            id: moreMenu
-                            QQC2.MenuItem {
-                                text: "Appearance…"
-                                icon.name: "preferences-desktop-theme"
-                                enabled: store.job === ""
-                                onTriggered: card.app.openAppearance(card.item)
-                            }
-                            QQC2.MenuItem {
-                                text: "Details"
-                                icon.name: "documentinfo"
-                                onTriggered: card.app.openDetails(card.item)
-                            }
-                        }
-                    }
+
                 }
                 QQC2.Label {
                     text: [card.item.categoryLabel, card.item.version, card.item.community ? "by " + card.item.author : ""].filter(s => s).join("  ·  ")
                     opacity: 0.6
+                    font: Kirigami.Theme.smallFont
+                }
+                QQC2.Label {
+                    visible: !card.app.supported(card.item)
+                    text: "Not supported on this system"
                     font: Kirigami.Theme.smallFont
                 }
                 QQC2.Label {
@@ -345,7 +333,17 @@ Kirigami.ApplicationWindow {
                     maximumLineCount: 2
                     opacity: 0.85
                 }
-                ActionButton { item: card.item; Layout.alignment: Qt.AlignRight }
+                RowLayout {
+                    Layout.alignment: Qt.AlignRight
+                    QQC2.Button {
+                        visible: card.app.canCustomize(card.item)
+                        enabled: store.job === ""
+                        icon.name: "preferences-desktop-theme"
+                        text: "Appearance…"
+                        onClicked: card.app.openAppearance(card.item)
+                    }
+                    ActionButton { item: card.item }
+                }
             }
         }
     }
@@ -383,10 +381,23 @@ Kirigami.ApplicationWindow {
                 onTriggered: root.startUninstall(detailsDialog.it)
             },
             Kirigami.Action {
+                text: "Reinstall"; icon.name: "view-refresh"
+                visible: detailsDialog.it.installed && !detailsDialog.it.updateAvailable
+                         && !detailsDialog.it.removed && root.supported(detailsDialog.it)
+                enabled: store.job === ""
+                onTriggered: root.startInstall(detailsDialog.it)
+            },
+            Kirigami.Action {
+                text: "Force install"; icon.name: "dialog-warning"
+                visible: !root.supported(detailsDialog.it)
+                enabled: store.job === ""
+                onTriggered: root.forceInstall(detailsDialog.it)
+            },
+            Kirigami.Action {
                 readonly property var it: detailsDialog.it
                 text: it.updateAvailable ? "Update" : it.installed ? "Uninstall" : "Install"
                 icon.name: it.updateAvailable ? "update-none" : it.installed ? "edit-delete" : "download"
-                enabled: store.job === ""
+                enabled: store.job === "" && (root.supported(it) || (it.installed && !it.updateAvailable))
                 onTriggered: it.installed && !it.updateAvailable ? root.startUninstall(it) : root.startInstall(it)
             }
         ]
@@ -423,6 +434,14 @@ Kirigami.ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 26
                 text: root.selected ? root.selected.description : ""
+                wrapMode: Text.WordWrap
+            }
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                visible: !root.supported(detailsDialog.it)
+                text: "Not supported on this system · " + root.missingHardware(detailsDialog.it)
+                      .map(h => store.hardwareLabels[h]).join(", ")
                 wrapMode: Text.WordWrap
             }
 
@@ -507,7 +526,7 @@ Kirigami.ApplicationWindow {
                 onTriggered: store.checkGithub()
             },
             Kirigami.Action {
-                text: store.github.mode === "fork" ? "Send pull request" : "Publish"
+                text: "Publish"
                 icon.name: "cloud-upload"
                 enabled: store.github.ready && store.job === "" && sourceBox.currentIndex >= 0 && nameField.text.trim() !== ""
                 onTriggered: {
@@ -598,25 +617,22 @@ Kirigami.ApplicationWindow {
     // ---- Download all: what kind of PC is this? Then pick what to install.
     Kirigami.Dialog {
         id: downloadAllDialog
+        objectName: "downloadAllDialog"
         title: "Download all"
         preferredWidth: Kirigami.Units.gridUnit * 30
         padding: Kirigami.Units.largeSpacing * 2
         standardButtons: Kirigami.Dialog.NoButton
 
-        // this PC, detected; the switches below can change it
-        property var hw: ({})
-        property var picked: ({})       // item id -> install it?
-        function missing(item) { return (item.hardware || []).filter(h => !hw[h]) }
-        // installed items only get updated; new ones are picked if this PC can use them
-        function resetPicks() {
-            const p = {}
-            for (const i of root.pendingItems) p[i.id] = i.installed || missing(i).length === 0
+        property var picked: ({})
+        readonly property var publishers: [...new Set(root.pendingItems.map(i => i.source || ""))].sort()
+        readonly property var publisherItems: root.pendingItems.filter(i => (i.source || "") === publisher.currentValue)
+        readonly property var chosen: publisherItems.filter(i => root.supported(i) && picked[i.id] !== false)
+        function toggle(id) {
+            const p = Object.assign({}, picked)
+            p[id] = picked[id] === false
             picked = p
         }
-        function setHw(key, value) { const h = Object.assign({}, hw); h[key] = value; hw = h; resetPicks() }
-        function toggle(id) { const p = Object.assign({}, picked); p[id] = !p[id]; picked = p }
-        readonly property var chosen: root.pendingItems.filter(i => picked[i.id])
-        onAboutToShow: { hw = Object.assign({}, store.hardware); resetPicks() }
+        onAboutToShow: picked = ({})
 
         customFooterActions: [
             Kirigami.Action {
@@ -635,44 +651,15 @@ Kirigami.ApplicationWindow {
         ColumnLayout {
             spacing: Kirigami.Units.largeSpacing
 
-            Kirigami.Heading { level: 4; text: "This PC" }
-            QQC2.Label {
+            Kirigami.Heading { level: 4; text: "Publisher" }
+            QQC2.ComboBox {
+                id: publisher
                 Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                opacity: 0.7
-                text: "Detected automatically. Change it if it's wrong: things this PC can't use are left out."
+                textRole: "label"
+                valueRole: "source"
+                model: downloadAllDialog.publishers.map(source => ({source, label: source || "Main catalog"}))
+                onActivated: downloadAllDialog.picked = ({})
             }
-            RowLayout {
-                spacing: Kirigami.Units.smallSpacing
-                QQC2.ButtonGroup { id: kindGroup }
-                QQC2.RadioButton {
-                    text: "Laptop"
-                    icon.name: "computer-laptop"
-                    QQC2.ButtonGroup.group: kindGroup
-                    checked: !!downloadAllDialog.hw.laptop
-                    onClicked: downloadAllDialog.setHw("laptop", true)
-                }
-                QQC2.RadioButton {
-                    text: "Desktop"
-                    icon.name: "computer"
-                    QQC2.ButtonGroup.group: kindGroup
-                    checked: !downloadAllDialog.hw.laptop
-                    onClicked: downloadAllDialog.setHw("laptop", false)
-                }
-            }
-            QQC2.CheckBox {
-                text: "Has Wi-Fi"
-                checked: !!downloadAllDialog.hw.wifi
-                onClicked: downloadAllDialog.setHw("wifi", checked)
-            }
-            QQC2.CheckBox {
-                text: "Has Bluetooth"
-                checked: !!downloadAllDialog.hw.bluetooth
-                onClicked: downloadAllDialog.setHw("bluetooth", checked)
-            }
-
-            Kirigami.Separator { Layout.fillWidth: true }
-            Kirigami.Heading { level: 4; text: "Install or update" }
 
             QQC2.ScrollView {
                 Layout.fillWidth: true
@@ -682,17 +669,17 @@ Kirigami.ApplicationWindow {
                     width: parent.width
                     spacing: 0
                     Repeater {
-                        model: root.pendingItems
+                        model: downloadAllDialog.publisherItems
                         delegate: QQC2.CheckDelegate {
                             required property var modelData
-                            readonly property var lacks: downloadAllDialog.missing(modelData)
+                            readonly property var lacks: root.missingHardware(modelData)
                             Layout.fillWidth: true
                             icon.name: modelData.icon.indexOf("/") === -1 ? modelData.icon : ""
                             icon.source: modelData.icon.indexOf("/") !== -1 ? modelData.icon : ""
                             text: modelData.name + (modelData.installed ? "  (update)" : "")
                                   + (lacks.length ? "  · " + lacks.map(h => store.hardwareLabels[h]).join(", ") : "")
-                            opacity: lacks.length && !checked ? 0.55 : 1
-                            checked: !!downloadAllDialog.picked[modelData.id]
+                            enabled: lacks.length === 0
+                            checked: enabled && downloadAllDialog.picked[modelData.id] !== false
                             onClicked: downloadAllDialog.toggle(modelData.id)
                         }
                     }

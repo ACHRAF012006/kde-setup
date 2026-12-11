@@ -38,13 +38,15 @@ def main(argv: list[str]) -> int:
             hw = backend.detect_hardware()
             pending = [i for i in backend.catalog() if not i["installed"] or i["updateAvailable"]]
             for i in pending:
-                if not i["installed"] and not backend.fits(i, hw):
+                if not backend.fits(i, hw):
                     print(f"  skipping {i['id']}: " + ", ".join(backend.HARDWARE[h] for h in i["hardware"] if not hw.get(h)).lower())
-            todo = [i["id"] for i in pending if i["installed"] or backend.fits(i, hw)]
+            todo = [i["id"] for i in pending if backend.fits(i, hw)]
             if not todo:
                 print("Everything is installed and up to date.")
             else:
                 backend.install_all(todo, print)
+        elif cmd == "install" and len(args) == 2 and args[0] == "--force":
+            backend.install(args[1], print, force=True)
         elif cmd == "install" and args:
             for i in args:
                 backend.install(i, print)
