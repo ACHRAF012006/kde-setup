@@ -1,189 +1,138 @@
+// Dashboard adaptation of the Animated Timer presentation in caelestia-dev-suite (7e68864).
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 
-Item {
-    id: page
-    implicitHeight: body.implicitHeight
+Rectangle {
+    id: root
     signal keyboardRequested()
+    implicitHeight: 286
+    radius: Theme.radius
+    color: Theme.card
 
-    component TimerButton: QQC2.Button {
-        id: control
-        property bool primary: false
-        font.family: Theme.font
-        font.weight: Font.DemiBold
-        implicitHeight: 38
-        padding: 8
+    readonly property bool activeCountdown: FocusTimer.running || FocusTimer.paused
+    readonly property int displaySeconds: activeCountdown || FocusTimer.finished
+        ? FocusTimer.seconds : FocusTimer.totalSeconds
+    readonly property bool editable: FocusTimer.ready && !activeCountdown
 
-        background: Rectangle {
-            radius: 8
-            color: control.primary ? Theme.accent
-                : control.hovered ? Theme.cardHover : Theme.card
-            border.color: control.activeFocus ? Theme.accentInk : Theme.border
-        }
-        contentItem: Text {
-            text: control.text
-            font: control.font
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            color: control.primary ? Theme.onAccent : Theme.text
-            opacity: control.enabled ? 1 : 0.55
-            elide: Text.ElideRight
-        }
+    QtObject {
+        id: timerAdapter
+        readonly property bool motion: !Theme.reduceMotion
+        readonly property var snapshot: ({
+            state: FocusTimer.running ? "Running" : FocusTimer.paused ? "Paused"
+                : FocusTimer.finished ? "Completed" : "Ready",
+            fraction: FocusTimer.totalSeconds > 0 ? FocusTimer.seconds / FocusTimer.totalSeconds : 1,
+            cycle: FocusTimer.cycle
+        })
     }
 
-    component DurationField: ColumnLayout {
-        id: field
-        property string label
-        property int amount
-        property int limit: 59
-        signal edited(int amount)
+    function units(index) {
+        if (index === 0) return Math.floor(displaySeconds / 3600);
+        return index === 1 ? Math.floor(displaySeconds / 60) % 60 : displaySeconds % 60;
+    }
 
-        Layout.fillWidth: true
-        Layout.preferredWidth: 1
-        spacing: 3
-        Txt {
-            Layout.fillWidth: true
-            text: field.label
-            color: Theme.subtext
-            horizontalAlignment: Text.AlignHCenter
-        }
-        QQC2.SpinBox {
-            id: editor
-            Layout.fillWidth: true
-            editable: true
-            from: 0
-            to: field.limit
-            value: field.amount
-            enabled: FocusTimer.ready && !FocusTimer.running && !FocusTimer.paused
-            Accessible.name: field.label
-            implicitHeight: 42
-            leftPadding: 32
-            rightPadding: 32
-            textFromValue: number => String(number).padStart(2, "0")
-            onValueModified: field.edited(value)
-
-            background: Rectangle {
-                radius: 8
-                color: Theme.card
-                border.color: editor.activeFocus ? Theme.accentInk : Theme.border
-            }
-            contentItem: TextInput {
-                text: editor.displayText
-                font.family: Theme.mono
-                font.pixelSize: 18
-                color: Theme.text
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.onAccent
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                selectByMouse: true
-                readOnly: !editor.editable
-                inputMethodHints: Qt.ImhDigitsOnly
-                validator: editor.validator
-            }
-            down.indicator: Txt {
-                width: 32; height: editor.height
-                text: "−"; horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                color: editor.down.pressed ? Theme.accentInk : Theme.subtext
-            }
-            up.indicator: Txt {
-                x: editor.width - width
-                width: 32; height: editor.height
-                text: "+"; horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                color: editor.up.pressed ? Theme.accentInk : Theme.subtext
-            }
-            TapHandler {
-                gesturePolicy: TapHandler.DragThreshold
-                onPressedChanged: if (pressed) page.keyboardRequested()
-            }
-        }
+    function setUnit(index, value) {
+        const limit = index === 0 ? 99 : 59;
+        const clamped = Math.max(0, Math.min(limit, value));
+        const factor = [3600, 60, 1][index];
+        const current = Math.floor(FocusTimer.totalSeconds / factor) % (limit + 1);
+        FocusTimer.setDuration(FocusTimer.totalSeconds + (clamped - current) * factor);
     }
 
     ColumnLayout {
-        id: body
-        width: Math.min(parent.width, 480)
-        anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Theme.gap
+        anchors.fill: parent
+        anchors.margins: Theme.pad
+        spacing: 8
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
-            DurationField {
-                label: "Hours"
-                limit: 99
-                amount: Math.floor(FocusTimer.totalSeconds / 3600)
-                onEdited: value => FocusTimer.setDuration(value * 3600 + FocusTimer.totalSeconds % 3600)
+            spacing: 8
+            Icon { text: Theme.iClock; color: Theme.subtext; size: 16 }
+            Txt {
+                text: FocusTimer.finished ? "Time’s up" : timerAdapter.snapshot.state
+                color: Theme.subtext
+                font.pixelSize: 13
             }
-            DurationField {
-                label: "Minutes"
-                amount: Math.floor(FocusTimer.totalSeconds / 60) % 60
-                onEdited: value => FocusTimer.setDuration(FocusTimer.totalSeconds
-                    - Math.floor(FocusTimer.totalSeconds / 60) % 60 * 60 + value * 60)
-            }
-            DurationField {
-                label: "Seconds"
-                amount: FocusTimer.totalSeconds % 60
-                onEdited: value => FocusTimer.setDuration(FocusTimer.totalSeconds - FocusTimer.totalSeconds % 60 + value)
+        }
+
+        Item {
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            Layout.minimumHeight: 112
+            RowLayout {
+                id: digits
+                anchors.centerIn: parent
+                spacing: 14
+                TimerHourglass {
+                    controller: timerAdapter
+                    animationActive: root.visible && Ui.shown
+                    Layout.preferredWidth: 46
+                    Layout.preferredHeight: 72
+                    Layout.rightMargin: 12
+                }
+                Repeater {
+                    model: 3
+                    RowLayout {
+                        id: unitItem
+                        required property int index
+                        spacing: 4
+                        TimerDigit {
+                            controller: timerAdapter
+                            unit: unitItem.index
+                            value: root.units(unitItem.index)
+                            editable: root.editable
+                            onAdjusted: delta => root.setUnit(unitItem.index, root.units(unitItem.index) + delta)
+                            onEntered: value => root.setUnit(unitItem.index, value)
+                            onKeyboardRequested: root.keyboardRequested()
+                        }
+                        Txt {
+                            visible: unitItem.index < 2
+                            text: ":"
+                            font.family: Theme.mono
+                            font.pixelSize: 28
+                            color: Theme.subtext
+                        }
+                    }
+                }
             }
         }
 
         Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 146
-            radius: Theme.radiusSmall
-            color: Theme.card
-
-            Column {
-                anchors.centerIn: parent
-                spacing: 3
-                Txt {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: FocusTimer.display
-                    font.family: Theme.mono
-                    font.pixelSize: 43
-                    font.weight: Font.DemiBold
-                }
-                Txt {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: FocusTimer.finished ? "Time’s up" : FocusTimer.paused ? "Paused"
-                        : FocusTimer.running ? "In progress" : FocusTimer.totalSeconds > 0 ? "Ready" : "Set a duration"
-                    color: Theme.subtext
-                }
-            }
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: Math.min(parent.width, 480)
+            implicitHeight: 2
+            radius: 1
+            color: Theme.track
             Rectangle {
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 10
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: parent.width - 26
-                height: 3
-                radius: height / 2
-                color: Theme.track
-                Rectangle {
-                    width: FocusTimer.totalSeconds > 0 ? parent.width * (1 - FocusTimer.seconds / FocusTimer.totalSeconds) : 0
-                    height: parent.height
-                    radius: height / 2
-                    color: Theme.accentInk
-                }
+                width: parent.width * (1 - Math.max(0, Math.min(1, timerAdapter.snapshot.fraction)))
+                height: parent.height
+                radius: 1
+                color: Theme.accent
+                Behavior on width { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
             }
         }
-
         RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-            TimerButton {
-                Layout.fillWidth: true
-                primary: true
-                enabled: FocusTimer.ready && FocusTimer.totalSeconds > 0
+            Layout.alignment: Qt.AlignHCenter
+            spacing: 8
+            TimerControl {
                 text: FocusTimer.running ? "Pause" : FocusTimer.paused ? "Resume" : "Start"
+                icon: FocusTimer.running ? "pause" : "play_arrow"
+                primary: true
+                motion: timerAdapter.motion
+                enabled: FocusTimer.ready && FocusTimer.totalSeconds > 0
                 onClicked: FocusTimer.running ? FocusTimer.pause() : FocusTimer.start()
             }
-            TimerButton {
-                text: "Reset"
-                enabled: FocusTimer.running || FocusTimer.paused || FocusTimer.finished
-                onClicked: FocusTimer.reset()
+            TimerControl {
+                id: resetButton
+                icon: "restart_alt"
+                implicitWidth: 38
+                Accessible.name: "Reset timer"
+                motion: timerAdapter.motion
+                enabled: root.activeCountdown || FocusTimer.finished
+                onClicked: {
+                    resetButton.rotationTarget += 360;
+                    FocusTimer.reset();
+                }
             }
         }
     }

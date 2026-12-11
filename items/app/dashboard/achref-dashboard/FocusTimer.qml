@@ -9,6 +9,7 @@ Singleton {
     readonly property int maximumSeconds: 99 * 3600 + 59 * 60 + 59
     property int totalSeconds: 0
     property real deadline: 0
+    property int cycle: 0
     property int pausedSeconds: 0
     property real now: Date.now()
     property bool finished: false
@@ -106,6 +107,7 @@ Singleton {
     function start() {
         if (!ready || running || totalSeconds === 0) return
         now = Date.now()
+        if (!paused) cycle++
         deadline = now + (paused ? pausedSeconds : totalSeconds) * 1000
         pausedSeconds = 0
         finished = false
