@@ -45,6 +45,5 @@ PY
 # Weather and hover are read when the dashboard starts. Both hosts watch the
 # shared visual preferences so appearance-only changes leave open panels in place.
 if [[ "$changed" == dashboard && "${2:-}" != --no-restart ]]; then
-    qs -c achref-dashboard kill >/dev/null 2>&1 || true
-    setsid -f qs -c achref-dashboard >/dev/null 2>&1 < /dev/null
+    bash "$(dirname "$0")/restart-dashboard.sh" restart
 fi

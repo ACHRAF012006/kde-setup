@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
-if ! test -f "$config_home/quickshell/achref-dashboard/TimerHourglass.qml" 2>/dev/null; then
-    echo "Update Notch to version 1.14 or later before installing Timer." >&2
+lifecycle="$config_home/quickshell/achref-dashboard/restart-dashboard.sh"
+if [[ ! -f "$lifecycle" ]]; then
+    echo "Update Notch to version 1.14.1 or later before installing Timer." >&2
     exit 1
 fi
 mkdir -p "$config_home/kde-setup"
 touch "$config_home/kde-setup/focus-timer.enabled"
-if ! qs -c achref-dashboard ipc call timer refresh >/dev/null 2>&1; then
-    qs -d -n -c achref-dashboard
-fi
+bash "$lifecycle" refresh-timer
 echo "Timer installed. Hover over the notch and open Timer."

@@ -12,6 +12,7 @@ if [[ -f "$dest/shell.qml" ]]; then
     echo "Previous Notch configuration saved to $backup"
 fi
 mkdir -p "$dest"
+cp restart-dashboard.sh "$dest/"
 cp achref-dashboard/*.qml achref-dashboard/*.conf achref-dashboard/fullscreen.{py,js} "$dest/"
 if [[ ! -f "$dest/config.json" ]]; then
     cp achref-dashboard/config.json "$dest/"
@@ -26,7 +27,7 @@ cat > "$HOME/.config/autostart/achref-dashboard.desktop" <<DESKTOP
 Type=Application
 Name=Notch
 Comment=Hover the notch at the top centre of the screen
-Exec=qs -c achref-dashboard
+Exec=qs -n -c achref-dashboard
 Icon=view-app-grid-symbolic
 X-KDE-autostart-phase=2
 DESKTOP
@@ -51,8 +52,7 @@ qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 kwriteconfig6 --file plasmarc --group OSD --key Enabled --delete
 
 # (re)start it now
-qs -c achref-dashboard kill >/dev/null 2>&1 || true
-setsid -f qs -c achref-dashboard >/dev/null 2>&1 < /dev/null
+bash restart-dashboard.sh restart
 # Dashboard 1.5.0 came with its own volume / network tray icons. They're separate items now
 # (Sound Mixer, Network): if they aren't installed, give the tray Plasma's icons back.
 old_vol="$HOME/.local/share/plasma/plasmoids/org.achref.dashboard.volume"
