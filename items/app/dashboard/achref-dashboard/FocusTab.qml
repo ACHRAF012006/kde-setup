@@ -5,11 +5,11 @@ import QtQuick.Layouts
 Item {
     id: page
     implicitHeight: body.implicitHeight
+    signal keyboardRequested()
 
     component TimerButton: QQC2.Button {
         id: control
         property bool primary: false
-        property bool selected: false
         font.family: Theme.font
         font.weight: Font.DemiBold
         implicitHeight: 38
@@ -18,9 +18,8 @@ Item {
         background: Rectangle {
             radius: 8
             color: control.primary ? Theme.accent
-                : control.selected ? Theme.accentSoft : control.hovered ? Theme.cardHover : Theme.card
-            border.color: control.activeFocus ? Theme.text
-                : control.selected ? Theme.accentInk : Theme.border
+                : control.hovered ? Theme.cardHover : Theme.card
+            border.color: control.activeFocus ? Theme.accentInk : Theme.border
         }
         contentItem: Text {
             text: control.text
@@ -33,6 +32,76 @@ Item {
         }
     }
 
+    component DurationField: ColumnLayout {
+        id: field
+        property string label
+        property int amount
+        property int limit: 59
+        signal edited(int amount)
+
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        spacing: 3
+        Txt {
+            Layout.fillWidth: true
+            text: field.label
+            color: Theme.subtext
+            horizontalAlignment: Text.AlignHCenter
+        }
+        QQC2.SpinBox {
+            id: editor
+            Layout.fillWidth: true
+            editable: true
+            from: 0
+            to: field.limit
+            value: field.amount
+            enabled: FocusTimer.ready && !FocusTimer.running && !FocusTimer.paused
+            Accessible.name: field.label
+            implicitHeight: 42
+            leftPadding: 32
+            rightPadding: 32
+            textFromValue: number => String(number).padStart(2, "0")
+            onValueModified: field.edited(value)
+
+            background: Rectangle {
+                radius: 8
+                color: Theme.card
+                border.color: editor.activeFocus ? Theme.accentInk : Theme.border
+            }
+            contentItem: TextInput {
+                text: editor.displayText
+                font.family: Theme.mono
+                font.pixelSize: 18
+                color: Theme.text
+                selectionColor: Theme.accent
+                selectedTextColor: Theme.onAccent
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                selectByMouse: true
+                readOnly: !editor.editable
+                inputMethodHints: Qt.ImhDigitsOnly
+                validator: editor.validator
+            }
+            down.indicator: Txt {
+                width: 32; height: editor.height
+                text: "−"; horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                color: editor.down.pressed ? Theme.accentInk : Theme.subtext
+            }
+            up.indicator: Txt {
+                x: editor.width - width
+                width: 32; height: editor.height
+                text: "+"; horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                color: editor.up.pressed ? Theme.accentInk : Theme.subtext
+            }
+            TapHandler {
+                gesturePolicy: TapHandler.DragThreshold
+                onPressedChanged: if (pressed) page.keyboardRequested()
+            }
+        }
+    }
+
     ColumnLayout {
         id: body
         width: Math.min(parent.width, 480)
@@ -42,19 +111,22 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
-            Repeater {
-                model: FocusTimer.presets
-                delegate: TimerButton {
-                    required property var modelData
-                    required property int index
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    text: modelData.name
-                    selected: FocusTimer.selected === index
-                    Accessible.description: selected ? "Selected preset" : ""
-                    enabled: FocusTimer.ready && !FocusTimer.running && !FocusTimer.paused
-                    onClicked: FocusTimer.choose(index)
-                }
+            DurationField {
+                label: "Hours"
+                limit: 99
+                amount: Math.floor(FocusTimer.totalSeconds / 3600)
+                onEdited: value => FocusTimer.setDuration(value * 3600 + FocusTimer.totalSeconds % 3600)
+            }
+            DurationField {
+                label: "Minutes"
+                amount: Math.floor(FocusTimer.totalSeconds / 60) % 60
+                onEdited: value => FocusTimer.setDuration(FocusTimer.totalSeconds
+                    - Math.floor(FocusTimer.totalSeconds / 60) % 60 * 60 + value * 60)
+            }
+            DurationField {
+                label: "Seconds"
+                amount: FocusTimer.totalSeconds % 60
+                onEdited: value => FocusTimer.setDuration(FocusTimer.totalSeconds - FocusTimer.totalSeconds % 60 + value)
             }
         }
 
@@ -76,8 +148,8 @@ Item {
                 }
                 Txt {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: FocusTimer.finished ? "Session complete" : FocusTimer.paused ? "Paused"
-                        : FocusTimer.running ? "In progress" : Math.round(FocusTimer.totalSeconds / 60) + " minutes"
+                    text: FocusTimer.finished ? "Time’s up" : FocusTimer.paused ? "Paused"
+                        : FocusTimer.running ? "In progress" : FocusTimer.totalSeconds > 0 ? "Ready" : "Set a duration"
                     color: Theme.subtext
                 }
             }
@@ -90,7 +162,7 @@ Item {
                 radius: height / 2
                 color: Theme.track
                 Rectangle {
-                    width: parent.width * (1 - FocusTimer.seconds / FocusTimer.totalSeconds)
+                    width: FocusTimer.totalSeconds > 0 ? parent.width * (1 - FocusTimer.seconds / FocusTimer.totalSeconds) : 0
                     height: parent.height
                     radius: height / 2
                     color: Theme.accentInk
@@ -104,7 +176,7 @@ Item {
             TimerButton {
                 Layout.fillWidth: true
                 primary: true
-                enabled: FocusTimer.ready
+                enabled: FocusTimer.ready && FocusTimer.totalSeconds > 0
                 text: FocusTimer.running ? "Pause" : FocusTimer.paused ? "Resume" : "Start"
                 onClicked: FocusTimer.running ? FocusTimer.pause() : FocusTimer.start()
             }

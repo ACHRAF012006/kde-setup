@@ -52,6 +52,11 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "timer"
+        function refresh(): void { FocusTimer.refreshAvailability() }
+    }
+
+    IpcHandler {
         target: "dashboard"
         function raiseMedia(): void { Media.raise() }
         function mediaInfo(): string { return JSON.stringify({ player: Media.hasPlayer ? Media.player.identity : null, title: Media.title, canRaise: Media.canRaise }) }

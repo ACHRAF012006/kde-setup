@@ -4,7 +4,7 @@ import Quickshell
 // What the closed notch shows: the time, or the playing song's cover and beats
 Item {
     id: n
-    readonly property bool focusActive: FocusTimer.running
+    readonly property bool focusActive: FocusTimer.running || FocusTimer.paused
     readonly property bool media: Media.playing && !focusActive
     property alias timeItem: time
     property alias artItem: art
@@ -30,7 +30,7 @@ Item {
         opacity: n.focusActive ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
-        Icon { anchors.verticalCenter: parent.verticalCenter; text: Theme.iClock; size: 15; color: Theme.accentInk }
+        Icon { anchors.verticalCenter: parent.verticalCenter; text: FocusTimer.paused ? Theme.iPause : Theme.iClock; size: 15; color: Theme.accentInk }
         Txt {
             anchors.verticalCenter: parent.verticalCenter
             text: FocusTimer.display

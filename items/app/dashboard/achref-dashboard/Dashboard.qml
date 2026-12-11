@@ -46,12 +46,13 @@ PanelWindow {
     readonly property int earSize: 10          // the curves where it meets the screen edge
     readonly property real notchW: osdShown ? 340 : notch.media ? 164 : 112
     readonly property int tabCount: FocusTimer.available ? 4 : 3
+    onTabCountChanged: if (tab >= tabCount) tab = 0
     readonly property int growMs: Theme.duration(360)
     readonly property int shrinkMs: Theme.duration(240)
 
     function openFromNotch() {
         if (fullscreen) return
-        tab = FocusTimer.running ? 3 : Media.playing ? 1 : 0
+        tab = FocusTimer.running || FocusTimer.paused ? 3 : Media.playing ? 1 : 0
         pinned = false
         fly()
         open = true
@@ -299,7 +300,7 @@ PanelWindow {
                                 { name: "Dashboard", icon: Theme.iDashboard },
                                 { name: "Media", icon: Theme.iMusic },
                                 { name: "Performance", icon: Theme.iGauge }
-                            ].concat(FocusTimer.available ? [{name: "Focus", icon: Theme.iClock}] : [])
+                            ].concat(FocusTimer.available ? [{name: "Timer", icon: Theme.iClock}] : [])
                             Item {
                                 required property var modelData
                                 required property int index
@@ -343,6 +344,7 @@ PanelWindow {
                     PerformanceTab { id: perf; opacity: win.tab === 2 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
                     FocusTab {
                         id: focusPage
+                        onKeyboardRequested: win.pinned = true
                         width: parent.width
                         opacity: win.tab === 3 && FocusTimer.available ? 1 : 0
                         visible: opacity > 0
@@ -362,7 +364,7 @@ PanelWindow {
     // ---------------------------------------------------------------- shared-element flights
     // The notch's time travels to the big clock in the open dashboard.
     function fly() {
-        if (Theme.reduceMotion || Media.playing || FocusTimer.running) return          // media opens with the panel growing, no flying cover
+        if (Theme.reduceMotion || Media.playing || FocusTimer.running || FocusTimer.paused) return          // media opens with the panel growing, no flying cover
         const root = win.contentItem
         const t = notch.timeItem, c = dash.clockText
         const s = t.mapToItem(root, t.width / 2, t.height / 2)

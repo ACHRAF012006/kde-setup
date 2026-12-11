@@ -1,9 +1,9 @@
 {
-  "name": "Focus Timer",
-  "description": "Adds a Focus tab to Notch with 25- and 50-minute sessions and a five-minute break. The closed notch displays the countdown. Pause, resume or reset from the dashboard, and get a Plasma notification when time is up.",
+  "name": "Timer",
+  "description": "Set a countdown in hours, minutes and seconds from the Timer tab in Notch. The notch shows the remaining time while the dashboard is closed. Pause, resume or reset from the dashboard, and get a Plasma notification when time is up.",
   "icon": "chronometer",
   "screenshot": "screenshot.png",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [
