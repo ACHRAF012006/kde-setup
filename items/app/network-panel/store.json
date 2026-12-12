@@ -2,7 +2,7 @@
   "name": "Network",
   "description": "A compact Network tray popup with live traffic, Wi-Fi controls and a Disconnect button. Expand Advanced details to see link speed, signal, IP addresses, gateways, DNS, DHCP lease information and MAC addresses.",
   "icon": "network-wired-activated",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],

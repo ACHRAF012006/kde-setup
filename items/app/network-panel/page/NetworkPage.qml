@@ -84,8 +84,11 @@ Item {
 
             // ---- status
             Rectangle {
+                id: statusCard
+                readonly property int summaryHeight: Net.primary ? 184 : 150
+                readonly property bool hasDetails: !!Net.primary && Net.details.length > 0
                 width: parent.width
-                height: Net.primary ? 184 : 150
+                height: summaryHeight + detailReveal.height
                 radius: Theme.radiusSmall
                 color: Theme.card
                 border.width: 1
@@ -134,8 +137,8 @@ Item {
 
                 ActionButton {
                     anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.margins: 12
+                    anchors.rightMargin: 14
+                    y: statusCard.summaryHeight - height - 12
                     visible: !!Net.primary
                     enabled: !Net.busy
                     text: Net.busy === "disconnect" ? "Disconnecting…" : "Disconnect"
@@ -177,48 +180,61 @@ Item {
                         }
                     }
                 }
-            }
+                ActionButton {
+                    id: advancedButton
+                    x: 14
+                    y: statusCard.summaryHeight - height - 12
+                    visible: statusCard.hasDetails
+                    text: page.advancedOpen ? "▾   Advanced details" : "▸   Advanced details"
+                    Accessible.name: page.advancedOpen ? "Hide advanced network details" : "Show advanced network details"
+                    onClicked: page.advancedOpen = !page.advancedOpen
+                }
 
-            ActionButton {
-                visible: !!Net.primary && Net.details.length > 0
-                width: parent.width
-                text: page.advancedOpen ? "▾   Advanced details" : "▸   Advanced details"
-                Accessible.name: page.advancedOpen ? "Hide advanced network details" : "Show advanced network details"
-                onClicked: page.advancedOpen = !page.advancedOpen
-            }
-
-            Rectangle {
-                visible: page.advancedOpen && !!Net.primary && Net.details.length > 0
-                width: parent.width
-                height: detailCol.implicitHeight + 20
-                radius: Theme.radiusSmall
-                color: Theme.card
-                border.width: 1
-                border.color: Theme.border
-                Column {
-                    id: detailCol
-                    x: 14; y: 10
+                Item {
+                    id: detailReveal
+                    x: 14
+                    y: statusCard.summaryHeight
                     width: parent.width - 28
-                    spacing: 6
-                    Repeater {
-                        model: Net.details
-                        Row {
-                            required property var modelData
-                            width: detailCol.width
-                            Txt {
-                                width: 112
-                                text: modelData.k
-                                color: Theme.subtext
-                                font.pixelSize: 11
-                            }
-                            Txt {
-                                width: parent.width - 112
-                                horizontalAlignment: Text.AlignRight
-                                text: modelData.v
-                                wrapMode: Text.WrapAnywhere
-                                elide: Text.ElideNone
-                                font.family: Theme.mono
-                                font.pixelSize: 11
+                    readonly property bool expanded: statusCard.hasDetails && page.advancedOpen
+                    height: expanded ? detailCol.implicitHeight + 20 : 0
+                    visible: height > 0
+                    clip: true
+
+                    Behavior on height {
+                        NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 1
+                        color: Theme.border
+                    }
+
+                    Column {
+                        id: detailCol
+                        y: 9
+                        width: parent.width
+                        spacing: 6
+                        Repeater {
+                            model: Net.details
+                            Row {
+                                required property var modelData
+                                width: detailCol.width
+                                Txt {
+                                    width: 112
+                                    text: modelData.k
+                                    color: Theme.subtext
+                                    font.pixelSize: 11
+                                }
+                                Txt {
+                                    width: parent.width - 112
+                                    horizontalAlignment: Text.AlignRight
+                                    text: modelData.v
+                                    wrapMode: Text.WrapAnywhere
+                                    elide: Text.ElideNone
+                                    font.family: Theme.mono
+                                    font.pixelSize: 11
+                                }
                             }
                         }
                     }
