@@ -449,6 +449,7 @@ class Filter:
         self.fwd_slot = None
         self.fwd_ids = {}           # slot -> tracking id
         self.fwd_keys = {}          # BTN_TOUCH / BTN_TOOL_* -> 0/1
+        self.slot_axes = {}         # Physical axis values, including frames consumed by gestures.
 
     def height(self):
         """Finger height on the pad: 0 at the bottom edge, 1 at the top."""
@@ -472,6 +473,36 @@ class Filter:
         if slot is not None and self.fwd_slot != slot:
             self.ui.write(E.EV_ABS, E.ABS_MT_SLOT, slot)
             self.fwd_slot = slot
+
+    def complete_contacts(self, frame, initial_slot):
+        """Carry unchanged physical axes over when the virtual device sees a new contact."""
+        if initial_slot is None:
+            return frame
+        slot = initial_slot
+        starts = []
+        updated = {}
+        for index, event in enumerate(frame):
+            if event.type != E.EV_ABS:
+                continue
+            if event.code == E.ABS_MT_SLOT:
+                slot = event.value
+            elif event.code == E.ABS_MT_TRACKING_ID:
+                if event.value >= 0:
+                    starts.append((index, slot, dict(self.slot_axes.get(slot, {}))))
+            elif E.ABS_MT_TOUCH_MAJOR <= event.code <= E.ABS_MT_TOOL_Y:
+                self.slot_axes.setdefault(slot, {})[event.code] = event.value
+                updated.setdefault(slot, set()).add(event.code)
+        if not starts:
+            return frame
+        complete = list(frame)
+        for index, slot, before in reversed(starts):
+            # Drivers can omit an axis whose value is unchanged in the reused slot.
+            # Forward those cached axes after the tracking ID, in the same frame.
+            complete[index + 1:index + 1] = [
+                evdev.InputEvent(0, 0, E.EV_ABS, code, value)
+                for code, value in before.items() if code not in updated.get(slot, ())
+            ]
+        return complete
 
     def forward(self, frame, initial_slot):
         # A physical driver can omit ABS_MT_SLOT when it reuses its current slot.
@@ -528,10 +559,15 @@ class Filter:
     def frame(self, frame):
         self.desk.flush_popup()
         if self.release_at is not None:
-            self.release_all()          # a new touch arrived before the delayed release: send it now
+            if not any((ev.type == E.EV_KEY and ev.code in (E.BTN_TOUCH, E.BTN_LEFT, E.BTN_RIGHT) and ev.value)
+                       or (ev.type == E.EV_ABS and ev.code == E.ABS_MT_TRACKING_ID and ev.value >= 0)
+                       for ev in frame):
+                return
+            self.release_all()          # clear the old tap before forwarding a new contact
         was_touching = self.touching
         prev_fingers = self.fingers
         initial_slot = self.slot
+        frame = self.complete_contacts(frame, initial_slot)
         buffered_frame = (frame, initial_slot)
         for ev in frame:
             if ev.type == E.EV_ABS:
@@ -625,11 +661,19 @@ class Filter:
         frame = []
         try:
             while True:
-                timeout = None if self.release_at is None else max(0.0, self.release_at - time.monotonic())
+                if self.release_at is not None:
+                    timeout = max(0.0, self.release_at - time.monotonic())
+                elif self.fwd_ids or any(self.fwd_keys.values()):
+                    timeout = 0.30
+                else:
+                    timeout = None
                 ready, _, _ = select.select([self.dev.fd], [], [], timeout)
                 if self.release_at is not None and time.monotonic() >= self.release_at:
                     self.release_all()
                 if not ready:
+                    if (self.fwd_ids or any(self.fwd_keys.values())) and not any(
+                            key == E.BTN_TOUCH or key in FINGER_TOOLS for key in self.dev.active_keys()):
+                        self.release_all()
                     continue
                 for ev in self.dev.read():
                     if ev.type == E.EV_SYN and ev.code == E.SYN_REPORT:
