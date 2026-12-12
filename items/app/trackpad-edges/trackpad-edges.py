@@ -13,6 +13,7 @@ Taps, clicks and moves away from the edge are passed through unchanged.
 
 Settings (optional): ~/.config/trackpad-edges.json, see DEFAULTS below.
 """
+import errno
 import json
 import math
 import select
@@ -428,7 +429,9 @@ class Filter:
         self.ui = evdev.UInput.from_device(dev, name=dev.name, vendor=dev.info.vendor, product=dev.info.product,
                                            version=dev.info.version, bustype=dev.info.bustype,
                                            input_props=dev.input_props())
-        self.x = self.y = 0
+        self.x, self.y = ax.value, ay.value
+        slot = dev.absinfo(E.ABS_MT_SLOT)
+        self.slot = slot.value if slot else None
         self.touching = False
         self.fingers = 0
         self.clicked = False
@@ -443,7 +446,7 @@ class Filter:
         self.three_start = (0, 0)
         self.release_at = None      # pending synthetic release after a swallowed 3-finger tap
         # what libinput has seen, so a swallowed touch can be released cleanly
-        self.fwd_slot = 0
+        self.fwd_slot = None
         self.fwd_ids = {}           # slot -> tracking id
         self.fwd_keys = {}          # BTN_TOUCH / BTN_TOOL_* -> 0/1
 
@@ -465,7 +468,15 @@ class Filter:
             z.add("bottom")
         return z
 
-    def forward(self, frame):
+    def select_virtual_slot(self, slot):
+        if slot is not None and self.fwd_slot != slot:
+            self.ui.write(E.EV_ABS, E.ABS_MT_SLOT, slot)
+            self.fwd_slot = slot
+
+    def forward(self, frame, initial_slot):
+        # A physical driver can omit ABS_MT_SLOT when it reuses its current slot.
+        # Synthetic releases and discarded gestures can leave the virtual slot elsewhere.
+        self.select_virtual_slot(initial_slot)
         for ev in frame:
             if ev.type == E.EV_ABS and ev.code == E.ABS_MT_SLOT:
                 self.fwd_slot = ev.value
@@ -483,7 +494,7 @@ class Filter:
         """Lift every finger libinput still thinks is down (after swallowing the rest of a touch)."""
         self.release_at = None
         for slot in list(self.fwd_ids):
-            self.ui.write(E.EV_ABS, E.ABS_MT_SLOT, slot)
+            self.select_virtual_slot(slot)
             self.ui.write(E.EV_ABS, E.ABS_MT_TRACKING_ID, -1)
         self.fwd_ids.clear()
         for code, val in list(self.fwd_keys.items()):
@@ -506,8 +517,8 @@ class Filter:
         log("enabled:", self.enabled)
 
     def replay(self):
-        for f in self.buffer:
-            self.forward(f)
+        for frame, initial_slot in self.buffer:
+            self.forward(frame, initial_slot)
         self.buffer = []
         self.mode = "pass"
 
@@ -520,12 +531,16 @@ class Filter:
             self.release_all()          # a new touch arrived before the delayed release: send it now
         was_touching = self.touching
         prev_fingers = self.fingers
+        initial_slot = self.slot
+        buffered_frame = (frame, initial_slot)
         for ev in frame:
             if ev.type == E.EV_ABS:
                 if ev.code == E.ABS_X:
                     self.x = ev.value
                 elif ev.code == E.ABS_Y:
                     self.y = ev.value
+                elif ev.code == E.ABS_MT_SLOT:
+                    self.slot = ev.value
             elif ev.type == E.EV_KEY:
                 if ev.code == E.BTN_TOUCH:
                     self.touching = ev.value != 0
@@ -541,7 +556,7 @@ class Filter:
             self.touch_t0 = time.monotonic()
 
         if self.mode == "three":
-            self.buffer.append(frame)
+            self.buffer.append(buffered_frame)
             moved = math.hypot((self.x - self.three_start[0]) * self.mmx, (self.y - self.three_start[1]) * self.mmy)
             quick = time.monotonic() - self.touch_t0 < 0.35
             if not self.touching and quick and moved < 3:
@@ -558,19 +573,19 @@ class Filter:
 
         if self.mode == "pass":
             if self.touching and self.fingers == 3 and prev_fingers < 3 and not self.clicked:
-                self.mode, self.buffer, self.three_start = "three", [frame], (self.x, self.y)
+                self.mode, self.buffer, self.three_start = "three", [buffered_frame], (self.x, self.y)
                 return
             if self.enabled and self.touching and not was_touching and self.fingers <= 1 and not self.clicked:
                 self.zones = self.zones_at(self.x, self.y)
                 if self.zones:
-                    self.mode, self.buffer, self.start = "pending", [frame], (self.x, self.y)
+                    self.mode, self.buffer, self.start = "pending", [buffered_frame], (self.x, self.y)
                     self.t0 = time.monotonic()
                     return
-            self.forward(frame)
+            self.forward(frame, initial_slot)
             return
 
         if self.mode == "pending":
-            self.buffer.append(frame)
+            self.buffer.append(buffered_frame)
             if not self.touching and time.monotonic() - self.t0 > 0.25:
                 self.buffer, self.mode = [], "pass"   # finger rested on the edge and lifted: not a tap
                 return
@@ -621,7 +636,7 @@ class Filter:
                         self.frame(frame)
                         frame = []
                     elif ev.type == E.EV_SYN and ev.code == E.SYN_DROPPED:
-                        frame = []
+                        raise OSError(errno.EOVERFLOW, "Touchpad events were dropped")
                     else:
                         frame.append(ev)
         finally:
@@ -676,6 +691,8 @@ def main():
         except OSError as ex:      # touchpad removed, resume from suspend, ...
             log("device error:", ex)
             time.sleep(1)
+        finally:
+            dev.close()
 
 
 if __name__ == "__main__":
