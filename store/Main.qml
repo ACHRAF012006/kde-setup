@@ -33,11 +33,15 @@ Kirigami.ApplicationWindow {
         if (filter === "community" && !i.community) return false
         if (filter === "appearance" && !canCustomize(i)) return false
         if (["all", "installed", "updates", "community", "appearance"].indexOf(filter) === -1 && i.category !== filter) return false
-        if (publisherFilter && publisherFilter !== (i.source ? "user/" + i.source : "main")) return false
-        if (compatibleOnly && !supported(i)) return false
+        if (filter !== "appearance" && publisherFilter && publisherFilter !== (i.source ? "user/" + i.source : "main")) return false
+        if (filter !== "appearance" && compatibleOnly && !supported(i)) return false
         const haystack = [i.name, i.description, i.path, i.author, i.source, i.categoryLabel].join(" ").toLowerCase()
         return search.toLowerCase().trim().split(/\s+/).every(word => haystack.includes(word))
     }).sort((left, right) => {
+        if (filter === "appearance") {
+            const weight = item => item.path === "app/dashboard" ? 2 : item.path === "theme/notch-login" ? 1 : 0
+            if (weight(left) !== weight(right)) return weight(right) - weight(left)
+        }
         const byName = left.name.localeCompare(right.name)
         if (sortOrder === "featured" && filter === "all" && !search.trim() && !publisherFilter) {
             const media = entry => Number(!!entry.screenshot) + Number(!!loginPreviewOption(entry))
@@ -66,7 +70,7 @@ Kirigami.ApplicationWindow {
         if (filter === "installed") return "Installed"
         if (filter === "updates") return "Updates"
         if (filter === "community") return "Community"
-        if (filter === "appearance") return "Appearance"
+        if (filter === "appearance") return "Customize desktop"
         const category = store.categories.find(entry => entry.key === filter)
         return category ? category.label : "Discover"
     }
@@ -213,7 +217,7 @@ Kirigami.ApplicationWindow {
                         }
 
                         Kirigami.ListSectionHeader { text: "Library"; Layout.fillWidth: true }
-                        SideEntry { key: "appearance"; label: "Appearance"; iconName: "preferences-desktop-theme"; count: store.items.filter(root.canCustomize).length }
+                        SideEntry { key: "appearance"; label: "Customize"; iconName: "preferences-desktop-theme"; count: store.items.filter(root.canCustomize).length }
                         SideEntry { key: "installed"; label: "Installed"; iconName: "checkmark"; count: root.installedCount }
                         SideEntry { key: "updates"; label: "Updates"; iconName: "update-none"; count: root.updateCount; highlightCount: root.updateCount > 0 }
                         SideEntry { key: "community"; label: "Community"; iconName: "system-users"; count: root.communityCount; visible: root.communityCount > 0 }
@@ -296,6 +300,7 @@ Kirigami.ApplicationWindow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: implicitHeight
                         spacing: Kirigami.Units.smallSpacing
+                        visible: root.filter !== "appearance"
                         QQC2.ComboBox {
                             model: root.publishers
                             textRole: "label"
@@ -586,7 +591,12 @@ Kirigami.ApplicationWindow {
             QQC2.Label {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                text: card.app.supported(card.item) ? card.item.description : "Not supported on this system"
+                text: !card.app.supported(card.item) ? "Not supported on this system"
+                    : card.app.filter === "appearance" && card.item.path === "app/dashboard"
+                        ? "Arrange and resize dashboard cards, choose visible tabs, and set the shared accent."
+                    : card.app.filter === "appearance" && card.item.path === "theme/notch-login"
+                        ? "Preview and adjust wallpaper, clock, card placement, and sign-in animations."
+                    : card.item.description
                 wrapMode: Text.WordWrap
                 elide: Text.ElideRight
                 maximumLineCount: 2
@@ -610,7 +620,8 @@ Kirigami.ApplicationWindow {
                 QQC2.Button {
                     visible: card.app.canCustomize(card.item) && !card.app.canReapplyWifi(card.item) && !card.item.updateAvailable
                     enabled: store.job === ""
-                    text: "Appearance"
+                    text: "Customize"
+                    icon.name: "preferences-desktop-theme"
                     onClicked: card.app.openAppearance(card.item)
                 }
                 ActionButton {
@@ -633,7 +644,7 @@ Kirigami.ApplicationWindow {
 
         customFooterActions: [
             Kirigami.Action {
-                text: "Appearance…"; icon.name: "preferences-desktop-theme"
+                text: "Customize…"; icon.name: "preferences-desktop-theme"
                 visible: root.canCustomize(detailsDialog.it)
                 enabled: store.job === ""
                 onTriggered: { detailsDialog.close(); root.openAppearance(detailsDialog.it); }
@@ -1140,14 +1151,27 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // ---- Appearance: a form built from the item's "customize" list
+    // ---- Item customization
     Kirigami.Dialog {
         id: appearanceDialog
+        objectName: "appearanceEditor"
         property var it: null
         property var options: []
         property var values: ({})
-        title: it ? it.name + " – Appearance" : "Appearance"
-        preferredWidth: Kirigami.Units.gridUnit * 30
+        readonly property bool dashboard: !!it && it.path === "app/dashboard" && !it.source
+            && options.some(option => option.key === "cardLayout")
+        readonly property bool login: !!it && it.path === "theme/notch-login" && !it.source
+        readonly property var visibleOptions: options.filter(option => {
+            if (dashboard) return editorTabs.currentIndex === 0
+                ? false
+                : !["cardLayout", "dashboardTabs", "dashboardScale"].includes(option.key)
+            if (login) return (editorTabs.currentIndex === 1) === ["motion", "unlockStyle"].includes(option.key)
+            return true
+        })
+        title: dashboard ? "Customize Dashboard" : login ? "Customize Login & Lock Screen"
+            : it ? "Customize " + it.name : "Customize"
+        preferredWidth: Kirigami.Units.gridUnit * (dashboard || login ? 43 : 30)
+        preferredHeight: Kirigami.Units.gridUnit * 34
         padding: Kirigami.Units.largeSpacing * 2
         standardButtons: Kirigami.Dialog.NoButton
 
@@ -1155,6 +1179,7 @@ Kirigami.ApplicationWindow {
             it = item
             options = item.customize || []
             values = root.appearanceValues(item)
+            editorTabs.setCurrentIndex(0)
         }
         function set(key, value) { const v = Object.assign({}, values); v[key] = value; values = v }
         function resetValues() { const v = {}; for (const o of options) v[o.key] = o.default !== undefined ? o.default : ""; values = v }
@@ -1166,7 +1191,7 @@ Kirigami.ApplicationWindow {
             },
             Kirigami.Action {
                 text: "Apply"; icon.name: "dialog-ok-apply"
-                enabled: store.job === ""
+                enabled: store.job === "" && (!appearanceDialog.dashboard || (dashboardEditor.item && dashboardEditor.item.valid))
                 onTriggered: {
                     const id = appearanceDialog.it.id, vals = appearanceDialog.values
                     appearanceDialog.close()
@@ -1177,148 +1202,205 @@ Kirigami.ApplicationWindow {
         ]
 
         ColumnLayout {
-        spacing: Kirigami.Units.largeSpacing
-        Kirigami.FormLayout {
-            Layout.fillWidth: true
-            Repeater {
-                model: appearanceDialog.options
-                delegate: Loader {
-                    id: opt
-                    required property var modelData
-                    readonly property var value: appearanceDialog.values[modelData.key]
-                    Kirigami.FormData.label: modelData.label + ":"
+            spacing: Kirigami.Units.largeSpacing
+
+            QQC2.TabBar {
+                id: editorTabs
+                objectName: "appearanceEditorTabs"
+                Layout.fillWidth: true
+                visible: appearanceDialog.dashboard || appearanceDialog.login
+                QQC2.TabButton { text: appearanceDialog.dashboard ? "Layout & tabs" : "Scene" }
+                QQC2.TabButton { text: appearanceDialog.dashboard ? "Appearance" : "Motion" }
+            }
+
+            Loader {
+                id: dashboardEditor
+                objectName: "dashboardEditor"
+                Layout.fillWidth: true
+                active: appearanceDialog.visible && appearanceDialog.dashboard
+                visible: active && editorTabs.currentIndex === 0
+                sourceComponent: DashboardEditor {
+                    values: appearanceDialog.values
+                    onChanged: (key, value) => appearanceDialog.set(key, value)
+                }
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                visible: appearanceDialog.visibleOptions.length > 0
+                columns: appearanceDialog.login && width >= Kirigami.Units.gridUnit * 29 ? 2 : 1
+                columnSpacing: Kirigami.Units.largeSpacing * 2
+                rowSpacing: Kirigami.Units.largeSpacing
+
+                Loader {
+                    id: loginEditor
+                    objectName: "loginEditor"
                     Layout.fillWidth: true
-                    sourceComponent: modelData.type === "image" ? imageOpt
-                        : modelData.type === "color" ? colorOpt
-                        : modelData.type === "choice" ? choiceOpt
-                        : modelData.type === "slider" ? sliderOpt
-                        : modelData.type === "bool" ? boolOpt : textOpt
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 21
+                    Layout.alignment: Qt.AlignTop
+                    active: appearanceDialog.visible && appearanceDialog.login
+                    visible: active
+                    sourceComponent: LoginScenePreview {
+                        settings: appearanceDialog.values
+                        showPlayback: editorTabs.currentIndex === 1
+                    }
+                }
 
-                    Component {
-                        id: imageOpt
-                        RowLayout {
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    spacing: Kirigami.Units.largeSpacing
+                    Repeater {
+                        model: appearanceDialog.visibleOptions
+                        delegate: ColumnLayout {
+                            id: field
+                            required property var modelData
+                            Layout.fillWidth: true
                             spacing: Kirigami.Units.smallSpacing
-                            Rectangle {
-                                Layout.preferredWidth: Kirigami.Units.gridUnit * 7
-                                Layout.preferredHeight: Kirigami.Units.gridUnit * 4
-                                radius: 4
-                                color: Kirigami.Theme.alternateBackgroundColor
-                                clip: true
-                                Image {
-                                    anchors.fill: parent
-                                    visible: opt.value !== ""
-                                    source: opt.value !== "" ? "file://" + opt.value : ""
-                                    sourceSize.width: 240
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                }
-                                QQC2.Label {
-                                    anchors.fill: parent
-                                    anchors.margins: 4
-                                    visible: opt.value === ""
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    wrapMode: Text.WordWrap
-                                    text: opt.modelData.emptyLabel || "Default"
-                                    font: Kirigami.Theme.smallFont
-                                    opacity: 0.7
-                                }
-                            }
-                            ColumnLayout {
-                                QQC2.Button {
-                                    text: "Choose…"; icon.name: "document-open"
-                                    onClicked: lookImagePicker.pick(opt.modelData.key)
-                                }
-                                QQC2.Button {
-                                    text: opt.modelData.emptyLabel || "Default"
-                                    icon.name: "edit-undo"
-                                    flat: true
-                                    visible: opt.value !== ""
-                                    onClicked: appearanceDialog.set(opt.modelData.key, "")
-                                }
-                            }
-                        }
-                    }
-                    Component {
-                        id: colorOpt
-                        RowLayout {
-                            spacing: Kirigami.Units.smallSpacing
-                            Repeater {
-                                model: opt.modelData.swatches || ["#3daee9", "#1abc9c", "#27ae60", "#f67400", "#da4453", "#9b59b6", "#e91e63", "#ffffff"]
-                                Rectangle {
-                                    required property string modelData
-                                    implicitWidth: 22; implicitHeight: 22; radius: 11
-                                    color: modelData
-                                    border.width: String(opt.value).toLowerCase() === modelData.toLowerCase() ? 3 : 1
-                                    border.color: String(opt.value).toLowerCase() === modelData.toLowerCase() ? Kirigami.Theme.textColor : Qt.rgba(0, 0, 0, 0.3)
-                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: appearanceDialog.set(opt.modelData.key, parent.modelData) }
-                                }
-                            }
-                            QQC2.ToolButton {
-                                icon.name: "color-picker"
-                                text: "Other…"
-                                display: QQC2.AbstractButton.IconOnly
-                                onClicked: lookColorPicker.pick(opt.modelData.key, opt.value)
-                            }
-                        }
-                    }
-                    Component {
-                        id: choiceOpt
-                        RowLayout {
-                            QQC2.ComboBox {
-                                model: opt.modelData.choices || []
-                                textRole: "label"
-                                valueRole: "value"
-                                currentIndex: Math.max(0, (opt.modelData.choices || []).findIndex(c => String(c.value) === String(opt.value)))
-                                onActivated: i => appearanceDialog.set(opt.modelData.key, opt.modelData.choices[i].value)
-                            }
-                            QQC2.Button {
-                                visible: opt.modelData.preview === "loginAnimation" && appearanceDialog.it
-                                         && appearanceDialog.it.path === "theme/notch-login"
-                                text: "Preview…"
-                                icon.name: "media-playback-start"
-                                onClicked: loginAnimationPreview.showSettings(appearanceDialog.values, opt.modelData.choices)
-                            }
-                        }
-                    }
+                            QQC2.Label { text: field.modelData.label }
+                            Loader {
+                                id: opt
+                                readonly property var modelData: field.modelData
+                                readonly property var value: appearanceDialog.values[modelData.key]
+                                Layout.fillWidth: true
+                                sourceComponent: modelData.type === "image" ? imageOpt
+                                : modelData.type === "color" ? colorOpt
+                                : modelData.type === "choice" ? choiceOpt
+                                : modelData.type === "slider" ? sliderOpt
+                                : modelData.type === "bool" ? boolOpt : textOpt
 
-                    Component {
-                        id: sliderOpt
-                        RowLayout {
-                            QQC2.Slider {
-                                Layout.preferredWidth: Kirigami.Units.gridUnit * 12
-                                from: opt.modelData.min !== undefined ? opt.modelData.min : 0
-                                to: opt.modelData.max !== undefined ? opt.modelData.max : 1
-                                value: Number(opt.value)
-                                // no stepSize: the desktop style draws tick marks for it; round instead
-                                onMoved: {
-                                    const st = opt.modelData.step || 0.05
-                                    appearanceDialog.set(opt.modelData.key, Math.round(Math.round(value / st) * st * 1000) / 1000)
+                                Component {
+                                    id: imageOpt
+                                    RowLayout {
+                                        spacing: Kirigami.Units.smallSpacing
+                                        Rectangle {
+                                            Layout.preferredWidth: Kirigami.Units.gridUnit * 7
+                                            Layout.preferredHeight: Kirigami.Units.gridUnit * 4
+                                            radius: 4
+                                            color: Kirigami.Theme.alternateBackgroundColor
+                                            clip: true
+                                            Image {
+                                                anchors.fill: parent
+                                                visible: opt.value !== ""
+                                                source: opt.value !== "" ? "file://" + opt.value : ""
+                                                sourceSize.width: 240
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                            }
+                                            QQC2.Label {
+                                                anchors.fill: parent
+                                                anchors.margins: 4
+                                                visible: opt.value === ""
+                                                horizontalAlignment: Text.AlignHCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                                wrapMode: Text.WordWrap
+                                                text: opt.modelData.emptyLabel || "Default"
+                                                font: Kirigami.Theme.smallFont
+                                                opacity: 0.7
+                                            }
+                                        }
+                                        ColumnLayout {
+                                            QQC2.Button {
+                                                text: "Choose…"; icon.name: "document-open"
+                                                onClicked: lookImagePicker.pick(opt.modelData.key)
+                                            }
+                                            QQC2.Button {
+                                                text: opt.modelData.emptyLabel || "Default"
+                                                icon.name: "edit-undo"
+                                                flat: true
+                                                visible: opt.value !== ""
+                                                onClicked: appearanceDialog.set(opt.modelData.key, "")
+                                            }
+                                        }
+                                    }
+                                }
+                                Component {
+                                    id: colorOpt
+                                    Flow {
+                                        spacing: Kirigami.Units.smallSpacing
+                                        Repeater {
+                                            model: opt.modelData.swatches || ["#3daee9", "#1abc9c", "#27ae60", "#f67400", "#da4453", "#9b59b6", "#e91e63", "#ffffff"]
+                                            Rectangle {
+                                                required property string modelData
+                                                implicitWidth: 22; implicitHeight: 22; radius: 11
+                                                color: modelData
+                                                border.width: String(opt.value).toLowerCase() === modelData.toLowerCase() ? 3 : 1
+                                                border.color: String(opt.value).toLowerCase() === modelData.toLowerCase() ? Kirigami.Theme.textColor : Qt.rgba(0, 0, 0, 0.3)
+                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: appearanceDialog.set(opt.modelData.key, parent.modelData) }
+                                            }
+                                        }
+                                        QQC2.ToolButton {
+                                            icon.name: "color-picker"
+                                            text: "Other…"
+                                            display: QQC2.AbstractButton.IconOnly
+                                            onClicked: lookColorPicker.pick(opt.modelData.key, opt.value)
+                                        }
+                                    }
+                                }
+                                Component {
+                                    id: choiceOpt
+                                    RowLayout {
+                                        QQC2.ComboBox {
+                                            Layout.fillWidth: true
+                                            Accessible.name: opt.modelData.label
+                                            model: opt.modelData.choices || []
+                                            textRole: "label"
+                                            valueRole: "value"
+                                            currentIndex: Math.max(0, (opt.modelData.choices || []).findIndex(c => String(c.value) === String(opt.value)))
+                                            onActivated: i => appearanceDialog.set(opt.modelData.key, opt.modelData.choices[i].value)
+                                        }
+                                        QQC2.Button {
+                                            visible: !appearanceDialog.login && opt.modelData.preview === "loginAnimation" && appearanceDialog.it
+                                                     && appearanceDialog.it.path === "theme/notch-login"
+                                            text: "Preview…"
+                                            icon.name: "media-playback-start"
+                                            onClicked: loginAnimationPreview.showSettings(appearanceDialog.values, opt.modelData.choices)
+                                        }
+                                    }
+                                }
+
+                                Component {
+                                    id: sliderOpt
+                                    RowLayout {
+                                        QQC2.Slider {
+                                            Layout.fillWidth: true
+                                            Accessible.name: opt.modelData.label
+                                            from: opt.modelData.min !== undefined ? opt.modelData.min : 0
+                                            to: opt.modelData.max !== undefined ? opt.modelData.max : 1
+                                            value: Number(opt.value)
+                                            // no stepSize: the desktop style draws tick marks for it; round instead
+                                            onMoved: {
+                                                const st = opt.modelData.step || 0.05
+                                                appearanceDialog.set(opt.modelData.key, Math.round(Math.round(value / st) * st * 1000) / 1000)
+                                            }
+                                        }
+                                        QQC2.Label {
+                                            text: opt.modelData.percent ? Math.round(Number(opt.value) * 100) + "%" : String(opt.value)
+                                            font.family: "monospace"
+                                        }
+                                    }
+                                }
+                                Component {
+                                    id: boolOpt
+                                    QQC2.Switch {
+                                        Accessible.name: opt.modelData.label
+                                        checked: opt.value === true || opt.value === "true"
+                                        onToggled: appearanceDialog.set(opt.modelData.key, checked)
+                                    }
+                                }
+                                Component {
+                                    id: textOpt
+                                    QQC2.TextField {
+                                        Accessible.name: opt.modelData.label
+                                        text: String(opt.value)
+                                        onEditingFinished: appearanceDialog.set(opt.modelData.key, text)
+                                    }
                                 }
                             }
-                            QQC2.Label {
-                                text: opt.modelData.percent ? Math.round(Number(opt.value) * 100) + "%" : String(opt.value)
-                                font.family: "monospace"
-                            }
-                        }
-                    }
-                    Component {
-                        id: boolOpt
-                        QQC2.Switch {
-                            checked: opt.value === true || opt.value === "true"
-                            onToggled: appearanceDialog.set(opt.modelData.key, checked)
-                        }
-                    }
-                    Component {
-                        id: textOpt
-                        QQC2.TextField {
-                            text: String(opt.value)
-                            onEditingFinished: appearanceDialog.set(opt.modelData.key, text)
                         }
                     }
                 }
             }
-        }
             QQC2.Label {
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 26

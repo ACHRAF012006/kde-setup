@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
+import "DashboardLayout.js" as LayoutSpec
 
 // One per screen: a small notch at the top centre that grows into the dashboard on hover.
 // Playing music: the notch shows the cover and beats, and opens on the Media tab.
@@ -24,16 +25,16 @@ PanelWindow {
     property bool contentShown: false  // panel content fades in a moment after the shape starts growing
     property bool settled: false       // fully open: size follows tab changes without the morph animation
 
-    readonly property int contentWidth: 820
+    readonly property int contentWidth: LayoutSpec.width
     readonly property int panelPad: 16
     readonly property int shadowPad: 30
     readonly property int topGap: 8
     readonly property int tabBarHeight: 40
-    readonly property int maxPageHeight: 458
+    readonly property int maxPageHeight: Math.max(458, dash.implicitHeight)
 
     readonly property real layoutWidth: contentWidth + 2 * panelPad
     readonly property real layoutHeight: tabBarHeight + Theme.gap + maxPageHeight + 2 * panelPad
-    readonly property real fitScale: screen ? Math.max(0.1, Math.min(1,
+    readonly property real fitScale: screen ? Math.max(0.1, Math.min(Stats.dashboardScale,
         (screen.width - 2 * shadowPad) / layoutWidth,
         (screen.height - topGap - shadowPad) / layoutHeight)) : 1
     readonly property real fullW: layoutWidth * fitScale
@@ -45,18 +46,32 @@ PanelWindow {
     readonly property int notchRadius: osdShown ? 20 : 14   // its rounded bottom corners
     readonly property int earSize: 10          // the curves where it meets the screen edge
     readonly property real notchW: osdShown ? 340 : notch.media ? 164 : notch.alarm ? 132 : 112
-    readonly property int tabCount: FocusTimer.available ? 4 : 3
-    onTabCountChanged: if (tab >= tabCount) tab = 0
+    readonly property var availableTabs: LayoutSpec.tabs.filter(entry =>
+        Stats.dashboardTabs[entry.key] !== false && (entry.key !== "timer" || FocusTimer.available))
+    readonly property var enabledTabs: availableTabs.length ? availableTabs : [LayoutSpec.tabs[0]]
+    readonly property int tabCount: enabledTabs.length
+    readonly property string activeTab: (enabledTabs[tab] || enabledTabs[0]).key
+    readonly property var tabIcons: ({ dashboard: Theme.iDashboard, media: Theme.iMusic,
+                                      performance: Theme.iGauge, timer: Theme.iClock })
+    onEnabledTabsChanged: if (tab >= tabCount) tab = 0
     readonly property int growMs: Theme.duration(360)
     readonly property int shrinkMs: Theme.duration(240)
 
     function openFromNotch() {
         if (fullscreen) return
-        tab = notch.alarm ? 3 : notch.media ? 1 : notch.focusActive ? 3 : 0
+        const requested = notch.alarm ? "timer" : notch.media ? "media" : notch.focusActive ? "timer" : "dashboard"
+        tab = Math.max(0, enabledTabs.findIndex(entry => entry.key === requested))
         pinned = false
         fly()
         open = true
     }
+    function selectTab(key) {
+        const index = enabledTabs.findIndex(entry => entry.key === key)
+        if (index < 0) return
+        tab = index
+        if (!open) toggle()
+    }
+
     function toggle() {
         if (fullscreen) return
         if (open) { open = false } else { pinned = true; open = true }
@@ -296,11 +311,7 @@ PanelWindow {
                         height: parent.height
                         Repeater {
                             id: tabs
-                            model: [
-                                { name: "Dashboard", icon: Theme.iDashboard },
-                                { name: "Media", icon: Theme.iMusic },
-                                { name: "Performance", icon: Theme.iGauge }
-                            ].concat(FocusTimer.available ? [{name: "Timer", icon: Theme.iClock}] : [])
+                            model: win.enabledTabs
                             Item {
                                 required property var modelData
                                 required property int index
@@ -310,9 +321,9 @@ PanelWindow {
                                 Row {
                                     anchors.centerIn: parent
                                     spacing: 8
-                                    Icon { text: modelData.icon; size: 16; color: current ? Theme.accentInk : Theme.subtext; height: 20 }
+                                    Icon { text: win.tabIcons[modelData.key]; size: 16; color: current ? Theme.accentInk : Theme.subtext; height: 20 }
                                     Txt {
-                                        text: modelData.name
+                                        text: modelData.label
                                         height: 20
                                         color: current ? Theme.text : Theme.subtext
                                         font.weight: current ? Font.DemiBold : Font.Normal
@@ -335,18 +346,18 @@ PanelWindow {
                 Item {
                     id: pages
                     width: parent.width
-                    height: [dash, media, perf, focusPage][Math.max(0, Math.min(win.tabCount - 1, win.tab))].implicitHeight
+                    height: ({dashboard: dash, media: media, performance: perf, timer: focusPage})[win.activeTab].implicitHeight
                     clip: true
                     Behavior on height { enabled: win.settled; NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
 
-                    DashboardTab { id: dash; opacity: win.tab === 0 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
-                    MediaTab { id: media; width: parent.width; opacity: win.tab === 1 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
-                    PerformanceTab { id: perf; opacity: win.tab === 2 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
+                    DashboardTab { id: dash; width: parent.width; opacity: win.activeTab === "dashboard" ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
+                    MediaTab { id: media; width: parent.width; opacity: win.activeTab === "media" ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
+                    PerformanceTab { id: perf; opacity: win.activeTab === "performance" ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
                     FocusTab {
                         id: focusPage
                         onKeyboardRequested: win.pinned = true
                         width: parent.width
-                        opacity: win.tab === 3 && FocusTimer.available ? 1 : 0
+                        opacity: win.activeTab === "timer" && FocusTimer.available ? 1 : 0
                         visible: opacity > 0
                         Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
                     }
@@ -364,13 +375,13 @@ PanelWindow {
     // ---------------------------------------------------------------- shared-element flights
     // The notch's time travels to the big clock in the open dashboard.
     function fly() {
-        if (Theme.reduceMotion || notch.mode !== "clock") return
+        if (Theme.reduceMotion || notch.mode !== "clock" || activeTab !== "dashboard") return
         const root = win.contentItem
         const t = notch.timeItem, c = dash.clockText
         const s = t.mapToItem(root, t.width / 2, t.height / 2)
         const e = c.mapToItem(root, c.width / 2, c.height / 2)
         flyClock.cx = s.x; flyClock.cy = s.y; flyClock.size = t.font.pixelSize
-        clockX.to = e.x; clockY.to = e.y; clockS.to = c.font.pixelSize * win.fitScale
+        clockX.to = e.x; clockY.to = e.y; clockS.to = c.font.pixelSize * win.fitScale * dash.clockScale
         Ui.flyingClock = true
         clockFlight.restart()
     }

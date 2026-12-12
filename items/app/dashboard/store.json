@@ -3,7 +3,7 @@
   "description": "A notch at the top centre of the screen, like a dynamic island. It shows the time, or the song that's playing with its spinning cover and music beats. It pops up when the volume, microphone, audio output, Bluetooth or Wi-Fi changes, and for Trackpad Edge Gestures, in place of Plasma's pop-ups. Hover it to open the dashboard: clock, quick toggles, media with lyrics, calendar, weather and system stats. Starts with your session.",
   "icon": "view-app-grid-symbolic",
   "screenshot": "screenshot.png",
-  "version": "1.15.1",
+  "version": "1.16.0",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],
@@ -53,7 +53,29 @@
       "label": "Reduce panel motion",
       "type": "bool",
       "default": false
+    },
+    {
+      "key": "dashboardScale",
+      "label": "Dashboard size",
+      "type": "slider",
+      "min": 0.75,
+      "max": 1.15,
+      "step": 0.05,
+      "percent": true,
+      "default": 1
+    },
+    {
+      "key": "cardLayout",
+      "label": "Card layout",
+      "type": "layout",
+      "default": {}
+    },
+    {
+      "key": "dashboardTabs",
+      "label": "Visible tabs",
+      "type": "tabs",
+      "default": {}
     }
   ],
-  "customizeNote": "Accent, opacity, and reduced motion also apply to updated Sound, Network, Brightness, Bluetooth, and Battery panels."
+  "customizeNote": "Accent, opacity, and reduced motion also apply to the matching tray popups."
 }

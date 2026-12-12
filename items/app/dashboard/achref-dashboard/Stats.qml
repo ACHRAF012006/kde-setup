@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import "DashboardLayout.js" as LayoutSpec
 import Quickshell
 import Quickshell.Io
 
@@ -55,6 +56,10 @@ Singleton {
     property string weatherPlace: ""
     property string weatherHumidity: ""
     property string weatherWind: ""
+    property var cardLayout: ({})
+    property var dashboardTabs: ({})
+    property real dashboardScale: 1
+
     property bool openOnHover: true
     property string weatherLocation: ""   // from config.json, empty = automatic
 
@@ -113,6 +118,10 @@ Singleton {
                     const c = JSON.parse(text)
                     s.weatherLocation = c.weatherLocation || ""
                     s.openOnHover = c.openOnHover !== false
+                    if (c.cardLayout && LayoutSpec.valid(c.cardLayout)) s.cardLayout = c.cardLayout
+                    s.dashboardTabs = c.dashboardTabs || {}
+                    if (typeof c.dashboardScale === "number" && c.dashboardScale >= 0.75 && c.dashboardScale <= 1.15)
+                        s.dashboardScale = c.dashboardScale
                 } catch (e) {}
                 weatherProc.running = true
             }
