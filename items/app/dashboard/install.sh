@@ -74,7 +74,11 @@ panels().forEach(function (p) {
   });
 });" >/dev/null 2>&1 || true
     rm -rf "$old_vol" "$old_net"
-    systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1 || true
+    if [[ -n "${STORE_PLASMA_RESTART_REQUEST:-}" ]]; then
+        touch "$STORE_PLASMA_RESTART_REQUEST"
+    else
+        systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1 || true
+    fi
 fi
 
 echo "Notch is running: hover the notch at the top centre of your screen."

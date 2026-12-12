@@ -21,7 +21,11 @@ print(changed ? "changed" : "same");'
     local out
     out=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js" 2>/dev/null || true)
     if [[ "$out" == *changed* ]]; then
-        systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1 || true
+        if [[ -n "${STORE_PLASMA_RESTART_REQUEST:-}" ]]; then
+            touch "$STORE_PLASMA_RESTART_REQUEST"
+        else
+            systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1 || true
+        fi
     fi
 }
 

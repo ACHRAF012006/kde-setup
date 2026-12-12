@@ -436,7 +436,7 @@ def _export(item_id: str) -> tuple[Path, str]:
 
 
 def install(item_id: str, log: Log, gui: bool = False, _seen: set | None = None, *, force: bool = False,
-            _hw: dict | None = None) -> None:
+            _hw: dict | None = None, _restart_request: Path | None = None) -> None:
     """Install (or update) an item and, first, everything it requires."""
     top = _seen is None
     seen = set() if top else _seen
@@ -456,18 +456,18 @@ def install(item_id: str, log: Log, gui: bool = False, _seen: set | None = None,
         raise StoreError(f"{item_id} is unsupported on this system: {', '.join(missing)}")
     seen.add(item_id)
     try:
-        _install_export(item_id, src, tree, m, source, seen, _hw, log, gui)
+        _install_export(item_id, src, tree, m, source, seen, _hw, log, gui, _restart_request)
     except Exception:
         seen.discard(item_id)
         raise
 
 
-def _install_export(item_id, src, tree, m, source, seen, hw, log, gui):
+def _install_export(item_id, src, tree, m, source, seen, hw, log, gui, restart_request):
     for dep in m.get("requires", []):
         dep_id = _item_id(source, dep)
         if dep_id not in load_state():
             log(f"── {item_id} needs {dep_id}")
-            install(dep_id, log, gui, seen, _hw=hw)
+            install(dep_id, log, gui, seen, _hw=hw, _restart_request=restart_request)
 
     pkgs = m.get("packages", {})
     install_packages(list(pkgs.get("pacman", [])), list(pkgs.get("aur", [])), log, gui)
@@ -476,6 +476,8 @@ def _install_export(item_id, src, tree, m, source, seen, hw, log, gui):
         raise StoreError(f"{item_id} has no install.sh")
     log(f"── Installing {m.get('name', item_id)}")
     env = {**os.environ, "STORE_ITEM_DIR": str(src)}
+    if restart_request is not None:
+        env["STORE_PLASMA_RESTART_REQUEST"] = str(restart_request)
     custom = _custom_file(item_id)
     if custom.exists():
         env["STORE_CUSTOM_FILE"] = str(custom)     # the item's saved Appearance choices, kept across updates
@@ -537,13 +539,24 @@ def install_all(item_ids: list[str], log: Log, gui: bool = False) -> None:
     seen: set = set()
     failed: list[str] = []
     hw = detect_hardware()
-    for n, item_id in enumerate(item_ids, 1):
-        log(f"━━ [{n}/{len(item_ids)}] {item_id}")
-        try:
-            install(item_id, log, gui, seen, _hw=hw)
-        except Exception as e:
-            log(f"✗ {item_id}: {e}")
-            failed.append(item_id)
+    with tempfile.TemporaryDirectory(prefix="setup-store-batch-") as batch:
+        restart_request = Path(batch) / "restart-plasma"
+        for n, item_id in enumerate(item_ids, 1):
+            log(f"━━ [{n}/{len(item_ids)}] {item_id}")
+            try:
+                install(item_id, log, gui, seen, _hw=hw, _restart_request=restart_request)
+            except Exception as e:
+                log(f"✗ {item_id}: {e}")
+                failed.append(item_id)
+        if restart_request.exists():
+            log("── Reloading Plasma once for the tray changes")
+            try:
+                _run(["systemctl", "--user", "restart", "plasma-plasmashell.service"], log)
+            except StoreError as error:
+                log(f"!! Plasma reload failed: {error}")
+                if not failed:
+                    raise StoreError("The items installed, but Plasma could not reload.") from error
+
     if failed:
         raise StoreError(f"{len(failed)} of {len(item_ids)} failed: {', '.join(failed)}")
     log(f"✓ All {len(item_ids)} done")
