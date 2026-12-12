@@ -206,45 +206,96 @@ Item {
                 }
             }
 
-            QQC2.ComboBox {
+            ColumnLayout {
                 id: sources
+                property bool expanded: false
                 Layout.fillWidth: true
-                implicitHeight: 32
-                leftPadding: 10
-                rightPadding: 24
-                contentItem: Txt { text: sources.displayText; color: Theme.subtext }
-                indicator: Txt {
-                    anchors.right: parent.right
-                    anchors.rightMargin: 10
-                    height: parent.height
-                    text: "▾"
-                    color: Theme.subtext
+                visible: page.players.length > 1
+                spacing: 4
+                onVisibleChanged: if (!visible) expanded = false
+
+                QQC2.Button {
+                    id: sourceToggle
+                    Layout.fillWidth: true
+                    implicitHeight: 34
+                    leftPadding: 10
+                    rightPadding: 28
+                    checkable: true
+                    checked: sources.expanded
+                    text: page.selected && page.player && page.player.dbusName === page.selected
+                        ? page.player.identity : "Automatic"
+                    Accessible.name: "Media source, " + text
+                    onClicked: sources.expanded = !sources.expanded
+                    contentItem: Txt { text: sourceToggle.text; color: Theme.text }
+                    background: Rectangle {
+                        radius: Theme.radiusSmall
+                        color: sourceToggle.hovered || sources.expanded ? Theme.cardHover : Theme.card
+                        border.width: 1
+                        border.color: sourceToggle.visualFocus ? Theme.accent : Theme.border
+
+                        Txt {
+                            anchors.right: parent.right
+                            anchors.rightMargin: 10
+                            height: parent.height
+                            text: sources.expanded ? "▴" : "▾"
+                            color: Theme.subtext
+                        }
+                    }
                 }
-                background: Rectangle {
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(120, choices.contentHeight) + 8
+                    visible: sources.expanded
                     radius: Theme.radiusSmall
-                    color: sources.hovered ? Theme.cardHover : Theme.card
-                    border.width: 1
-                    border.color: sources.visualFocus ? Theme.accent : Theme.border
-                }
-                delegate: QQC2.ItemDelegate {
-                    required property string modelData
-                    required property int index
-                    width: sources.width
-                    text: modelData
-                    highlighted: sources.highlightedIndex === index
-                    contentItem: Txt { text: parent.text }
-                    background: Rectangle { color: parent.highlighted ? Theme.cardHover : Theme.card }
-                }
-                popup.background: Rectangle {
                     color: Theme.card
                     border.width: 1
                     border.color: Theme.border
+
+                    ListView {
+                        id: choices
+                        anchors.fill: parent
+                        anchors.margins: 4
+                        clip: true
+                        spacing: 2
+                        model: [{ name: "Automatic", key: "" }].concat(
+                            page.players.map(p => ({ name: p.identity, key: p.dbusName })))
+                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                        delegate: QQC2.ItemDelegate {
+                            id: choice
+                            required property var modelData
+                            readonly property bool current: modelData.key === page.selected
+                                || (!modelData.key && !page.players.some(p => p.dbusName === page.selected))
+                            width: ListView.view.width
+                            height: 30
+                            leftPadding: 10
+                            rightPadding: 22
+                            text: modelData.name
+                            Accessible.name: text + (current ? ", selected" : "")
+                            contentItem: Txt { text: choice.text; color: choice.current ? Theme.accentInk : Theme.text }
+                            background: Rectangle {
+                                radius: Theme.radiusSmall
+                                color: choice.hovered || choice.visualFocus ? Theme.cardHover
+                                    : choice.current ? Theme.accentSoft : "transparent"
+                                border.width: choice.visualFocus ? 1 : 0
+                                border.color: Theme.accent
+                                Txt {
+                                    visible: choice.current
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: 9
+                                    height: parent.height
+                                    text: "✓"
+                                    color: Theme.accentInk
+                                }
+                            }
+                            onClicked: {
+                                page.selected = modelData.key
+                                sourceToggle.forceActiveFocus()
+                                sources.expanded = false
+                            }
+                        }
+                    }
                 }
-                visible: page.players.length > 1
-                model: ["Automatic"].concat(page.players.map(p => p.identity))
-                currentIndex: page.players.findIndex(p => p.dbusName === page.selected) + 1
-                Accessible.name: "Media source"
-                onActivated: index => page.selected = index > 0 ? page.players[index - 1].dbusName : ""
             }
         }
     }
