@@ -1,0 +1,16 @@
+{
+  "name": "Media Player",
+  "description": "Replaces the stock Plasma media popup with a charcoal and blue player featuring artwork, playback controls, seeking and a source picker. Works with MPRIS-compatible browsers and media apps.",
+  "icon": "multimedia-player",
+  "version": "1.0.0",
+  "author": "achref",
+  "license": "GPL-3.0-or-later",
+  "requires": [],
+  "packages": {
+    "pacman": [
+      "quickshell",
+      "ttf-jetbrains-mono-nerd",
+      "noto-fonts"
+    ]
+  }
+}

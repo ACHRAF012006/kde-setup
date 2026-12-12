@@ -1,8 +1,8 @@
 {
   "name": "Network",
-  "description": "Replaces the network icon in the system tray. Shows your connection with a live speed graph and full details: for Wi-Fi the standard (Wi-Fi 4 to 7), band, channel, signal, link speed and maximum theoretical speed; for cable the link and port speed; plus IP, gateway, DNS and MAC. Lists Wi-Fi networks with a password box, and your saved connections with on/off switches. Closes by itself when you open another pop-up or window.",
+  "description": "A compact Network tray popup with live traffic, Wi-Fi controls and a Disconnect button. Expand Advanced details to see link speed, signal, IP addresses, gateways, DNS, DHCP lease information and MAC addresses.",
   "icon": "network-wired-activated",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],

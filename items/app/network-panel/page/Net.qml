@@ -56,7 +56,7 @@ Singleton {
     Process {
         id: poll
         command: ["sh", "-c",
-            "echo \"CONN $(nmcli networking connectivity 2>/dev/null)\"; " +
+            "export LC_ALL=C; echo \"CONN $(nmcli networking connectivity 2>/dev/null)\"; " +
             "echo \"RADIO $(nmcli -t -f WIFI-HW,WIFI general 2>/dev/null)\"; " +
             "nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device 2>/dev/null | sed 's/^/DEV /'; " +
             "nmcli -t -f NAME,UUID,TYPE,DEVICE,ACTIVE connection show 2>/dev/null | sed 's/^/SAVED /'; " +
@@ -125,6 +125,10 @@ Singleton {
         act.running = true
     }
     function setWifi(on) { wifiOn = on; run("radio", ["nmcli", "radio", "wifi", on ? "on" : "off"]) }
+    function disconnectDevice(device) {
+        if (device && devices.some(d => d.device === device && d.state === "connected"))
+            run("disconnect", ["nmcli", "--wait", "10", "device", "disconnect", device])
+    }
     function rescan() { run("scan", ["nmcli", "device", "wifi", "rescan"]) }
     function connectWifi(ssid, password) {
         run(ssid, password ? ["nmcli", "device", "wifi", "connect", ssid, "password", password]
@@ -243,14 +247,23 @@ Singleton {
             if (speed > 0) rows.push({ k: "Link speed", v: rate(speed) + (duplex ? ", " + duplex + " duplex" : "") })
             if (best > 0) rows.push({ k: "Port maximum", v: rate(best) + (driver ? "  (" + driver + ")" : "") })
         }
-        const ip4 = one("IP4.ADDRESS"), gw = one("IP4.GATEWAY")
-        const dns = (nm["IP4.DNS"] || []).filter(x => x).join(", ")
-        const ip6 = (nm["IP6.ADDRESS"] || []).filter(a => a && a.indexOf("fe80") !== 0)[0] || ""
-        if (ip4) rows.push({ k: "IPv4", v: ip4 })
-        if (gw) rows.push({ k: "Gateway", v: gw })
-        if (dns) rows.push({ k: "DNS", v: dns })
-        if (ip6) rows.push({ k: "IPv6", v: ip6 })
-        if (one("GENERAL.HWADDR")) rows.push({ k: "MAC", v: one("GENERAL.HWADDR") })
+        const fields = {
+            "IP4.ADDRESS": "IPv4", "IP4.GATEWAY": "IPv4 gateway", "IP4.DNS": "IPv4 DNS",
+            "IP6.ADDRESS": "IPv6", "IP6.GATEWAY": "IPv6 gateway", "IP6.DNS": "IPv6 DNS",
+            "GENERAL.HWADDR": "MAC address"
+        }
+        for (const key of Object.keys(fields)) {
+            for (const value of nm[key] || []) {
+                if (value && value !== "--") rows.push({ k: fields[key], v: value })
+            }
+        }
+        for (const opt of nm["DHCP4.OPTION"] || []) {
+            const parts = opt.match(/^(dhcp_server_identifier|dhcp_lease_time) = (.+)$/)
+            if (!parts) continue
+            rows.push(parts[1] === "dhcp_server_identifier"
+                ? { k: "DHCP server", v: parts[2] }
+                : { k: "DHCP lease", v: parts[2] + " s" })
+        }
         details = rows
         headline = head
     }
@@ -258,10 +271,17 @@ Singleton {
     Process {
         id: detailsProc
         property string type: ""
-        stdout: StdioCollector { onStreamFinished: net.parseDetails(text, detailsProc.type) }
+        property string device: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (net.primary && net.primary.device === detailsProc.device)
+                    net.parseDetails(text, detailsProc.type)
+            }
+        }
     }
     function refreshDetails() {
         if (!primary || detailsProc.running) { if (!primary) { details = []; headline = "" } return }
+        detailsProc.device = primary.device
         detailsProc.type = primary.type
         detailsProc.command = ["sh", Qt.resolvedUrl("net-details.sh").toString().replace("file://", ""), primary.device]
         detailsProc.running = true

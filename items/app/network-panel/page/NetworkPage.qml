@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as QQC2
 import qs
 
 // Network panel: status with live speed, Wi-Fi networks (when there's a Wi-Fi adapter), saved connections.
@@ -10,6 +11,27 @@ Item {
         if (b >= 1048576) return (b / 1048576).toFixed(1) + " MB/s"
         if (b >= 1024) return Math.round(b / 1024) + " KB/s"
         return Math.round(b) + " B/s"
+    }
+
+    property bool advancedOpen: false
+
+    component ActionButton: QQC2.Button {
+        id: action
+        implicitHeight: 32
+        leftPadding: 10
+        rightPadding: 10
+        contentItem: Txt {
+            text: action.text
+            font.pixelSize: 12
+            color: action.enabled ? Theme.text : Theme.dim
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: Theme.radiusSmall
+            color: action.down || action.hovered ? Theme.cardHover : Theme.card
+            border.width: 1
+            border.color: action.visualFocus ? Theme.accent : Theme.border
+        }
     }
 
     property string askPassword: ""      // the secured Wi-Fi network whose password field is open
@@ -63,7 +85,7 @@ Item {
             // ---- status
             Rectangle {
                 width: parent.width
-                height: 150
+                height: Net.primary ? 184 : 150
                 radius: Theme.radiusSmall
                 color: Theme.card
                 border.width: 1
@@ -110,6 +132,16 @@ Item {
                     }
                 }
 
+                ActionButton {
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 12
+                    visible: !!Net.primary
+                    enabled: !Net.busy
+                    text: Net.busy === "disconnect" ? "Disconnecting…" : "Disconnect"
+                    onClicked: if (Net.primary) Net.disconnectDevice(Net.primary.device)
+                }
+
                 // live speed
                 Item {
                     x: 14
@@ -147,9 +179,16 @@ Item {
                 }
             }
 
-            // ---- details of the connection in use
+            ActionButton {
+                visible: !!Net.primary && Net.details.length > 0
+                width: parent.width
+                text: page.advancedOpen ? "▾   Advanced details" : "▸   Advanced details"
+                Accessible.name: page.advancedOpen ? "Hide advanced network details" : "Show advanced network details"
+                onClicked: page.advancedOpen = !page.advancedOpen
+            }
+
             Rectangle {
-                visible: Net.details.length > 0
+                visible: page.advancedOpen && !!Net.primary && Net.details.length > 0
                 width: parent.width
                 height: detailCol.implicitHeight + 20
                 radius: Theme.radiusSmall
@@ -160,27 +199,24 @@ Item {
                     id: detailCol
                     x: 14; y: 10
                     width: parent.width - 28
-                    spacing: 5
+                    spacing: 6
                     Repeater {
                         model: Net.details
-                        Item {
+                        Row {
                             required property var modelData
                             width: detailCol.width
-                            height: 18
                             Txt {
-                                id: key
                                 width: 112
-                                height: 18
                                 text: modelData.k
-                                color: Theme.dim
+                                color: Theme.subtext
                                 font.pixelSize: 11
                             }
                             Txt {
-                                anchors.left: key.right
-                                anchors.right: parent.right
-                                height: 18
+                                width: parent.width - 112
                                 horizontalAlignment: Text.AlignRight
                                 text: modelData.v
+                                wrapMode: Text.WrapAnywhere
+                                elide: Text.ElideNone
                                 font.family: Theme.mono
                                 font.pixelSize: 11
                             }

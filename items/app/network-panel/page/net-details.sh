@@ -2,7 +2,7 @@
 # Details about one network device, for the Network panel: TAG value lines.
 dev="$1"
 s="/sys/class/net/$dev"
-nmcli -t -f GENERAL.HWADDR,GENERAL.CONNECTION,GENERAL.TYPE,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS,IP6.GATEWAY device show "$dev" 2>/dev/null | sed 's/^/NM /'
+LC_ALL=C nmcli -t --escape no -f GENERAL.HWADDR,GENERAL.CONNECTION,GENERAL.TYPE,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,DHCP4.OPTION,IP6.ADDRESS,IP6.GATEWAY,IP6.DNS device show "$dev" 2>/dev/null | sed 's/^/NM /'
 echo "SPEED $(cat "$s/speed" 2>/dev/null)"
 echo "DUPLEX $(cat "$s/duplex" 2>/dev/null)"
 # a VLAN sits on a real port: report that port's abilities
