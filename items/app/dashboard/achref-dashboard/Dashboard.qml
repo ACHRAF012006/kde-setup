@@ -14,7 +14,7 @@ PanelWindow {
     property bool fullscreen: false
     property real notchVisibility: fullscreen ? 0 : 1
     Behavior on notchVisibility {
-        NumberAnimation { duration: 240; easing.type: Easing.InOutCubic }
+        NumberAnimation { duration: Theme.duration(240); easing.type: Easing.InOutCubic }
     }
     onFullscreenChanged: if (fullscreen) open = false
 
@@ -31,21 +31,28 @@ PanelWindow {
     readonly property int tabBarHeight: 40
     readonly property int maxPageHeight: 458
 
-    readonly property real fullW: contentWidth + 2 * panelPad
-    readonly property real fullH: column.height + 2 * panelPad
+    readonly property real layoutWidth: contentWidth + 2 * panelPad
+    readonly property real layoutHeight: tabBarHeight + Theme.gap + maxPageHeight + 2 * panelPad
+    readonly property real fitScale: screen ? Math.max(0.1, Math.min(1,
+        (screen.width - 2 * shadowPad) / layoutWidth,
+        (screen.height - topGap - shadowPad) / layoutHeight)) : 1
+    readonly property real fullW: layoutWidth * fitScale
+    readonly property real fullH: (column.height + 2 * panelPad) * fitScale
     // a pop-up (volume, Bluetooth, Wi-Fi...) widens the closed notch for a moment
     readonly property bool osdShown: Osd.active && !open
     readonly property int notchH: osdShown ? 42 : 32
     readonly property int notchTop: 0          // attached to the top edge of the screen
     readonly property int notchRadius: osdShown ? 20 : 14   // its rounded bottom corners
     readonly property int earSize: 10          // the curves where it meets the screen edge
-    readonly property real notchW: osdShown ? 340 : notch.media ? 164 : 112
-    readonly property int growMs: 560
-    readonly property int shrinkMs: 360
+    readonly property real notchW: osdShown ? 340 : notch.media ? 164 : notch.alarm ? 132 : 112
+    readonly property int tabCount: FocusTimer.available ? 4 : 3
+    onTabCountChanged: if (tab >= tabCount) tab = 0
+    readonly property int growMs: Theme.duration(360)
+    readonly property int shrinkMs: Theme.duration(240)
 
     function openFromNotch() {
         if (fullscreen) return
-        tab = Media.playing ? 1 : 0
+        tab = notch.alarm ? 3 : notch.media ? 1 : notch.focusActive ? 3 : 0
         pinned = false
         fly()
         open = true
@@ -69,7 +76,7 @@ PanelWindow {
         target: Ui
         function onCloseRequested() { win.open = false }
     }
-    Timer { id: reveal; interval: 110; onTriggered: win.contentShown = true }
+    Timer { id: reveal; interval: Theme.duration(110); onTriggered: win.contentShown = true }
     Timer { id: settle; interval: win.growMs; onTriggered: win.settled = true }
 
     anchors.top: true
@@ -79,8 +86,8 @@ PanelWindow {
     WlrLayershell.layer: tracksFullscreen ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "achref-dashboard"
 
-    implicitWidth: contentWidth + 2 * panelPad + 2 * shadowPad
-    implicitHeight: topGap + tabBarHeight + Theme.gap + maxPageHeight + 2 * panelPad + shadowPad
+    implicitWidth: fullW + 2 * shadowPad
+    implicitHeight: topGap + layoutHeight * fitScale + shadowPad
 
     // only the notch / panel takes the mouse; the rest of the window is click-through
     mask: Region {
@@ -88,8 +95,8 @@ PanelWindow {
         Region { item: fullscreen ? null : topBridge }
     }
     // blur only behind the open dashboard; the closed island stays see-through
-    BackgroundEffect.blurRegion: win.open ? openBlur : null
-    Region { id: openBlur; item: panel; radius: Theme.radius }
+    BackgroundEffect.blurRegion: win.open && Theme.panelOpacity < 1 ? openBlur : null
+    Region { id: openBlur; item: panel; radius: Theme.radius * win.fitScale }
 
     TapHandler {
         enabled: !win.fullscreen && !win.open && !Stats.openOnHover
@@ -137,17 +144,15 @@ PanelWindow {
         Behavior on width {
             enabled: !win.settled
             NumberAnimation {
-                duration: win.open ? win.growMs : win.osdShown ? 440 : win.shrinkMs
-                easing.type: win.open || win.osdShown ? Easing.OutBack : Easing.InOutCubic
-                easing.overshoot: 0.7
+                duration: win.open ? win.growMs : win.osdShown ? Theme.duration(260) : win.shrinkMs
+                easing.type: Easing.OutCubic
             }
         }
         Behavior on height {
             enabled: !win.settled
             NumberAnimation {
-                duration: win.open ? win.growMs : win.osdShown ? 440 : win.shrinkMs
-                easing.type: win.open || win.osdShown ? Easing.OutBack : Easing.InOutCubic
-                easing.overshoot: 0.5
+                duration: win.open ? win.growMs : win.osdShown ? Theme.duration(260) : win.shrinkMs
+                easing.type: Easing.OutCubic
             }
         }
         Behavior on y { NumberAnimation { duration: win.open ? win.growMs : win.shrinkMs; easing.type: Easing.OutCubic } }
@@ -172,17 +177,17 @@ PanelWindow {
             color: win.open ? Theme.bg : Theme.island
             border.width: win.open ? 1 : 0
             border.color: Theme.border
-            Behavior on topLeftRadius { NumberAnimation { duration: win.open ? 260 : win.shrinkMs; easing.type: Easing.OutCubic } }
-            Behavior on topRightRadius { NumberAnimation { duration: win.open ? 260 : win.shrinkMs; easing.type: Easing.OutCubic } }
-            Behavior on bottomLeftRadius { NumberAnimation { duration: win.open ? 260 : win.shrinkMs; easing.type: Easing.OutCubic } }
-            Behavior on bottomRightRadius { NumberAnimation { duration: win.open ? 260 : win.shrinkMs; easing.type: Easing.OutCubic } }
-            Behavior on color { ColorAnimation { duration: 300 } }
+            Behavior on topLeftRadius { NumberAnimation { duration: win.open ? Theme.anim : win.shrinkMs; easing.type: Easing.OutCubic } }
+            Behavior on topRightRadius { NumberAnimation { duration: win.open ? Theme.anim : win.shrinkMs; easing.type: Easing.OutCubic } }
+            Behavior on bottomLeftRadius { NumberAnimation { duration: win.open ? Theme.anim : win.shrinkMs; easing.type: Easing.OutCubic } }
+            Behavior on bottomRightRadius { NumberAnimation { duration: win.open ? Theme.anim : win.shrinkMs; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: Theme.duration(300) } }
             layer.enabled: true
             layer.effect: MultiEffect {
                 shadowEnabled: true
-                shadowColor: win.open ? "#99000000" : "#00000000"
-                shadowBlur: 0.9
-                shadowVerticalOffset: 6
+                shadowColor: win.open ? Theme.shadow : "transparent"
+                shadowBlur: Theme.shadowBlur
+                shadowVerticalOffset: Theme.shadowDrop
                 autoPaddingEnabled: true
             }
         }
@@ -193,7 +198,7 @@ PanelWindow {
             anchors.fill: parent
             opacity: win.open || win.osdShown ? 0 : 1
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: win.open || win.osdShown ? 120 : 260 } }
+            Behavior on opacity { NumberAnimation { duration: Theme.duration(win.open || win.osdShown ? 120 : 260) } }
         }
 
         // ---- closed, for a moment: volume / Bluetooth / Wi-Fi pop-up
@@ -203,8 +208,8 @@ PanelWindow {
             visible: opacity > 0
             Behavior on opacity {
                 SequentialAnimation {
-                    PauseAnimation { duration: win.osdShown ? 120 : 0 }
-                    NumberAnimation { duration: win.osdShown ? 220 : 120 }
+                    PauseAnimation { duration: Theme.duration(win.osdShown ? 120 : 0) }
+                    NumberAnimation { duration: Theme.duration(win.osdShown ? 220 : 120) }
                 }
             }
         }
@@ -214,11 +219,18 @@ PanelWindow {
             id: stage
             x: (win.width - win.fullW) / 2 - panel.x
             y: win.topGap - panel.y
-            width: win.fullW
-            height: win.fullH
+            width: win.layoutWidth
+            height: column.height + 2 * win.panelPad
+            scale: win.fitScale
+            transformOrigin: Item.TopLeft
+            focus: win.open && win.pinned
+            Keys.priority: Keys.AfterItem
+            Keys.onEscapePressed: win.open = false
+            Keys.onLeftPressed: win.tab = (win.tab + win.tabCount - 1) % win.tabCount
+            Keys.onRightPressed: win.tab = (win.tab + 1) % win.tabCount
             opacity: win.contentShown ? 1 : 0
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: win.contentShown ? 260 : 110 } }
+            Behavior on opacity { NumberAnimation { duration: Theme.duration(win.contentShown ? 180 : 100) } }
 
             // the playing album's colours, very soft, across the whole panel
             Image {
@@ -234,7 +246,7 @@ PanelWindow {
                 source: panelArt
                 visible: panelArt.status === Image.Ready && Media.hasPlayer
                 opacity: Media.playing ? 0.16 : 0.08
-                Behavior on opacity { NumberAnimation { duration: 600 } }
+                Behavior on opacity { NumberAnimation { duration: Theme.duration(600) } }
                 blurEnabled: true
                 blur: 1
                 blurMax: 64
@@ -248,14 +260,6 @@ PanelWindow {
                 layer.enabled: true
                 visible: false
                 Rectangle { anchors.fill: parent; radius: Theme.radius }
-            }
-
-            Item {
-                anchors.fill: parent
-                focus: win.open && win.pinned
-                Keys.onEscapePressed: win.open = false
-                Keys.onLeftPressed: win.tab = (win.tab + 2) % 3
-                Keys.onRightPressed: win.tab = (win.tab + 1) % 3
             }
 
             Column {
@@ -296,7 +300,7 @@ PanelWindow {
                                 { name: "Dashboard", icon: Theme.iDashboard },
                                 { name: "Media", icon: Theme.iMusic },
                                 { name: "Performance", icon: Theme.iGauge }
-                            ]
+                            ].concat(FocusTimer.available ? [{name: "Timer", icon: Theme.iClock}] : [])
                             Item {
                                 required property var modelData
                                 required property int index
@@ -306,7 +310,7 @@ PanelWindow {
                                 Row {
                                     anchors.centerIn: parent
                                     spacing: 8
-                                    Icon { text: modelData.icon; size: 16; color: current ? Theme.accent : Theme.subtext; height: 20 }
+                                    Icon { text: modelData.icon; size: 16; color: current ? Theme.accentInk : Theme.subtext; height: 20 }
                                     Txt {
                                         text: modelData.name
                                         height: 20
@@ -323,7 +327,7 @@ PanelWindow {
                         }
                     }
                     WheelHandler {
-                        onWheel: e => win.tab = Math.max(0, Math.min(2, win.tab + (e.angleDelta.y < 0 ? 1 : -1)))
+                        onWheel: e => win.tab = Math.max(0, Math.min(win.tabCount - 1, win.tab + (e.angleDelta.y < 0 ? 1 : -1)))
                     }
                 }
 
@@ -331,13 +335,21 @@ PanelWindow {
                 Item {
                     id: pages
                     width: parent.width
-                    height: [dash, media, perf][win.tab].implicitHeight
+                    height: [dash, media, perf, focusPage][Math.max(0, Math.min(win.tabCount - 1, win.tab))].implicitHeight
                     clip: true
                     Behavior on height { enabled: win.settled; NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
 
                     DashboardTab { id: dash; opacity: win.tab === 0 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
                     MediaTab { id: media; width: parent.width; opacity: win.tab === 1 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
                     PerformanceTab { id: perf; opacity: win.tab === 2 ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
+                    FocusTab {
+                        id: focusPage
+                        onKeyboardRequested: win.pinned = true
+                        width: parent.width
+                        opacity: win.tab === 3 && FocusTimer.available ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+                    }
                 }
             }
         }
@@ -346,19 +358,19 @@ PanelWindow {
 
     // ---------------------------------------------------------------- notch "ears"
     // Small inward curves joining the notch to the screen edge (like a laptop notch).
-    NotchEar { x: panel.x - size; size: win.earSize; hidden: win.open }
-    NotchEar { x: panel.x + panel.width; size: win.earSize; hidden: win.open; mirrored: true }
+    NotchEar { x: panel.x - size; size: win.earSize; hidden: win.open; reveal: win.notchVisibility }
+    NotchEar { x: panel.x + panel.width; size: win.earSize; hidden: win.open; reveal: win.notchVisibility; mirrored: true }
 
     // ---------------------------------------------------------------- shared-element flights
     // The notch's time travels to the big clock in the open dashboard.
     function fly() {
-        if (Media.playing) return          // media opens with the panel growing, no flying cover
+        if (Theme.reduceMotion || notch.mode !== "clock") return
         const root = win.contentItem
         const t = notch.timeItem, c = dash.clockText
         const s = t.mapToItem(root, t.width / 2, t.height / 2)
         const e = c.mapToItem(root, c.width / 2, c.height / 2)
         flyClock.cx = s.x; flyClock.cy = s.y; flyClock.size = t.font.pixelSize
-        clockX.to = e.x; clockY.to = e.y; clockS.to = c.font.pixelSize
+        clockX.to = e.x; clockY.to = e.y; clockS.to = c.font.pixelSize * win.fitScale
         Ui.flyingClock = true
         clockFlight.restart()
     }
@@ -377,10 +389,19 @@ PanelWindow {
         font.weight: Font.Bold
         font.pixelSize: Math.round(size)
     }
+    Connections {
+        target: Theme
+        function onReduceMotionChanged() {
+            if (Theme.reduceMotion) {
+                clockFlight.stop()
+                Ui.flyingClock = false
+            }
+        }
+    }
     ParallelAnimation {
         id: clockFlight
         NumberAnimation { id: clockX; target: flyClock; property: "cx"; duration: win.growMs; easing.type: Easing.OutCubic }
-        NumberAnimation { id: clockY; target: flyClock; property: "cy"; duration: win.growMs; easing.type: Easing.OutBack; easing.overshoot: 0.6 }
+        NumberAnimation { id: clockY; target: flyClock; property: "cy"; duration: win.growMs; easing.type: Easing.OutCubic }
         NumberAnimation { id: clockS; target: flyClock; property: "size"; duration: win.growMs; easing.type: Easing.OutCubic }
         onFinished: Ui.flyingClock = false
     }

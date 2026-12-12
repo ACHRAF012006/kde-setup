@@ -19,21 +19,33 @@ Rectangle {
     // entrance: cards with order >= 0 fade and rise in one after another when the panel opens
     property int order: -1
     transform: Translate { id: lift }
+    function syncEntrance() {
+        if (Ui.shown && !Theme.reduceMotion) {
+            enter.restart()
+        } else {
+            enter.stop()
+            opacity = Ui.shown ? 1 : 0
+            lift.y = Theme.reduceMotion ? 0 : 6
+        }
+    }
+
     Connections {
         target: Ui
         enabled: card.order >= 0
-        function onShownChanged() {
-            if (Ui.shown) { enter.restart() }
-            else { enter.stop(); card.opacity = 0; lift.y = 16 }
-        }
+        function onShownChanged() { card.syncEntrance() }
     }
-    Component.onCompleted: if (order >= 0 && !Ui.shown) { opacity = 0; lift.y = 16 }
+    Connections {
+        target: Theme
+        enabled: card.order >= 0
+        function onReduceMotionChanged() { card.syncEntrance() }
+    }
+    Component.onCompleted: if (order >= 0) syncEntrance()
     SequentialAnimation {
         id: enter
-        PauseAnimation { duration: 40 + Math.max(0, card.order) * 45 }
+        PauseAnimation { duration: Math.min(3, Math.max(0, card.order)) * 18 }
         ParallelAnimation {
-            NumberAnimation { target: card; property: "opacity"; to: 1; duration: 260; easing.type: Easing.OutCubic }
-            NumberAnimation { target: lift; property: "y"; to: 0; duration: 380; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+            NumberAnimation { target: card; property: "opacity"; to: 1; duration: 150; easing.type: Easing.OutCubic }
+            NumberAnimation { target: lift; property: "y"; to: 0; duration: 180; easing.type: Easing.OutCubic }
         }
     }
 

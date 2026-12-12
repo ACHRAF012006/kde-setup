@@ -2,10 +2,18 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 dest="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/achref-dashboard"
+bash ensure-appearance.sh
+# Preserve the previous installed files and local preferences before an upgrade.
+if [[ -f "$dest/shell.qml" ]]; then
+    backups="${XDG_STATE_HOME:-$HOME/.local/state}/kde-setup/dashboard"
+    mkdir -p "$backups"
+    backup=$(mktemp -d "$backups/previous.XXXXXX")
+    cp -a "$dest/." "$backup/"
+    echo "Previous Notch configuration saved to $backup"
+fi
 mkdir -p "$dest"
-# Keep local preferences when replacing the dashboard files.
-rm -f "$dest"/*.qml
-cp achref-dashboard/*.qml achref-dashboard/*.conf achref-dashboard/fullscreen.{py,js} "$dest/"
+cp restart-dashboard.sh "$dest/"
+cp achref-dashboard/*.qml achref-dashboard/*.conf achref-dashboard/timer-chime.wav achref-dashboard/fullscreen.{py,js} "$dest/"
 if [[ ! -f "$dest/config.json" ]]; then
     cp achref-dashboard/config.json "$dest/"
 fi
@@ -19,7 +27,7 @@ cat > "$HOME/.config/autostart/achref-dashboard.desktop" <<DESKTOP
 Type=Application
 Name=Notch
 Comment=Hover the notch at the top centre of the screen
-Exec=qs -c achref-dashboard
+Exec=qs -n -c achref-dashboard
 Icon=view-app-grid-symbolic
 X-KDE-autostart-phase=2
 DESKTOP
@@ -44,8 +52,7 @@ qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 kwriteconfig6 --file plasmarc --group OSD --key Enabled --delete
 
 # (re)start it now
-qs -c achref-dashboard kill >/dev/null 2>&1 || true
-setsid -f qs -c achref-dashboard >/dev/null 2>&1 < /dev/null
+bash restart-dashboard.sh restart
 # Dashboard 1.5.0 came with its own volume / network tray icons. They're separate items now
 # (Sound Mixer, Network): if they aren't installed, give the tray Plasma's icons back.
 old_vol="$HOME/.local/share/plasma/plasmoids/org.achref.dashboard.volume"

@@ -19,16 +19,22 @@ Grid {
         height: 60
         radius: Theme.radiusSmall
         opacity: available ? 1 : 0.35
+        activeFocusOnTab: available
+        Accessible.role: Accessible.Button
+        Accessible.name: label
+        Accessible.onPressAction: if (available) activated()
+        Keys.onReturnPressed: if (available) activated()
+        Keys.onSpacePressed: if (available) activated()
         color: on ? Theme.accentSoft : mouse.containsMouse ? Theme.cardHover : Theme.card
         border.width: 1
-        border.color: on ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.45) : Theme.border
-        scale: mouse.pressed ? 0.94 : 1
+        border.color: activeFocus ? Theme.accentInk : on ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.45) : Theme.border
+        scale: mouse.pressed && !Theme.reduceMotion ? 0.96 : 1
         Behavior on color { ColorAnimation { duration: Theme.animFast } }
         Behavior on scale { NumberAnimation { duration: Theme.animFast } }
         Column {
             anchors.centerIn: parent
             spacing: 3
-            Icon { anchors.horizontalCenter: parent.horizontalCenter; text: t.glyph; size: 19; color: t.on ? Theme.accent : Theme.text }
+            Icon { anchors.horizontalCenter: parent.horizontalCenter; text: t.glyph; size: 19; color: t.on ? Theme.accentInk : Theme.text }
             Txt {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: t.label

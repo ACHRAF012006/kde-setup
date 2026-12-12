@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 
 // What the notch shows for a moment when something changes (see Osd.qml)
 Item {
@@ -13,8 +14,16 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         color: Qt.rgba(Osd.tint.r, Osd.tint.g, Osd.tint.b, 0.2)
         Behavior on color { ColorAnimation { duration: Theme.animFast } }
+        Image {
+            id: systemIcon
+            anchors.centerIn: parent
+            width: 16; height: 16
+            source: Osd.systemIcon ? Quickshell.iconPath(Osd.systemIcon) : ""
+            visible: status === Image.Ready
+        }
         Icon {
             anchors.centerIn: parent
+            visible: !systemIcon.visible
             text: Osd.glyph
             size: 15
             color: Osd.tint

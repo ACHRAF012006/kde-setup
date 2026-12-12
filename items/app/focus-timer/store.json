@@ -1,0 +1,18 @@
+{
+  "name": "Timer",
+  "description": "Set a countdown in the Notch dashboard with rolling digits and a live hourglass. On completion, Timer plays an alarm and shows a bell in the notch. System pop-ups take priority, with media displayed before an active countdown.",
+  "icon": "chronometer",
+  "screenshot": "screenshot.png",
+  "version": "1.4.1",
+  "author": "achref",
+  "license": "GPL-3.0-or-later",
+  "requires": [
+    "app/dashboard"
+  ],
+  "packages": {
+    "pacman": [
+      "libnotify",
+      "pipewire-audio"
+    ]
+  }
+}

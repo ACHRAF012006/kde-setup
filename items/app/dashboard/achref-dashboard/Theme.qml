@@ -1,10 +1,29 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 // Colours and sizes from achref's "Clean" theme (Willow Dark Blur + Darkly).
 Singleton {
-    readonly property color bg: Qt.rgba(25 / 255, 25 / 255, 25 / 255, 0.80)
+    id: theme
+
+    readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
+    readonly property var appearance: {
+        try { return JSON.parse(preferences.text()) || {} }
+        catch (error) { return {} }
+    }
+    FileView {
+        id: preferences
+        path: theme.configHome + "/kde-setup/desktop-appearance.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+    }
+
+    readonly property real panelOpacity: typeof appearance.panelOpacity === "number"
+        ? Math.max(0.76, Math.min(1, appearance.panelOpacity)) : 0.80
+    readonly property bool reduceMotion: appearance.reduceMotion === true
+    readonly property color bg: Qt.rgba(25 / 255, 25 / 255, 25 / 255, panelOpacity)
     // the closed notch: a bit darker than the taskbar (#191919) so it stands out, slightly see-through
     readonly property color island: Qt.rgba(12 / 255, 12 / 255, 12 / 255, 0.88)
     readonly property color card: Qt.rgba(1, 1, 1, 0.045)
@@ -13,8 +32,26 @@ Singleton {
     readonly property color text: "#ffffff"
     readonly property color subtext: "#a3adb8"
     readonly property color dim: "#707d8a"
-    readonly property color accent: "#3daee9"
-    readonly property color accentSoft: Qt.rgba(61 / 255, 174 / 255, 233 / 255, 0.18)
+    readonly property color accent: typeof appearance.accent === "string" && /^#[0-9a-f]{6}$/i.test(appearance.accent)
+        ? appearance.accent : "#3daee9"
+    readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, 0.18)
+    readonly property color onAccent: luminance(accent) > 0.179 ? "#000000" : "#ffffff"
+    // Retain the blue default and lift very dark custom accents for use on dark surfaces.
+    readonly property color accentInk: {
+        let color = accent
+        // A 76%-opaque charcoal panel reaches about #505050 over a white wallpaper.
+        // Keep accent glyphs readable over that surface.
+        while (luminance(color) < 0.36)
+            color = Qt.rgba(color.r * 0.75 + 0.25, color.g * 0.75 + 0.25, color.b * 0.75 + 0.25, 1)
+        return color
+    }
+
+    function luminance(color) {
+        function linear(channel) {
+            return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+    }
     readonly property color track: Qt.rgba(1, 1, 1, 0.08)
     readonly property color warn: "#f67400"
     readonly property color bad: "#da4453"
@@ -28,8 +65,13 @@ Singleton {
     readonly property string font: "Noto Sans"
     readonly property string mono: "JetBrainsMono Nerd Font"
 
-    readonly property int anim: 260
-    readonly property int animFast: 160
+    readonly property int anim: duration(220)
+    readonly property int animFast: duration(140)
+    readonly property real shadowBlur: 0.9
+    readonly property int shadowDrop: 4
+    readonly property color shadow: "#99000000"
+
+    function duration(milliseconds) { return reduceMotion ? 0 : milliseconds }
 
     // colour for a 0..1 load value: accent, then orange, then red
     function load(v) { return v > 0.9 ? bad : v > 0.7 ? warn : accent }
