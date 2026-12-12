@@ -5,6 +5,7 @@
 // clock digits roll, password dots pop in and the avatar ring answers each key.
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Controls as QQC2
 
 Rectangle {
     id: root
@@ -46,6 +47,11 @@ Rectangle {
     readonly property bool fingerprint: cfg("fingerprint", "false") === "true"
     // the same screen doubles as the lock screen (set by the lock screen's wrapper)
     readonly property bool lockMode: cfg("lockMode", "false") === "true"
+
+    readonly property bool fingerprintAvailable: lockMode && cfg("fingerprintAvailable", "false") === "true"
+    readonly property bool fingerprintSelected: lockMode && cfg("fingerprintSelected", "false") === "true"
+    readonly property bool fingerprintRequested: fingerprintSelected && cfg("fingerprintRequested", "false") === "true"
+    onFingerprintSelectedChanged: if (!fingerprintSelected) password.forceActiveFocus()
 
     readonly property color text: "#ffffff"
     readonly property color subtext: "#a3adb8"
@@ -160,7 +166,7 @@ Rectangle {
     readonly property bool capsLock: typeof keyboard !== "undefined" && keyboard.capsLock
 
     function login() {
-        if (previewSettings) return
+        if (previewSettings || fingerprintSelected) return
         if (phase === "busy") return
         phase = "busy"
         info = ""
@@ -440,7 +446,7 @@ Rectangle {
     Item {
         id: cardBox
         width: 380
-        height: root.fingerprint ? 330 : 300
+        height: root.fingerprint || root.fingerprintAvailable ? 342 : 300
         anchors.horizontalCenter: parent.horizontalCenter
         // just under the clock, with a little air
         readonly property real restY: root.position === "center" ? Math.round((root.height - height) / 2 + root.height * 0.04)
@@ -626,6 +632,7 @@ Rectangle {
 
             // password + go
             Row {
+                visible: !root.fingerprintSelected
                 width: parent.width
                 spacing: 8
                 Rectangle {
@@ -824,14 +831,43 @@ Rectangle {
                 }
             }
 
+            Text {
+                width: parent.width
+                height: 44
+                visible: root.fingerprintSelected
+                text: root.fingerprintRequested ? "Touch the fingerprint reader" : "Fingerprint scan is idle"
+                color: root.subtext
+                font.family: root.font
+                font.pixelSize: 14
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+
             Row {
-                visible: root.fingerprint
+                visible: root.fingerprintAvailable
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 8
+                QQC2.Button {
+                    text: "Use password"
+                    flat: true
+                    visible: root.fingerprintSelected
+                    onClicked: sddm.selectFingerprint(false)
+                }
+                QQC2.Button {
+                    text: root.fingerprintSelected ? "Retry fingerprint" : "Use fingerprint"
+                    enabled: !root.fingerprintRequested
+                    flat: true
+                    onClicked: sddm.selectFingerprint(true)
+                }
+            }
+
+            Row {
+                visible: root.fingerprint && !root.lockMode
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 7
                 Text { text: root.glyph(0xF0237); color: root.accent; font.family: root.mono; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
                 Text {
-                    text: root.lockMode ? "Or touch the fingerprint reader"
-                        : password.text === "" ? "Press Enter, then touch the fingerprint reader" : "Or leave it empty to use your fingerprint"
+                    text: password.text === "" ? "Press Enter, then touch the fingerprint reader" : "Or leave it empty to use your fingerprint"
                     color: root.subtext
                     font.family: root.font
                     font.pixelSize: 12

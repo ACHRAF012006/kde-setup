@@ -20,6 +20,42 @@ Item {
     // unlocked: the animation is playing. From here on the locker only tears down its
     // password/fingerprint checks, which report "failed": none of that is shown.
     property bool unlocking: false
+    property bool fingerprintRequested: false
+    readonly property bool fingerprintSelected: methodSelector.item ? methodSelector.item.fingerprintSelected : false
+    readonly property bool passwordSelected: !methodSelector.item || methodSelector.item.passwordSelected
+
+    Loader {
+        id: methodSelector
+        active: typeof authenticator !== "undefined" && authenticator.authenticator !== undefined
+        source: "AuthenticationMethods.qml"
+        onLoaded: if (!item.passwordSelected) item.selectFingerprint(false)
+    }
+
+    function selectFingerprint(selected) {
+        if (!methodSelector.item || unlocking || !viewVisible
+                || (selected && !methodSelector.item.fingerprintAvailable))
+            return
+        fingerprintRequested = false
+        fingerprintWindow.stop()
+        pending = ""
+        authenticator.stopAuthenticating()
+        if (!methodSelector.item.selectFingerprint(selected)) return
+        sddm.resetRequested()
+        if (selected) {
+            fingerprintRequested = true
+            fingerprintWindow.restart()
+            sddm.informationMessage("Touch the fingerprint reader")
+        }
+        authenticator.startAuthenticating()
+    }
+
+    function finishFingerprint(message) {
+        if (!fingerprintRequested) return
+        fingerprintRequested = false
+        fingerprintWindow.stop()
+        authenticator.stopAuthenticating()
+        sddm.informationMessage(message)
+    }
 
     SessionManagement { id: sessionManagement }
     KeyboardIndicator.KeyState { id: caps; key: Qt.Key_CapsLock }
@@ -35,7 +71,9 @@ Item {
         signal loginSucceeded()
         signal resetRequested()
         signal informationMessage(string message)
+        function selectFingerprint(selected) { lock.selectFingerprint(selected) }
         function login(user, password, session) {
+            if (!lock.passwordSelected || lock.unlocking || !lock.viewVisible) return
             if (authenticator.pamTimeout) lock.pending = password
             else authenticator.respond(password)
         }
@@ -47,6 +85,9 @@ Item {
         id: config
         property string lockMode: "true"
         property string fingerprint: "@FINGERPRINT@"
+        readonly property bool fingerprintAvailable: methodSelector.item ? methodSelector.item.fingerprintAvailable : false
+        readonly property bool fingerprintSelected: lock.fingerprintSelected
+        readonly property bool fingerprintRequested: lock.fingerprintRequested
         property string background: "background.jpg"
         // Appearance (Setup Store) rewrites these
         property string blur: "0.55"
@@ -75,6 +116,8 @@ Item {
     onViewVisibleChanged: {
         if (!viewVisible && !unlocking && !authenticator.unlocked) {
             lock.pending = ""
+            lock.fingerprintRequested = false
+            fingerprintWindow.stop()
             authenticator.stopAuthenticating()
             sddm.resetRequested()
         }
@@ -85,34 +128,49 @@ Item {
         target: authenticator
         function onFailed(kind) {
             if (lock.unlocking || !lock.viewVisible) return
-            if (kind === 0) sddm.loginFailed()                       // the password
-            else sddm.informationMessage("Fingerprint not recognised") // fingerprint etc.
+            if (lock.fingerprintSelected) {
+                lock.finishFingerprint("Try fingerprint again or use your password.")
+                return
+            }
+            if (kind !== 0 || !lock.passwordSelected) return
+            sddm.loginFailed()
             authenticator.startAuthenticating()
         }
         function onSucceeded() {
             if (lock.unlocking) return
             lock.unlocking = true
+            lock.pending = ""
+            lock.fingerprintRequested = false
+            fingerprintWindow.stop()
             authenticator.stopAuthenticating()
             sddm.loginSucceeded()               // plays the unlock animation, then the locker closes
             closeLater.interval = ui.item && ui.item.unlockMs ? ui.item.unlockMs + 50 : 0
             closeLater.start()
         }
-        function onInfoMessageChanged() { if (!lock.unlocking && lock.viewVisible && authenticator.infoMessage) sddm.informationMessage(authenticator.infoMessage) }
-        function onErrorMessageChanged() { if (!lock.unlocking && lock.viewVisible && authenticator.errorMessage) sddm.informationMessage(authenticator.errorMessage) }
+        function onInfoMessageChanged() { if (!lock.unlocking && lock.viewVisible && (lock.passwordSelected || lock.fingerprintRequested) && authenticator.infoMessage) sddm.informationMessage(authenticator.infoMessage) }
+        function onErrorMessageChanged() { if (!lock.unlocking && lock.viewVisible && (lock.passwordSelected || lock.fingerprintRequested) && authenticator.errorMessage) sddm.informationMessage(authenticator.errorMessage) }
         function onPamTimeoutChanged() {
-            if (!authenticator.pamTimeout && lock.pending.length > 0) {
-                authenticator.respond(lock.pending)
+            if (lock.passwordSelected && lock.viewVisible && !lock.unlocking
+                    && !authenticator.pamTimeout && lock.pending.length > 0) {
+                const response = lock.pending
                 lock.pending = ""
+                authenticator.respond(response)
             }
         }
     }
     Timer { id: closeLater; onTriggered: Qt.quit() }
+    Timer {
+        id: fingerprintWindow
+        interval: 25 * 1000
+        onTriggered: lock.finishFingerprint("Fingerprint timed out. Try again or use your password.")
+    }
     // keeps PAM (and the fingerprint reader) listening while the lock screen is on screen
     Timer {
         interval: 1000
         repeat: true
         triggeredOnStart: true
         running: lock.viewVisible && !authenticator.unlocked && !lock.unlocking
+                 && (lock.passwordSelected || lock.fingerprintRequested)
         onTriggered: authenticator.startAuthenticating()
     }
 

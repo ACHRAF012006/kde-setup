@@ -3,7 +3,7 @@
   "description": "A matching charcoal-and-blue login and lock screen with a frosted sign-in card, a rolling clock, and media controls while locked. Play five sign-in transitions in Setup Store before choosing one. Appearance also controls wallpaper, accent, clock, and reduced motion. Uses SDDM for login and Plasma for unlocking.",
   "icon": "preferences-system-login",
   "screenshot": "screenshot.png",
-  "version": "1.9",
+  "version": "1.10",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],
