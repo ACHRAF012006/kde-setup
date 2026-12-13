@@ -130,9 +130,16 @@ Singleton {
             run("disconnect", ["nmcli", "--wait", "10", "device", "disconnect", device])
     }
     function rescan() { run("scan", ["nmcli", "device", "wifi", "rescan"]) }
-    function connectWifi(ssid, password) {
-        run(ssid, password ? ["nmcli", "device", "wifi", "connect", ssid, "password", password]
-                           : ["nmcli", "device", "wifi", "connect", ssid])
+
+    function connectWifi(ssid, password, hidden, security) {
+        const command = ["nmcli", "device", "wifi", "connect", ssid]
+        if (password) command.push("password", password)
+        if (hidden) command.push("hidden", "yes")
+        if (security === "WEP") {
+            const isKey = /^[\x20-\x7e]{5}$|^[\x20-\x7e]{13}$|^[a-fA-F0-9]{10}$|^[a-fA-F0-9]{26}$/.test(password)
+            command.push("wep-key-type", isKey ? "key" : "phrase")
+        }
+        run(ssid, command)
     }
     function toggleConnection(c) {
         run(c.name, ["nmcli", "connection", c.active ? "down" : "up", "uuid", c.uuid])

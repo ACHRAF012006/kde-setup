@@ -14,6 +14,7 @@ Item {
     }
 
     property bool advancedOpen: false
+    property bool qrOpen: false
 
     component ActionButton: QQC2.Button {
         id: action
@@ -249,6 +250,14 @@ Item {
 
                 SectionTitle {
                     text: "WI-FI"
+                    ActionButton {
+                        visible: Net.wifiHardware
+                        height: 26
+                        enabled: Net.wifiOn && !Net.busy
+                        text: qrPane.active ? "Close scanner" : "Scan QR code"
+                        Accessible.name: qrPane.active ? "Close Wi-Fi QR scanner" : "Scan Wi-Fi QR code"
+                        onClicked: page.qrOpen = !page.qrOpen
+                    }
                     IconButton {
                         visible: Net.wifiOn
                         implicitWidth: 26; implicitHeight: 26; square: true; glyphSize: 13
@@ -257,6 +266,25 @@ Item {
                         onClicked: Net.rescan()
                     }
                     Toggle { on: Net.wifiOn; onToggled: Net.setWifi(!Net.wifiOn) }
+                }
+
+                Loader {
+                    id: qrPane
+                    width: parent.width
+                    active: page.qrOpen && Net.wifiHardware && Net.wifiOn
+                    visible: active
+                    sourceComponent: WifiQrScanner {
+                        onJoinRequested: (ssid, password, hidden, security) => {
+                            page.qrOpen = false
+                            Net.connectWifi(ssid, password, hidden, security)
+                        }
+                    }
+
+                    Connections {
+                        target: Net
+                        function onWifiOnChanged() { if (!Net.wifiOn) page.qrOpen = false }
+                        function onWifiHardwareChanged() { if (!Net.wifiHardware) page.qrOpen = false }
+                    }
                 }
 
                 Repeater {
