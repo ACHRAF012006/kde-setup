@@ -51,7 +51,11 @@ PanelWindow {
         x: win.width - width - win.sideGap
         y: win.height - height - win.bottomGap + (1 - win.shown) * 10
         opacity: win.shown
-        Behavior on height { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+        Behavior on height {
+            // Follow pages that already animate their layout on each frame.
+            enabled: !page.item || page.item.animatesHeight !== true
+            NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic }
+        }
 
         MouseArea { anchors.fill: parent }      // clicks on the card don't close it
 
@@ -129,6 +133,7 @@ PanelWindow {
 
             Loader {
                 id: page
+                readonly property bool panelOpen: win.open
                 width: parent.width
                 active: win.visible && PanelState.page !== ""
                 source: PanelState.page !== "" ? Qt.resolvedUrl("pages/" + PanelState.page + "/Page.qml") : ""

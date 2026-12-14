@@ -5,6 +5,7 @@ import qs
 // Network panel: status with live speed, Wi-Fi networks (when there's a Wi-Fi adapter), saved connections.
 Item {
     id: page
+    required property bool popupOpen
     implicitHeight: Math.min(580, body.implicitHeight)
 
     function speed(b) {
@@ -15,6 +16,7 @@ Item {
 
     property bool advancedOpen: false
     property bool qrOpen: false
+    onPopupOpenChanged: if (!popupOpen) advancedOpen = false
 
     component ActionButton: QQC2.Button {
         id: action
@@ -186,6 +188,7 @@ Item {
                     x: 14
                     y: statusCard.summaryHeight - height - 12
                     visible: statusCard.hasDetails
+                    enabled: page.popupOpen
                     text: page.advancedOpen ? "▾   Advanced details" : "▸   Advanced details"
                     Accessible.name: page.advancedOpen ? "Hide advanced network details" : "Show advanced network details"
                     onClicked: page.advancedOpen = !page.advancedOpen
@@ -202,7 +205,10 @@ Item {
                     clip: true
 
                     Behavior on height {
-                        NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic }
+                        NumberAnimation {
+                            duration: page.popupOpen ? Theme.anim : Theme.animFast
+                            easing.type: Easing.OutCubic
+                        }
                     }
 
                     Rectangle {
