@@ -1,0 +1,10 @@
+{
+  "name": "Num Lock on Startup",
+  "description": "Starts Plasma with the numeric keypad enabled. Also enables Num Lock on SDDM and Plasma Login Manager sign-in screens. Changing the sign-in screen setting asks for administrator authentication.",
+  "icon": "preferences-desktop-keyboard",
+  "version": "1.0.0",
+  "author": "achref",
+  "license": "GPL-3.0-or-later",
+  "requires": [],
+  "packages": { "pacman": [], "aur": [] }
+}
