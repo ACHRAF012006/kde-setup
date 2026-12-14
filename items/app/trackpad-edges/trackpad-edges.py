@@ -407,7 +407,12 @@ def find_touchpad():
         except OSError:
             continue
         caps = dev.capabilities()
-        if E.ABS_MT_POSITION_X in [a for a, _ in caps.get(E.EV_ABS, [])] and E.BTN_TOOL_FINGER in caps.get(E.EV_KEY, []):
+        axes = dict(caps.get(E.EV_ABS, []))
+        # Edge gestures use the pointer's absolute coordinates and contact state.
+        # A single-touch pad can report both without any multitouch slots.
+        if (E.BTN_TOUCH in caps.get(E.EV_KEY, [])
+                and all(code in axes and axes[code].max > axes[code].min
+                        for code in (E.ABS_X, E.ABS_Y))):
             return dev
         dev.close()
     if blocked:
@@ -716,6 +721,9 @@ def main():
     while True:
         try:
             dev = find_touchpad()
+            if dev and not os.access("/dev/uinput", os.W_OK):
+                dev.close()
+                raise PermissionError("virtual touchpad cannot be created")
         except PermissionError:
             if not asked:
                 result = ask_for_setup()
