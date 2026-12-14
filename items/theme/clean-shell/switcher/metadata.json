@@ -1,0 +1,11 @@
+{
+  "KPackageStructure": "KWin/WindowSwitcher",
+  "KPlugin": {
+    "Name": "Clean Shell",
+    "Id": "org.achref.cleanshell",
+    "Description": "Window list with position, minimized status and keyboard navigation",
+    "Icon": "preferences-system-windows-switcher-compact",
+    "Version": "1.0",
+    "License": "GPL-3.0-or-later"
+  }
+}
