@@ -1,0 +1,7 @@
+{
+  "name": "Panel-aware KZones",
+  "description": "Fit Achref’s KZones layouts between the screen edges and Plasma panels. Install KZones first and log back in after applying.",
+  "author": "mili-fid",
+  "version": "1.0",
+  "icon": "preferences-system-windows"
+}
