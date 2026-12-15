@@ -1,0 +1,105 @@
+{
+  "name": "Minimal Top Bar",
+  "description": "Move the existing task panel to the top. A slim 30 px bar sits flush with the screen edge and keeps your widgets and pins. Based on Achref’s Panel Layout.",
+  "icon": "configure-toolbars",
+  "version": "1.0",
+  "author": "mili-fid",
+  "customize": [
+    {
+      "key": "layout",
+      "label": "Display layout",
+      "type": "choice",
+      "default": "primary",
+      "choices": [
+        {
+          "value": "primary",
+          "label": "Primary display"
+        },
+        {
+          "value": "external",
+          "label": "External display"
+        },
+        {
+          "value": "adaptive",
+          "label": "All connected displays"
+        }
+      ]
+    }
+  ],
+  "customizeNote": "Applies to displays connected now. Existing panels and their widgets are retained. Uninstall restores the last applied layout change.",
+  "layoutPreviews": [
+    {
+      "value": "primary",
+      "label": "Primary display",
+      "description": "Move the task panel to the top on the selected display(s).",
+      "screens": [
+        {
+          "label": "Primary",
+          "edge": "top",
+          "floating": false,
+          "height": 30,
+          "widgets": [
+            "Launcher",
+            "Desktops",
+            "Tasks",
+            "Tray",
+            "Clock"
+          ]
+        }
+      ]
+    },
+    {
+      "value": "external",
+      "label": "External display",
+      "description": "Move the task panel to the top on the selected display(s).",
+      "screens": [
+        {
+          "label": "External",
+          "edge": "top",
+          "floating": false,
+          "height": 30,
+          "widgets": [
+            "Launcher",
+            "Desktops",
+            "Tasks",
+            "Tray",
+            "Clock"
+          ]
+        }
+      ]
+    },
+    {
+      "value": "adaptive",
+      "label": "All connected displays",
+      "description": "Move the task panel to the top on the selected display(s).",
+      "screens": [
+        {
+          "label": "Primary",
+          "edge": "top",
+          "floating": false,
+          "height": 30,
+          "widgets": [
+            "Launcher",
+            "Desktops",
+            "Tasks",
+            "Tray",
+            "Clock"
+          ]
+        },
+        {
+          "label": "Additional",
+          "edge": "top",
+          "floating": false,
+          "height": 30,
+          "widgets": [
+            "Launcher",
+            "Desktops",
+            "Tasks",
+            "Tray",
+            "Clock"
+          ]
+        }
+      ]
+    }
+  ]
+}
