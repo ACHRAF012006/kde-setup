@@ -35,6 +35,9 @@ Singleton {
 
     function showSystem(icon, text, percent, maximum) {
         const volume = icon.startsWith("audio-volume")
+        // PipeWire already reports the default output's volume and mute state.
+        // A second popup from Plasma would replace its name and level formatting.
+        if (volume && sink && sink.audio) return
         const label = text || (icon.includes("keyboard-brightness") ? "Keyboard brightness"
             : icon.includes("brightness") ? "Brightness" : volume ? "Volume"
             : icon.includes("microphone") ? "Microphone" : "System")
