@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Helpers for the tray panel items' install.sh / uninstall.sh (sourced, run from the item folder).
 
 # tray_swap "from=to" ...: replace tray entries in every system tray; restart Plasma only if one changed

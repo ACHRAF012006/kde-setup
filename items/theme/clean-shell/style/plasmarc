@@ -5,7 +5,4 @@ FallbackTheme=darkly
 enabled=true
 
 [AdaptiveTransparency]
-enabled=true
-
-[ContrastEffect]
 enabled=false

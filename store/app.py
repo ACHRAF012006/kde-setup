@@ -1,7 +1,6 @@
 """Setup Store GUI: PyQt6 + Kirigami (QML)."""
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import subprocess
@@ -25,8 +24,6 @@ class Store(QObject):
     errorOccurred = pyqtSignal(str)
     jobFinished = pyqtSignal(str, bool)
     scriptLoaded = pyqtSignal(str, str)
-    planReady = pyqtSignal(int, "QVariantMap")
-    _reviewed = pyqtSignal(int, dict)
 
     _itemsReady = pyqtSignal(list)
     _loadFailed = pyqtSignal(str)
@@ -39,9 +36,6 @@ class Store(QObject):
     def __init__(self) -> None:
         super().__init__()
         self._items: list = []
-        self._request = 0
-        self._plan = {}
-        self._reviewed.connect(self._onReview)
         self._loading = False
         self._job = ""
         self._github: dict = {"ready": False, "login": "", "mode": "", "message": "Checking GitHub…"}
@@ -74,15 +68,6 @@ class Store(QObject):
     @pyqtProperty(bool, constant=True)
     def localCatalog(self) -> bool:
         return bool(backend.LOCAL_REPO)
-
-    @pyqtProperty(bool, notify=stateChanged)
-    def recoveryRequired(self) -> bool:
-        return not self._job and (backend.DATA_DIR / "transaction/undo.json").is_file()
-
-    @pyqtSlot()
-    def recoverInstallation(self):
-        from .engine import rollback
-        self._start("recovery", rollback)
 
     @pyqtProperty("QVariantList", constant=True)
     def categories(self) -> list:
@@ -189,37 +174,6 @@ class Store(QObject):
             self.errorOccurred.emit(msg)
         self.refresh()
 
-    @pyqtSlot("QStringList", "QVariantMap", str, result=int)
-    def preview(self, ids, selections, operation):
-        self._request += 1
-        number, items = self._request, self._items
-        self._plan = {}
-
-        def work():
-            try:
-                plan = backend.preview(ids, selections, operation, items=items)
-            except Exception as error:
-                plan = {"error": str(error)}
-            self._reviewed.emit(number, plan)
-
-        threading.Thread(target=work, daemon=True).start()
-        return number
-
-    def _onReview(self, number, plan):
-        if number == self._request:
-            self._plan = plan
-            self.planReady.emit(number, plan)
-
-    @pyqtSlot(int, bool, bool)
-    def confirmPlan(self, number, confirmed, replace_conflicts=False):
-        if number != self._request or not self._plan.get("changes"):
-            self.errorOccurred.emit("Review these changes again.")
-            return
-        plan, self._plan = self._plan, {}
-        label = plan["roots"][0] if len(plan["roots"]) == 1 else "all"
-        self._start(label, lambda log: backend.execute_plan(
-            plan, log, gui=True, confirmed=confirmed, replace_conflicts=replace_conflicts))
-
     @pyqtSlot(str)
     def install(self, item_id: str) -> None:
         self._start(item_id, lambda log: backend.install(item_id, log, gui=True))
@@ -302,21 +256,6 @@ class Store(QObject):
     def publish(self, kind: str, path: str, name: str, description: str, version: str) -> None:
         self._start("publish", lambda log: backend.publish(kind, path, name, description, version, log))
 
-    @pyqtSlot("QVariantMap", result="QVariantMap")
-    def checkDraft(self, values):
-        from .publishing import prepare
-        try:
-            login = self._github.get("login") or "local"
-            draft = prepare(login, self._items, **values)
-            return {"id": draft.key, "manifest": json.dumps(draft.manifest, ensure_ascii=False, indent=2)}
-        except (KeyError, ValueError, OSError, TypeError, backend.StoreError) as error:
-            return {"error": str(error)}
-
-    @pyqtSlot(str, str, str, "QStringList", "QStringList", str)
-    def publishTheme(self, name, description, version, required, optional, preview):
-        self._start("publish", lambda log: backend.publish_theme(
-            name, description, version, required, optional, preview, log))
-
 
 def main() -> int:
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "org.kde.desktop")
@@ -338,9 +277,6 @@ def main() -> int:
         store.checkGithub()
         store.checkAppUpdate()
     code = app.exec()
-    # Destroy bindings while their Python context object is still alive.
-    from PyQt6 import sip
-    sip.delete(engine)
     if store.restart_requested:
         # start the updated code in place of this process
         os.execve(sys.executable, [sys.executable, "-m", "store"],

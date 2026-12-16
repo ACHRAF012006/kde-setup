@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Clean surfaces follow the active Plasma palette and shared appearance choices.
+// Colours and sizes from achref's "Clean" theme (Willow Dark Blur + Darkly).
 Singleton {
     id: theme
 
@@ -23,33 +23,26 @@ Singleton {
     readonly property real panelOpacity: typeof appearance.panelOpacity === "number"
         ? Math.max(0.76, Math.min(1, appearance.panelOpacity)) : 0.80
     readonly property bool reduceMotion: appearance.reduceMotion === true
-    SystemPalette { id: desktop; colorGroup: SystemPalette.Active }
-    readonly property bool dark: luminance(desktop.window) < 0.30
-    function translucent(color, alpha) { return Qt.rgba(color.r, color.g, color.b, alpha) }
-    readonly property color bg: translucent(desktop.window, panelOpacity)
-    readonly property color island: translucent(dark ? Qt.darker(desktop.window, 1.6) : desktop.window,
-                                                Math.max(0.91, panelOpacity))
-    readonly property color card: dark ? "#0fffffff" : "#85ffffff"
-    readonly property color cardHover: dark ? "#20ffffff" : "#d6ffffff"
-    readonly property color border: dark ? "#1fffffff" : "#1c17283d"
-    readonly property color edge: dark ? "#45ffffff" : "#bbffffff"
-    readonly property color text: desktop.windowText
-    readonly property color subtext: dark ? "#ccd4df" : "#364250"
-    readonly property color dim: dark ? "#aab7c5" : "#455263"
+    readonly property color bg: Qt.rgba(25 / 255, 25 / 255, 25 / 255, panelOpacity)
+    // the closed notch: a bit darker than the taskbar (#191919) so it stands out, slightly see-through
+    readonly property color island: Qt.rgba(12 / 255, 12 / 255, 12 / 255, 0.88)
+    readonly property color card: Qt.rgba(1, 1, 1, 0.045)
+    readonly property color cardHover: Qt.rgba(1, 1, 1, 0.08)
+    readonly property color border: Qt.rgba(1, 1, 1, 0.08)
+    readonly property color text: "#ffffff"
+    readonly property color subtext: "#a3adb8"
+    readonly property color dim: "#707d8a"
     readonly property color accent: typeof appearance.accent === "string" && /^#[0-9a-f]{6}$/i.test(appearance.accent)
-        ? appearance.accent : desktop.highlight
+        ? appearance.accent : "#3daee9"
     readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, 0.18)
     readonly property color onAccent: luminance(accent) > 0.179 ? "#000000" : "#ffffff"
-    // Keep custom accent glyphs legible even at the lowest allowed panel opacity.
+    // Retain the blue default and lift very dark custom accents for use on dark surfaces.
     readonly property color accentInk: {
         let color = accent
-        if (dark) {
-            while (luminance(color) < 0.42)
-                color = Qt.rgba(color.r * 0.75 + 0.25, color.g * 0.75 + 0.25, color.b * 0.75 + 0.25, 1)
-        } else {
-            while (luminance(color) > 0.08)
-                color = Qt.rgba(color.r * 0.80, color.g * 0.80, color.b * 0.80, 1)
-        }
+        // A 76%-opaque charcoal panel reaches about #505050 over a white wallpaper.
+        // Keep accent glyphs readable over that surface.
+        while (luminance(color) < 0.36)
+            color = Qt.rgba(color.r * 0.75 + 0.25, color.g * 0.75 + 0.25, color.b * 0.75 + 0.25, 1)
         return color
     }
 
@@ -59,10 +52,10 @@ Singleton {
         }
         return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
     }
-    readonly property color track: translucent(text, 0.12)
-    readonly property color warn: dark ? "#ffb56a" : "#933d00"
-    readonly property color bad: dark ? "#ff8894" : "#a11b34"
-    readonly property color good: dark ? "#66dba0" : "#0a6740"
+    readonly property color track: Qt.rgba(1, 1, 1, 0.08)
+    readonly property color warn: "#f67400"
+    readonly property color bad: "#da4453"
+    readonly property color good: "#27ae60"
 
     readonly property int radius: 16
     readonly property int radiusSmall: 12
@@ -76,7 +69,7 @@ Singleton {
     readonly property int animFast: duration(140)
     readonly property real shadowBlur: 0.9
     readonly property int shadowDrop: 4
-    readonly property color shadow: dark ? "#80050911" : "#4923324a"
+    readonly property color shadow: "#99000000"
 
     function duration(milliseconds) { return reduceMotion ? 0 : milliseconds }
 
@@ -155,10 +148,10 @@ Singleton {
         return icon(0xF0597)
     }
     function weatherColor(code) {
-        if (code === 113) return dark ? "#fdbc4b" : "#965500"
-        if (code === 116) return dark ? "#f5d27a" : "#806214"
-        if ([200, 386, 389, 392, 395].includes(code)) return dark ? "#c9a2f2" : "#673b93"
+        if (code === 113) return "#fdbc4b"
+        if (code === 116) return "#f5d27a"
+        if ([200, 386, 389, 392, 395].includes(code)) return "#c9a2f2"
         if ([119, 122, 143, 248, 260].includes(code)) return subtext
-        return accentInk
+        return accent
     }
 }

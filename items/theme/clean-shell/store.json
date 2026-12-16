@@ -1,22 +1,9 @@
 {
   "name": "Clean Shell",
-  "description": "Palette-aware glass panel backgrounds and popups, rounded task indicators, workspace tiles and the Clean window switcher. Standalone installation makes the style and switcher available in System Settings.",
+  "description": "Adds Clean Shell to Plasma Style and Task Switcher. Select either in System Settings. Keeps your panel layout, shortcuts and active styles unchanged on install.",
   "icon": "preferences-desktop-plasma",
-  "version": "1.1.0",
+  "version": "1.0",
   "author": "achref",
   "license": "GPL-3.0-or-later",
-  "previews": [
-    {
-      "label": "Panel states and window switching · sample data",
-      "path": "preview.png"
-    }
-  ],
-  "managed": {
-    "prepare": "prepare.sh",
-    "files": {
-      "stage/plasma/desktoptheme/org.achref.cleanshell": "data/plasma/desktoptheme/org.achref.cleanshell",
-      "stage/kwin/tabbox/org.achref.cleanshell": "data/kwin/tabbox/org.achref.cleanshell"
-    }
-  },
-  "summary": "Frosted panels, highlighted window groups and a matching Alt+Tab switcher."
+  "previews": [{"label":"Panel states and window switching · sample data","path":"preview.png"}]
 }

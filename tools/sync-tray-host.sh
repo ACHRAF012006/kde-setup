@@ -11,5 +11,5 @@ for item in items/*/*/; do
 done
 
 # Both Quickshell hosts use these components. Keep the separately shipped copy current.
-cp shared/tray-host/{Theme,IconButton,GlassHighlight}.qml items/app/dashboard/achref-dashboard/
+cp shared/tray-host/{Theme,IconButton}.qml items/app/dashboard/achref-dashboard/
 cp shared/tray-host/ensure-appearance.sh items/app/dashboard/

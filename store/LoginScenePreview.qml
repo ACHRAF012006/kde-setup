@@ -7,7 +7,6 @@ ColumnLayout {
     id: preview
     required property var settings
     property bool showPlayback: false
-    readonly property var loadedScene: screen.item
     readonly property var themeSettings: Object.assign({}, settings, {
         background: typeof settings.background === "string" && settings.background.startsWith("/")
             ? "file://" + settings.background : ""
@@ -52,7 +51,7 @@ ColumnLayout {
             enabled: screen.status === Loader.Ready
             text: "Play animation"
             icon.name: "media-playback-start"
-            onClicked: if (preview.loadedScene?.playPreview) preview.loadedScene.playPreview()
+            onClicked: screen.item.playPreview()
         }
     }
 }

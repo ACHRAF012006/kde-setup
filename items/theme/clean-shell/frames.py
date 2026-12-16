@@ -10,7 +10,7 @@ class Sheet:
         self.parts = []
         self.row = 0
 
-    def frame(self, state, color, opacity, radius, border=0, rail=None, margin=None, glass=False):
+    def frame(self, state, color, opacity, radius, border=0, rail=None, margin=None):
         prefix = state + "-" if state else ""
         r = radius
         paint = f'class="ColorScheme-{color}" fill="currentColor" fill-opacity="{opacity}"'
@@ -18,22 +18,19 @@ class Sheet:
         for i, (corner, edge) in enumerate(zip(
                 ("topleft", "topright", "bottomright", "bottomleft"),
                 ("top", "right", "bottom", "left"))):
-            # Illumination falls from the upper edge. Keep one logical pixel
-            # around the corner arcs so the highlights survive nine-slicing.
-            line = (0.44, 0.22, 0.12, 0.25)[i] if glass else border
-            tint = 'fill="#ffffff"' if glass else 'class="ColorScheme-Text" fill="currentColor"'
             transform = f'translate(0 {self.row}) rotate({90*i} {2*r} {2*r})'
             arc = f'M0 {r} A{r} {r} 0 0 1 {r} 0'
             self.parts.append(f'<g id="{prefix}{corner}" transform="{transform}">'
                               f'<path {paint} d="{arc} V{r} Z"/>')
-            if line:
-                self.parts.append(f'<path {tint} fill-opacity="{line}" '
-                                  f'd="{arc} v1 A{r-1} {r-1} 0 0 0 1 {r} Z"/>')
+            if border:
+                self.parts.append(f'<path class="ColorScheme-Text" fill="currentColor" '
+                                  f'fill-opacity="{border}" d="{arc} v1 A{r-1} {r-1} 0 0 0 1 {r} Z"/>')
             self.parts.append('</g>')
             self.parts.append(f'<g id="{prefix}{edge}" transform="{transform}">'
                               f'<rect {paint} x="{r}" width="{2*r}" height="{r}"/>')
-            if line:
-                self.parts.append(f'<rect {tint} fill-opacity="{line}" x="{r}" width="{2*r}" height="1"/>')
+            if border:
+                self.parts.append(f'<rect class="ColorScheme-Text" fill="currentColor" '
+                                  f'fill-opacity="{border}" x="{r}" width="{2*r}" height="1"/>')
             if rail and rail[0] == edge:
                 _, ink, alpha, thickness = rail
                 self.parts.append(f'<rect class="ColorScheme-{ink}" fill="currentColor" '
@@ -82,16 +79,10 @@ def generate(style: Path):
         items.frame(state, "Highlight", tint, 7, .12, rail, margin=4)
     items.save(widgets / "viewitem.svg")
 
-    for name, radius, margin in [("widgets/panel-background", 16, 5), ("dialogs/background", 16, 10)]:
+    for name, radius, margin in [("widgets/panel-background", 11, 4), ("dialogs/background", 15, 10)]:
         surface = Sheet()
-        surface.frame("", "Background", .68 if name.startswith("widgets") else .80, radius, margin=margin, glass=True)
+        surface.frame("", "Background", .94, radius, .11, margin=margin)
         surface.frame("mask", "Background", 1, radius)
         if name.startswith("widgets"):
-            surface.frame("thick", "Background", .88, radius, margin=margin, glass=True)
+            surface.frame("thick", "Background", .98, radius, .12, margin=margin)
         surface.save(style / (name + ".svg"))
-        # Plasma requests opaque artwork when adaptive transparency is off.
-        solid = Sheet()
-        solid.frame("", "Background", 1, radius, .16, margin=margin)
-        solid.frame("mask", "Background", 1, radius)
-        (style / "opaque").mkdir(exist_ok=True)
-        solid.save(style / "opaque" / (name + ".svg"))
