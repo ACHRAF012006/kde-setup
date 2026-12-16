@@ -1,14 +1,16 @@
 {
   "name": "Clean Theme",
-  "description": "Matching dark and light themes: Willow Blur colours, Papirus icons, Capitaine cursors and the Darkly style. Plasma's light/dark switch flips between them.",
+  "description": "Willow colors, Papirus icons, Capitaine cursors and rounded glass menus on Darkly. Switch between Clean Dark and Clean Light from Plasma.",
   "icon": "preferences-desktop-theme-global",
-  "version": "1.1",
+  "version": "1.2.0",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "packages": {
     "pacman": [
       "papirus-icon-theme",
-      "capitaine-cursors"
+      "capitaine-cursors",
+      "kconfig",
+      "plasma-workspace"
     ],
     "aur": [
       "darkly"
@@ -16,11 +18,11 @@
   },
   "previews": [
     {
-      "label": "Clean Dark",
+      "label": "Clean Dark · Dolphin and the optional Notch",
       "path": "look-and-feel/org.achref.cleandark.desktop/contents/previews/fullscreenpreview.jpg"
     },
     {
-      "label": "Clean Light",
+      "label": "Clean Light · Dolphin and the optional Notch",
       "path": "look-and-feel/org.achref.cleanlight.desktop/contents/previews/fullscreenpreview.jpg"
     }
   ],
@@ -42,5 +44,117 @@
       ]
     }
   ],
-  "customizeNote": "Changes the global theme without requesting a panel layout reset."
+  "customizeNote": "Changes the global theme without requesting a panel layout reset.",
+  "compatibility": {
+    "distributions": [
+      "arch",
+      "cachyos"
+    ],
+    "plasma": ">=6.0,<7",
+    "sessions": [
+      "wayland",
+      "x11"
+    ]
+  },
+  "modes": [
+    "light",
+    "dark"
+  ],
+  "conflicts": [
+    "integration/liquid-glass-sync",
+    "icons/whitesur",
+    "cursor/whitesur",
+    "decoration/whitesur"
+  ],
+  "managed": {
+    "prepare": "prepare.sh",
+    "files": {
+      "stage/look-and-feel/org.achref.cleandark.desktop": "data/plasma/look-and-feel/org.achref.cleandark.desktop",
+      "stage/look-and-feel/org.achref.cleanlight.desktop": "data/plasma/look-and-feel/org.achref.cleanlight.desktop",
+      "item/color-schemes/WillowDark.colors": "data/color-schemes/WillowDark.colors",
+      "item/color-schemes/WillowDarkBlur.colors": "data/color-schemes/WillowDarkBlur.colors",
+      "item/color-schemes/WillowDarkFauxMica.colors": "data/color-schemes/WillowDarkFauxMica.colors",
+      "item/color-schemes/WillowDarkGlass.colors": "data/color-schemes/WillowDarkGlass.colors",
+      "item/color-schemes/WillowLight.colors": "data/color-schemes/WillowLight.colors",
+      "item/color-schemes/WillowLightBlur.colors": "data/color-schemes/WillowLightBlur.colors",
+      "item/color-schemes/WillowLightFauxMica.colors": "data/color-schemes/WillowLightFauxMica.colors",
+      "item/color-schemes/WillowLightGlass.colors": "data/color-schemes/WillowLightGlass.colors"
+    },
+    "apply": "apply.sh",
+    "settings": {
+      "kdeglobals": {
+        "KDE": {
+          "DefaultDarkLookAndFeel": "org.achref.cleandark.desktop",
+          "DefaultLightLookAndFeel": "org.achref.cleanlight.desktop"
+        }
+      }
+    },
+    "watch": [
+      "kdeglobals",
+      "plasmarc",
+      "kwinrc",
+      "kcminputrc",
+      "kdedefaults/kdeglobals",
+      "kdedefaults/kwinrc",
+      "kdedefaults/kcminputrc",
+      "kdedefaults/plasmarc",
+      "kdedefaults/package"
+    ],
+    "preserve": [
+      "ksplashrc",
+      "kdedefaults/ksplashrc"
+    ],
+    "palettes": [
+      "WillowDarkBlur",
+      "WillowLightBlur"
+    ],
+    "variants": {
+      "kdeglobals": {
+        "KDE": {
+          "LookAndFeelPackage": [
+            "org.achref.cleandark.desktop",
+            "org.achref.cleanlight.desktop"
+          ]
+        },
+        "Icons": {
+          "Theme": [
+            "Papirus-Dark",
+            "Papirus-Light"
+          ]
+        }
+      },
+      "kdedefaults/package": {
+        "$text": [
+          "org.achref.cleandark.desktop",
+          "org.achref.cleanlight.desktop"
+        ]
+      },
+      "kdedefaults/kdeglobals": {
+        "General": {
+          "ColorScheme": [
+            "WillowDarkBlur",
+            "WillowLightBlur"
+          ]
+        },
+        "Icons": {
+          "Theme": [
+            "Papirus-Dark",
+            "Papirus-Light"
+          ]
+        }
+      },
+      "kdedefaults/kcminputrc": {
+        "Mouse": {
+          "cursorTheme": [
+            "capitaine-cursors",
+            "capitaine-cursors-light"
+          ]
+        }
+      }
+    }
+  },
+  "requires": [
+    "theme/clean-shell",
+    "style/liquid-glass"
+  ]
 }

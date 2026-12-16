@@ -2,7 +2,19 @@
   "name": "Snap Animation",
   "description": "Windows glide smoothly into place when Snap Layouts snaps them.",
   "icon": "preferences-system-windows-effect",
-  "version": "1.1",
+  "version": "1.1.1",
   "author": "achref",
-  "license": "GPL-3.0-or-later"
+  "license": "GPL-3.0-or-later",
+  "managed": {
+    "files": {
+      "item/snapwobble": "data/kwin/effects/snapwobble"
+    },
+    "settings": {
+      "kwinrc": {
+        "Plugins": {
+          "snapwobbleEnabled": true
+        }
+      }
+    }
+  }
 }

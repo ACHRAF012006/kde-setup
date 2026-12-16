@@ -64,7 +64,8 @@ PanelWindow {
             radius: Theme.radius
             color: Theme.bg
             border.width: 1
-            border.color: Theme.border
+            border.color: Theme.edge
+            GlassHighlight {}
             layer.enabled: true
             layer.effect: MultiEffect {
                 shadowEnabled: true

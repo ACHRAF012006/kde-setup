@@ -2,10 +2,22 @@
   "name": "Snap Layouts",
   "description": "Windows 11 style snapping: hover a window's maximise button (or press Meta+Z) and pick where it goes: halves, thirds, quarters and more.",
   "icon": "view-split-left-right",
-  "version": "1.2",
+  "version": "1.2.1",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [
     "fx/snap-transition"
-  ]
+  ],
+  "managed": {
+    "files": {
+      "item/winsnap": "data/kwin/scripts/winsnap"
+    },
+    "settings": {
+      "kwinrc": {
+        "Plugins": {
+          "winsnapEnabled": true
+        }
+      }
+    }
+  }
 }

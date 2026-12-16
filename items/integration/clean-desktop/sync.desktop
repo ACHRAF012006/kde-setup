@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Clean Glass color mode
+Exec=systemctl --user start setup-store-clean-sync.path
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

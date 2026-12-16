@@ -7,6 +7,7 @@ ColumnLayout {
     id: root
     property var images: []
     property var layouts: []
+    property bool large: false
     readonly property color imageOutline: Kirigami.Theme.backgroundColor.r + Kirigami.Theme.backgroundColor.g
         + Kirigami.Theme.backgroundColor.b < 1.5 ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.10)
     property int photoIndex: 0
@@ -34,7 +35,8 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(width * 9 / 16, Kirigami.Units.gridUnit * 17)
+        Layout.preferredHeight: Math.min(width * 9 / 16, Kirigami.Units.gridUnit * (root.large ? 25 : 17),
+            photo.status === Image.Ready ? width * photo.implicitHeight / Math.max(1, photo.implicitWidth) + 2 : Infinity)
         visible: !!root.selectedPhoto
         color: Kirigami.Theme.alternateBackgroundColor
         radius: 12
@@ -47,7 +49,7 @@ ColumnLayout {
             source: root.selectedPhoto ? root.selectedPhoto.url : ""
             fillMode: Image.PreserveAspectFit
             asynchronous: true
-            sourceSize.width: 1200
+            sourceSize.width: root.large ? 1920 : 1200
             Accessible.name: root.selectedPhoto ? root.selectedPhoto.label : ""
         }
 
@@ -81,6 +83,7 @@ ColumnLayout {
         Repeater {
             model: root.selectedLayout ? root.selectedLayout.screens : []
             delegate: ColumnLayout {
+                id: diagram
                 required property var modelData
                 Layout.fillWidth: true
                 Rectangle {
@@ -91,17 +94,17 @@ ColumnLayout {
                     radius: 10
 
                     Rectangle {
-                        width: parent.width - (modelData.floating ? 14 : 2)
-                        height: Math.max(6, parent.height * modelData.height / 720)
+                        width: parent.width - (diagram.modelData.floating ? 14 : 2)
+                        height: Math.max(6, parent.height * diagram.modelData.height / 720)
                         x: (parent.width - width) / 2
-                        y: modelData.edge === "top" ? x : parent.height - height - x
+                        y: diagram.modelData.edge === "top" ? x : parent.height - height - x
                         color: "#343f4a"
-                        radius: modelData.floating ? 4 : 1
+                        radius: diagram.modelData.floating ? 4 : 1
                         Row {
                             anchors.centerIn: parent
                             spacing: 3
                             Repeater {
-                                model: modelData.widgets.length
+                                model: diagram.modelData.widgets.length
                                 Rectangle {
                                     width: 4
                                     height: 4
@@ -115,12 +118,12 @@ ColumnLayout {
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
-                    text: modelData.label
+                    text: diagram.modelData.label
                     wrapMode: Text.WordWrap
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
-                    text: modelData.widgets.join(" · ")
+                    text: diagram.modelData.widgets.join(" · ")
                     visible: text !== ""
                     wrapMode: Text.WordWrap
                     font: Kirigami.Theme.smallFont

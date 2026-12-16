@@ -3,8 +3,8 @@
     "Name": "Clean Shell",
     "Id": "org.achref.cleanshell",
     "Category": "Plasma Theme",
-    "Description": "Rounded panels, workspace tiles and directional task indicators",
-    "Version": "1.0",
+    "Description": "Glass panels, frosted dialogs, workspace tiles and directional task indicators",
+    "Version": "1.1",
     "License": "GPL-3.0-or-later"
   },
   "X-Plasma-API": "5.0"

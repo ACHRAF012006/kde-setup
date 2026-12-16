@@ -1,0 +1,6 @@
+[Unit]
+Description=Match the Clean glass effect to the Willow palette
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/setup-store-clean-sync

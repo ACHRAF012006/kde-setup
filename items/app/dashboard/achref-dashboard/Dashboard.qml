@@ -191,7 +191,8 @@ PanelWindow {
             bottomRightRadius: win.open ? Theme.radius : win.notchRadius
             color: win.open ? Theme.bg : Theme.island
             border.width: win.open ? 1 : 0
-            border.color: Theme.border
+            border.color: Theme.edge
+            GlassHighlight { visible: win.open }
             Behavior on topLeftRadius { NumberAnimation { duration: win.open ? Theme.anim : win.shrinkMs; easing.type: Easing.OutCubic } }
             Behavior on topRightRadius { NumberAnimation { duration: win.open ? Theme.anim : win.shrinkMs; easing.type: Easing.OutCubic } }
             Behavior on bottomLeftRadius { NumberAnimation { duration: win.open ? Theme.anim : win.shrinkMs; easing.type: Easing.OutCubic } }

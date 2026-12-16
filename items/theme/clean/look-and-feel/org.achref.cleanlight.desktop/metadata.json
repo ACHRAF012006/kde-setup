@@ -3,11 +3,11 @@
     "KPlugin": {
         "Authors": [ { "Name": "achref" } ],
         "Category": "",
-        "Description": "Willow Light Blur, Papirus-Light, Capitaine Light, Darkly",
+        "Description": "Willow Light Blur, Papirus-Light, Capitaine Light, Darkly and Clean Shell",
         "Id": "org.achref.cleanlight.desktop",
         "License": "GPLv2+",
         "Name": "Clean Light",
-        "Version": "1.0"
+        "Version": "1.2.0"
     },
     "X-Plasma-APIVersion": "2"
 }

@@ -1,0 +1,97 @@
+{
+  "name": "Clean Desktop Settings",
+  "description": "Darkly translucency, JetBrains Mono, window snapping, Clean’s task switcher and configurable motion. Coordinates the glass effect with Willow light and dark colors when installed.",
+  "summary": "Typography, translucency, Alt+Tab, snapping and motion for Clean.",
+  "icon": "preferences-desktop-effects",
+  "version": "1.0.0",
+  "author": "achref",
+  "license": "GPL-3.0-or-later",
+  "manual": true,
+  "compatibility": {
+    "distributions": [
+      "arch",
+      "cachyos"
+    ],
+    "plasma": ">=6.0,<7",
+    "sessions": [
+      "wayland",
+      "x11"
+    ]
+  },
+  "packages": {
+    "pacman": [
+      "ttf-jetbrains-mono-nerd",
+      "kconfig",
+      "qt6-tools",
+      "python",
+      "systemd"
+    ]
+  },
+  "previewComponents": [
+    "theme/clean"
+  ],
+  "customize": [
+    {
+      "key": "motion",
+      "label": "KDE window motion",
+      "type": "choice",
+      "default": "balanced",
+      "choices": [
+        {
+          "value": "balanced",
+          "label": "Balanced"
+        },
+        {
+          "value": "calm",
+          "label": "Calm"
+        }
+      ]
+    }
+  ],
+  "customizeNote": "Calm shortens native KDE animations and turns off Wobbly Windows and Magic Lamp.",
+  "managed": {
+    "prepare": "prepare.sh",
+    "apply": "apply.sh",
+    "settings": {
+      "kdeglobals": {
+        "General": {
+          "fixed": "JetBrainsMono Nerd Font,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1",
+          "XftAntialias": true,
+          "XftHintStyle": "hintslight",
+          "XftSubPixel": "rgb"
+        }
+      },
+      "kwinrc": {
+        "Effect-blur": {
+          "BlurStrength": 9,
+          "NoiseStrength": 1,
+          "Saturation": 204
+        },
+        "Windows": {
+          "SnapOnlyWhenOverlapping": true
+        },
+        "Script-winsnap": {
+          "buttonWidth": 24,
+          "buttonOffset": 5
+        },
+        "TabBox": {
+          "LayoutName": "org.achref.cleanshell"
+        }
+      }
+    },
+    "watch": [
+      "kwinrc",
+      "kdeglobals"
+    ],
+    "files": {
+      "item/sync.sh": "bin/setup-store-clean-sync",
+      "stage/sync.path": "config/systemd/user/setup-store-clean-sync.path",
+      "item/sync.service": "config/systemd/user/setup-store-clean-sync.service",
+      "item/sync.desktop": "config/autostart/setup-store-clean-sync.desktop"
+    },
+    "unit": "setup-store-clean-sync.path"
+  },
+  "requires": [
+    "theme/clean-shell"
+  ]
+}

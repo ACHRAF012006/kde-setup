@@ -1,0 +1,50 @@
+{
+  "name": "Hanabi",
+  "description": "Krystian Zajdel’s light and dark artwork from KDE Breeze 6.8.4. Applies Hanabi on each desktop. Keeps the previous wallpaper for removal.",
+  "warnings": [
+    "Hanabi replaces the wallpaper on all Plasma desktops. Later wallpaper choices are preserved on removal."
+  ],
+  "icon": "preferences-desktop-wallpaper",
+  "version": "1.0.0",
+  "author": "Krystian Zajdel",
+  "previews": [
+    {"label": "Hanabi Light", "path": "light.jpg"},
+    {"label": "Hanabi Dark", "path": "dark.jpg"}
+  ],
+  "license": "CC-BY-SA-4.0",
+  "homepage": "https://invent.kde.org/plasma/breeze/-/tree/v6.8.4/wallpapers/Next",
+  "manual": true,
+  "compatibility": {
+    "distributions": [
+      "arch",
+      "cachyos"
+    ],
+    "plasma": ">=6.0,<7"
+  },
+  "modes": [
+    "light",
+    "dark"
+  ],
+  "packages": {
+    "pacman": [
+      "git",
+      "plasma-workspace",
+      "kconfig",
+      "qt6-tools"
+    ]
+  },
+  "managed": {
+    "wallpaper": "data/wallpapers/HanabiStore",
+    "sources": {
+      "breeze": {
+        "repo": "KDE/breeze",
+        "commit": "82a80257d6b756844bcd103827ba253652d172c5"
+      }
+    },
+    "prepare": "prepare.sh",
+    "files": {
+      "stage/HanabiStore": "data/wallpapers/HanabiStore"
+    }
+  },
+  "summary": "Krystian Zajdel’s light and dark fireworks wallpaper from Breeze."
+}

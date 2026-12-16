@@ -2,7 +2,22 @@
   "name": "Aura Glow",
   "description": "Windows open and close with a radiant edge-lit glow. A KWin port of the Aura Glow effect from Burn-My-Windows by Simon Schneegans (GPLv3). Replaces the default open/close animation.",
   "icon": "preferences-system-windows-effect",
-  "version": "1.0",
+  "version": "1.0.1",
   "author": "Simon Schneegans (Burn-My-Windows), packaged by achref",
-  "license": "GPL-3.0-or-later"
+  "license": "GPL-3.0-or-later",
+  "managed": {
+    "files": {
+      "item/kwin6_effect_aura_glow": "data/kwin/effects/kwin6_effect_aura_glow"
+    },
+    "settings": {
+      "kwinrc": {
+        "Plugins": {
+          "kwin6_effect_aura_glowEnabled": true,
+          "scaleEnabled": false,
+          "glideEnabled": false,
+          "fadeEnabled": false
+        }
+      }
+    }
+  }
 }

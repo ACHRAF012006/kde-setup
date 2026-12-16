@@ -1,21 +1,56 @@
 {
-  "name": "Full Setup",
-  "description": "Everything in one go: the Clean theme, Snap Layouts, KZones, the Amy wallpaper, JetBrains Mono, blur, wobbly windows, the Aura Glow open/close animation, Magic Lamp minimise and floating panels.",
-  "icon": "preferences-desktop",
-  "version": "1.3",
+  "kind": "theme-pack",
+  "name": "Clean Glass — Achref Edition",
+  "version": "2.0.0",
   "author": "achref",
-  "requires": [
-    "theme/clean",
-    "ks/winsnap",
-    "ks/kzones",
-    "wall/amy-dark-light",
-    "fx/aura-glow"
-  ],
-  "packages": {
-    "pacman": [
-      "ttf-jetbrains-mono-nerd"
+  "description": "Achref’s original Full Setup with a new glass finish. Willow colors, Papirus icons, Capitaine cursors and Amy pair with translucent Clean panels, rounded Darkly menus, lens blur and a matching Alt+Tab switcher. Includes Snap Layouts, KZones, Aura Glow and two motion presets. Keep your panels or choose the floating preset. The Notch and individual tray controls are optional.",
+  "summary": "Willow colors, glass panels and Darkly windows. Achref’s original desktop, in light and dark.",
+  "icon": "preferences-desktop-theme-global",
+  "license": "GPL-3.0-or-later",
+  "featured": 90,
+  "compatibility": {
+    "distributions": [
+      "arch",
+      "cachyos"
+    ],
+    "plasma": ">=6.8,<6.9",
+    "kwin": ">=6.8,<6.9",
+    "sessions": [
+      "wayland"
     ]
   },
+  "modes": [
+    "light",
+    "dark"
+  ],
+  "requires": [
+    "theme/clean-shell",
+    "style/liquid-glass",
+    "theme/clean",
+    "wall/amy-dark-light",
+    "fx/liquid-glass",
+    "fx/snap-transition",
+    "ks/winsnap",
+    "ks/kzones",
+    "fx/aura-glow",
+    "integration/clean-desktop"
+  ],
+  "optional": [
+    "setup/achref-panels",
+    "app/dashboard",
+    "app/sound-panel",
+    "app/network-panel",
+    "app/brightness",
+    "app/battery",
+    "app/bluetooth",
+    "app/media-player"
+  ],
+  "previewComponents": [
+    "theme/clean",
+    "theme/clean-shell",
+    "app/dashboard",
+    "wall/amy-dark-light"
+  ],
   "customize": [
     {
       "key": "motion",
@@ -34,5 +69,24 @@
       ]
     }
   ],
-  "customizeNote": "Calm shortens native KDE animations and turns off Wobbly Windows and Magic Lamp."
+  "customizeNote": "Calm shortens native KDE animations and turns off Wobbly Windows and Magic Lamp.",
+  "conflicts": [
+    "setup/liquid-glass",
+    "app/liquid-glass-dolphin",
+    "colors/liquid-glass",
+    "cursor/whitesur",
+    "decoration/whitesur",
+    "global/liquid-glass-dark",
+    "global/liquid-glass-light",
+    "icons/whitesur",
+    "integration/liquid-glass-shape",
+    "integration/liquid-glass-sync",
+    "layout/liquid-glass",
+    "plasma/liquid-glass",
+    "theme/whitesur",
+    "widget/liquid-glass-control-center",
+    "widget/liquid-glass-dock",
+    "widget/liquid-glass-launchpad",
+    "widget/liquid-glass-system-menu"
+  ]
 }

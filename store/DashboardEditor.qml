@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -111,18 +113,19 @@ ColumnLayout {
                         { key: "h", name: "Height", min: 70, max: LayoutSpec.height }
                     ]
                     ColumnLayout {
+                        id: coordinate
                         required property var modelData
                         Layout.fillWidth: true
-                        QQC2.Label { text: modelData.name }
+                        QQC2.Label { text: coordinate.modelData.name }
                         QQC2.SpinBox {
                             Layout.fillWidth: true
-                            Accessible.name: modelData.name
+                            Accessible.name: coordinate.modelData.name
                             editable: true
                             stepSize: 10
-                            from: modelData.min
-                            to: modelData.max
-                            value: editor.box[modelData.key]
-                            onValueModified: editor.updateBox(modelData.key, value)
+                            from: coordinate.modelData.min
+                            to: coordinate.modelData.max
+                            value: editor.box[coordinate.modelData.key]
+                            onValueModified: editor.updateBox(coordinate.modelData.key, value)
                         }
                     }
                 }
