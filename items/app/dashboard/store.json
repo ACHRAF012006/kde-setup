@@ -3,7 +3,7 @@
   "description": "A notch at the top centre of the screen, like a dynamic island. It shows the time, or the song that's playing with its spinning cover and music beats. It pops up when the volume, microphone, audio output, Bluetooth or Wi-Fi changes, and for Trackpad Edge Gestures, in place of Plasma's pop-ups. Hover it to open the dashboard: clock, quick toggles, media with lyrics, calendar, weather and system stats. Starts with your session.",
   "icon": "view-app-grid-symbolic",
   "screenshot": "screenshot.png",
-  "version": "1.18.0",
+  "version": "1.18.1",
   "author": "achref, mili-fid",
   "license": "GPL-3.0-or-later",
   "requires": [],
@@ -80,14 +80,19 @@
       "label": "Restart Notch after a crash",
       "type": "bool",
       "default": false,
-      "help": "Run Notch as a systemd user service."
+      "help": "Restart automatically if Notch exits unexpectedly."
     },
     {
-      "key": "quietVolume",
-      "label": "Mute volume key feedback sound",
-      "type": "bool",
-      "default": false,
-      "help": "Keeps the visual indicator. Plasma applies this at next login."
+      "key": "volumeSound",
+      "section": "sound",
+      "label": "Sound when changing volume",
+      "type": "choice",
+      "default": "system",
+      "choices": [
+        {"value": "system", "label": "Use Plasma setting"},
+        {"value": "play", "label": "Play sound"},
+        {"value": "mute", "label": "Mute sound"}
+      ]
     },
 
     {

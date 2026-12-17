@@ -97,6 +97,8 @@ Kirigami.ApplicationWindow {
         const values = {}
         for (const option of item.customize || [])
             values[option.key] = saved[option.key] !== undefined ? saved[option.key] : (option.default ?? "")
+        if (item.path === "app/dashboard" && saved.quietVolume === true && saved.volumeSound === undefined
+                && values.volumeSound !== undefined) values.volumeSound = "mute"
         return values
     }
     function loginPreviewOption(item) {
@@ -1164,7 +1166,8 @@ Kirigami.ApplicationWindow {
         readonly property var visibleOptions: options.filter(option => {
             if (dashboard) {
                 if (["cardLayout", "dashboardTabs", "dashboardScale"].includes(option.key)) return false
-                return editorTabs.currentIndex === (option.section === "clock" ? 2 : 1)
+                const section = option.section === "sound" ? 3 : option.section === "clock" ? 2 : 1
+                return editorTabs.currentIndex === section
             }
             if (login) return (editorTabs.currentIndex === 1) === ["motion", "unlockStyle"].includes(option.key)
             return true
@@ -1211,10 +1214,14 @@ Kirigami.ApplicationWindow {
                 Layout.fillWidth: true
                 visible: appearanceDialog.dashboard || appearanceDialog.login
                 QQC2.TabButton { text: appearanceDialog.dashboard ? "Layout & tabs" : "Scene" }
-                QQC2.TabButton { text: appearanceDialog.dashboard ? "Appearance & sound" : "Motion" }
+                QQC2.TabButton { text: appearanceDialog.dashboard ? "Appearance" : "Motion" }
                 QQC2.TabButton {
                     text: "Clock & content"
                     visible: appearanceDialog.dashboard && appearanceDialog.options.some(o => o.section === "clock")
+                }
+                QQC2.TabButton {
+                    text: "Sound"
+                    visible: appearanceDialog.dashboard && appearanceDialog.options.some(o => o.section === "sound")
                 }
             }
 

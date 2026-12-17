@@ -28,6 +28,12 @@ import json, sys
 with open(sys.argv[1]) as f:
     assert json.load(f) == {"showDate": True, "twelveHour": True, "showMedia": False}
 PY
+notch '{"volumeSound":"mute"}'
+[[ $(read_feedback) == false ]]
+notch '{"volumeSound":"play"}'
+[[ $(read_feedback) == true ]]
+notch '{"volumeSound":"system"}'
+[[ $(read_feedback) == true ]]
 for value in true false; do
     echo "{\"respectPanels\":$value}" > "$tmp/choices.json"
     bash items/ks/kzones/configure.sh "$tmp/choices.json"

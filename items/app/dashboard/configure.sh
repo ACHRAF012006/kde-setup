@@ -30,6 +30,12 @@ for key in (*notch_keys, "quietVolume"):
     if key in values and type(values[key]) is not bool:
         raise SystemExit(f"{key} must be on or off.")
 
+sound = values.get("volumeSound")
+if "volumeSound" not in values and "quietVolume" in values:
+    sound = "mute" if values["quietVolume"] else "system"
+if sound not in (None, "system", "play", "mute"):
+    raise SystemExit("Unknown volume sound setting.")
+
 if "accent" in values and not (
     isinstance(values["accent"], str) and re.fullmatch(r"#[0-9a-fA-F]{6}", values["accent"])
 ):
@@ -81,7 +87,7 @@ dashboard_changed = update(config_home / "quickshell/achref-dashboard/config.jso
                            (*notch_keys, "weatherLocation", "openOnHover", "dashboardScale", "cardLayout", "dashboardTabs"))
 update(config_home / "kde-setup/desktop-appearance.json", ("accent", "panelOpacity", "reduceMotion"))
 print("dashboard" if dashboard_changed else "appearance",
-      ("install" if values["quietVolume"] else "uninstall") if "quietVolume" in values else "skip")
+      sound or "skip")
 PY
 )
 

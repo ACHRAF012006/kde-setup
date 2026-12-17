@@ -30,14 +30,18 @@ stop() {
 start() {
     if [[ -z "$(pids)" ]]; then
         local config="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/achref-dashboard/config.json"
+        local restart=no
         if python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("supervise") is not True)' "$config"; then
-            if systemd-run --user --collect --unit="$unit" --property=Restart=on-failure \
-                --property=RestartSec=2 --property=PartOf=plasma-workspace.target \
-                --property=TimeoutStopSec=6 qs -n -c achref-dashboard 9>&-; then
-                return
-            fi
-            echo "Could not start systemd service, starting Notch directly." >&2
+            restart=on-failure
         fi
+        # Stop the Wayland surfaces before Plasma starts shutting down.
+        if systemd-run --user --collect --unit="$unit" --property=Restart="$restart" \
+            --property=RestartSec=2 --property=PartOf=graphical-session.target \
+            --property=After=plasma-plasmashell.service --property=TimeoutStopSec=3 \
+            qs -n -c achref-dashboard 9>&-; then
+            return
+        fi
+        echo "Could not start systemd service, starting Notch directly." >&2
         # Do not pass the lifecycle lock to the new background process.
         qs -d -n -c achref-dashboard 9>&-
     fi
