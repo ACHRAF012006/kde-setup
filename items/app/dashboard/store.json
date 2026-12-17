@@ -3,7 +3,7 @@
   "description": "A notch at the top centre of the screen, like a dynamic island. It shows the time, or the song that's playing with its spinning cover and music beats. It pops up when the volume, microphone, audio output, Bluetooth or Wi-Fi changes, and for Trackpad Edge Gestures, in place of Plasma's pop-ups. Hover it to open the dashboard: clock, quick toggles, media with lyrics, calendar, weather and system stats. Starts with your session.",
   "icon": "view-app-grid-symbolic",
   "screenshot": "screenshot.png",
-  "version": "1.18.1",
+  "version": "1.19.0",
   "author": "achref, mili-fid",
   "license": "GPL-3.0-or-later",
   "requires": [],
@@ -71,8 +71,12 @@
     },
     {
       "key": "fixedPosition",
-      "label": "Keep the notch stationary during desktop slides",
-      "type": "bool",
+      "label": "Notch when switching virtual desktops",
+      "type": "choice",
+      "choices": [
+        {"value": true, "label": "Stay stationary"},
+        {"value": false, "label": "Slide with desktop changes"}
+      ],
       "default": false
     },
     {

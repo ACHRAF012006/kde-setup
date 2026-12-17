@@ -91,7 +91,9 @@ Kirigami.ApplicationWindow {
     function reapplyWifi(item) { logText = ""; logDialog.open(); store.reapplyWifi(item.id); }
     function startInstall(item) { reviewDialog.review(item, "install") }
     function startUninstall(item) { reviewDialog.review(item, "remove") }
-    function canCustomize(item) { return !!item && item.installed && (item.customize || []).length > 0 }
+    function canCustomize(item) {
+        return !!item && item.installed && (item.path === "ks/on-demand-desktops" || (item.customize || []).length > 0)
+    }
     function appearanceValues(item) {
         const saved = store.customValues(item.id)
         const values = {}
@@ -105,7 +107,56 @@ Kirigami.ApplicationWindow {
         return item.path === "theme/notch-login"
             ? (item.customize || []).find(option => option.preview === "loginAnimation") : undefined
     }
-    function openAppearance(item) { appearanceDialog.load(item); appearanceDialog.open(); }
+    function openAppearance(item) {
+        if (item.path === "ks/on-demand-desktops") {
+            desktopsDialog.open()
+            return
+        }
+        appearanceDialog.load(item)
+        appearanceDialog.open()
+    }
+
+    Kirigami.Dialog {
+        id: desktopsDialog
+        title: "Customize On-demand Desktops"
+        preferredWidth: Kirigami.Units.gridUnit * 30
+        padding: Kirigami.Units.largeSpacing * 2
+        standardButtons: Kirigami.Dialog.Close
+        ColumnLayout {
+            spacing: Kirigami.Units.largeSpacing
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: "Ctrl+Meta+Right creates a desktop at the end of the row. Leave an empty desktop to remove it, or rename it to keep it."
+            }
+            Repeater {
+                model: ["widget/workspace-counter", "fx/seamless-slide", "app/dashboard"]
+                delegate: RowLayout {
+                    required property string modelData
+                    readonly property var entry: {
+                        const community = root.itemFor("@mili-fid/" + modelData)
+                        return community && community.installed ? community : root.itemFor(modelData)
+                    }
+                    Layout.fillWidth: true
+                    visible: !!entry
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        text: parent.entry ? parent.entry.name : ""
+                    }
+                    QQC2.Button {
+                        readonly property var app: parent.entry
+                        enabled: !!app && store.job === ""
+                        text: !app || !app.installed ? "Install…" : app.updateAvailable ? "Update…" : "Customize…"
+                        onClicked: {
+                            desktopsDialog.close()
+                            if (app.installed && !app.updateAvailable) root.openAppearance(app)
+                            else root.startInstall(app)
+                        }
+                    }
+                }
+            }
+        }
+    }
     // everything in the current view that isn't installed yet or has an update
     readonly property var pendingItems: shownItems.filter(i => !i.installed || i.updateAvailable)
 

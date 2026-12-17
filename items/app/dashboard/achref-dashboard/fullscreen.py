@@ -11,6 +11,10 @@ from PyQt6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
 @pyqtClassInfo("D-Bus Interface", "org.achref.Notch.Fullscreen")
 class Fullscreen(QObject):
     @pyqtSlot(str)
+    def switchDesktop(self, direction):
+        print(json.dumps({"desktop": direction}), flush=True)
+
+    @pyqtSlot(str)
     def setOutput(self, output):
         print(json.dumps(output), flush=True)
 

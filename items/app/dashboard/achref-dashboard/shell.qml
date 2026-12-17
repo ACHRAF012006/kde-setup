@@ -29,6 +29,9 @@ ShellRoot {
                 if (typeof event === "string") {
                     shell.fullscreenOutput = event
                     shell.tracksFullscreen = true
+                } else if (event.desktop) {
+                    for (const w of dashboards.instances)
+                        w.slideDesktop(event.desktop === "right" ? 1 : -1)
                 } else if (event.resume) {
                     wakeDelay.restart()
                 } else if (event.osd) {

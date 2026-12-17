@@ -34,7 +34,14 @@ notch '{"volumeSound":"play"}'
 [[ $(read_feedback) == true ]]
 notch '{"volumeSound":"system"}'
 [[ $(read_feedback) == true ]]
+if notch '{"fixedPosition":"false"}' 2>/dev/null; then exit 1; fi
 for value in true false; do
+    notch "{\"fixedPosition\":$value}"
+    python3 - "$XDG_CONFIG_HOME/quickshell/achref-dashboard/config.json" "$value" <<'PYTHON'
+import json, sys
+with open(sys.argv[1]) as f:
+    assert json.load(f)["fixedPosition"] is json.loads(sys.argv[2])
+PYTHON
     echo "{\"respectPanels\":$value}" > "$tmp/choices.json"
     bash items/ks/kzones/configure.sh "$tmp/choices.json"
     [[ $(kreadconfig6 --file kwinrc --group Script-kzones --key respectPanels) == "$value" ]]

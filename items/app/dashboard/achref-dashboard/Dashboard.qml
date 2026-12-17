@@ -79,6 +79,7 @@ PanelWindow {
     }
 
     onOpenChanged: {
+        if (open) desktopSlide.stop()
         if (!open) clockFlight.stop()
         if (open) {
             reveal.restart()
@@ -101,7 +102,33 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.keyboardFocus: open && pinned ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     WlrLayershell.layer: tracksFullscreen ? WlrLayer.Overlay : WlrLayer.Top
-    WlrLayershell.namespace: Stats.fixedPosition ? "dock" : "achref-dashboard"
+    WlrLayershell.namespace: "dock"
+
+    // KWin leaves all-desktop surfaces in place. Move the closed island out
+    // and bring it back from the opposite side on each desktop change.
+    property real desktopOffset: 0
+    function slideDesktop(direction) {
+        if (Stats.fixedPosition || Theme.reduceMotion || fullscreen || open) return
+        desktopSlide.stop()
+        const distance = direction * (win.width + panel.width + 2 * earSize) / 2
+        leaveDesktop.to = -distance
+        enterDesktop.from = distance
+        desktopSlide.restart()
+    }
+    SequentialAnimation {
+        id: desktopSlide
+        NumberAnimation {
+            id: leaveDesktop
+            target: win; property: "desktopOffset"
+            duration: 150; easing.type: Easing.InQuad
+        }
+        NumberAnimation {
+            id: enterDesktop
+            target: win; property: "desktopOffset"; to: 0
+            duration: 180; easing.type: Easing.OutCubic
+        }
+        onStopped: win.desktopOffset = 0
+    }
 
     implicitWidth: fullW + 2 * shadowPad
     implicitHeight: topGap + layoutHeight * fitScale + shadowPad
@@ -123,7 +150,7 @@ PanelWindow {
     Timer {
         id: openDelay
         interval: 140
-        onTriggered: if (Stats.openOnHover && !win.open && panelHover.hovered) win.openFromNotch()
+        onTriggered: if (!desktopSlide.running && Stats.openOnHover && !win.open && panelHover.hovered) win.openFromNotch()
     }
     Timer {
         id: closeDelay
@@ -151,7 +178,7 @@ PanelWindow {
         id: panel
         width: win.open ? win.fullW : win.notchW
         height: win.open ? win.fullH : win.notchH
-        x: Math.round((win.width - width) / 2)
+        x: Math.round((win.width - width) / 2 + win.desktopOffset)
         y: win.open ? win.topGap : win.notchTop
         opacity: win.notchVisibility
         visible: opacity > 0

@@ -1,0 +1,5 @@
+{
+ "KPackageStructure":"Plasma/Applet",
+ "KPlugin":{"Id":"local.workspace.counter","Name":"Workspace Counter","Description":"Current desktop and total in a fixed panel slot","Icon":"preferences-desktop-virtual","Category":"Windows and Tasks","Version":"1.1","License":"GPL-3.0-or-later"},
+ "X-Plasma-API-Minimum-Version":"6.0"
+}
