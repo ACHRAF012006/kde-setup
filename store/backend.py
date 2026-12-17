@@ -484,6 +484,13 @@ def _install_export(item_id, src, tree, m, source, seen, hw, log, gui, restart_r
     _run(["bash", str(src / "install.sh")], log, cwd=src, env=env)
 
     state = load_state()
+    # These two listings install the same KWin plugin, shortcuts and service.
+    # Transfer ownership only after success, keeping the original uninstall backups.
+    desktop_items = {"ks/on-demand-desktops", "@mili-fid/ks/on-demand-desktops"}
+    if item_id in desktop_items:
+        for previous in desktop_items - {item_id}:
+            if state.pop(previous, None) is not None:
+                log(f"Switched On-demand Desktops from {previous} to {item_id}")
     state[item_id] = {"tree": tree, "name": m.get("name", item_id), "version": str(m.get("version", "")),
                       "installed": int(time.time())}
     save_state(state)
