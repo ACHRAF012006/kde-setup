@@ -1,0 +1,7 @@
+{
+  "name": "On-demand Desktops",
+  "description": "Ctrl+Meta+Left and Right switch desktops. Moving beyond the right edge creates a desktop. Automatically removes empty trailing desktops named Desktop N. Starts on desktop 1 at login.",
+  "icon": "preferences-desktop-virtual",
+  "version": "1.0",
+  "author": "mili-fid"
+}

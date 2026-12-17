@@ -1,0 +1,13 @@
+[Unit]
+Description=Plasma date and time notch
+PartOf=plasma-workspace.target
+After=plasma-workspace.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+ExecStart=/usr/bin/qs -n -c achref-dashboard
+Restart=on-failure
+RestartSec=2
+KillMode=mixed
+TimeoutStopSec=6

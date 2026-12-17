@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Notch
+Comment=Hover the notch at the top centre of the screen
+Exec=systemctl --user start plasma-notch.service
+Icon=view-app-grid-symbolic
+X-KDE-autostart-phase=2

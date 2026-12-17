@@ -1,0 +1,7 @@
+{
+  "name": "Quiet Volume Keys",
+  "description": "Mute the volume adjustment sound while retaining the visual indicator. Takes effect at next login.",
+  "icon": "audio-volume-muted",
+  "version": "1.0",
+  "author": "mili-fid"
+}

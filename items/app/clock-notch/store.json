@@ -1,0 +1,8 @@
+{
+  "name": "Clock Notch",
+  "description": "Add-on for Achref\u2019s Notch (install that first). Animated 12-hour clock, fixed position during slides, click and hover dashboard, wake recovery and systemd supervision. Reapply after updating Notch.",
+  "icon": "view-app-grid-symbolic",
+  "version": "1.0",
+  "author": "mili-fid",
+  "license": "GPL-3.0-or-later"
+}

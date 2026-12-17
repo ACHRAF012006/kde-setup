@@ -1,0 +1,7 @@
+{
+  "name": "Seamless Slide",
+  "description": "Remove horizontal and vertical gaps and keep the wallpaper stationary when using KWin\u2019s Slide effect. Select Slide in Virtual Desktops.",
+  "icon": "preferences-desktop-effects",
+  "version": "1.0",
+  "author": "mili-fid"
+}

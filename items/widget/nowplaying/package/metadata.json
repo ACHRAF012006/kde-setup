@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "local.nowplaying",
+        "Name": "Now Playing",
+        "Description": "Compact player with a live output meter",
+        "Icon": "multimedia-player",
+        "Category": "Multimedia",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

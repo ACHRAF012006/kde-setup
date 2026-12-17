@@ -1,0 +1,12 @@
+[Unit]
+Description=Select workspace 1 once after Plasma restores the session
+PartOf=plasma-workspace.target
+After=plasma-workspace.target plasma-restoresession.service xdg-desktop-autostart.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/busctl --user call org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component invokeShortcut s "Switch to Desktop 1"
+RemainAfterExit=yes
+
+[Install]
+WantedBy=plasma-workspace.target

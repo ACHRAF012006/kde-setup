@@ -1,0 +1,7 @@
+{
+  "name": "Workspace Counter",
+  "description": "Fixed-width desktop count and adaptive panel backgrounds. Add beside Kickoff on a top panel with Icons-only Task Manager, System Tray and Show Desktop. Keeps your launcher icon.",
+  "icon": "preferences-desktop-virtual",
+  "version": "1.0",
+  "author": "mili-fid"
+}
