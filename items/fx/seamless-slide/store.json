@@ -1,7 +1,12 @@
 {
   "name": "Seamless Slide",
-  "description": "Remove horizontal and vertical gaps and keep the wallpaper stationary when using KWin\u2019s Slide effect. Select Slide in Virtual Desktops.",
+  "description": "Animate virtual desktop changes without gaps. Choose whether the wallpaper moves with the windows.",
   "icon": "preferences-desktop-effects",
-  "version": "1.0",
-  "author": "mili-fid"
+  "version": "1.1",
+  "author": "mili-fid",
+  "customize": [
+    {"key": "slide", "label": "Animate desktop switches with Slide", "type": "bool", "default": true},
+    {"key": "background", "label": "Slide the wallpaper too", "type": "bool", "default": false}
+  ],
+  "customizeNote": "Switch between at least two desktops to see the effect. This replaces Fade Desktop."
 }

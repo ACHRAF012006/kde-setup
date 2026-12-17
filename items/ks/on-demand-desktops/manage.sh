@@ -54,6 +54,10 @@ if ! $installing && [[ -e $state/enabled-here ]]; then
     systemctl --user disable "$unit"
     rm -f "$state/enabled-here"
 fi
+if $installing; then
+    bash shortcuts.sh install
+fi
+qdbus6 org.kde.KWin /Scripting unloadScript growdesktops >/dev/null || true
 deploy metadata.json "$dest/metadata.json"
 deploy main.js "$dest/contents/code/main.js"
 deploy "$unit" "$config/systemd/user/$unit"
@@ -65,4 +69,13 @@ fi
 setting kwinrc Plugins growdesktopsEnabled true
 qdbus6 org.kde.KWin /KWin reconfigure || echo "Log in again to reload KWin."
 
-if $installing; then touch "$state/installed"; else rm -f "$state/installed"; fi
+if $installing; then
+    touch "$state/installed"
+    if [[ $(qdbus6 org.kde.KWin /Scripting isScriptLoaded growdesktops) != true ]]; then
+        qdbus6 org.kde.KWin /Scripting loadScript "$dest/contents/code/main.js" growdesktops
+        qdbus6 org.kde.KWin /Scripting start
+    fi
+else
+    bash shortcuts.sh uninstall
+    rm -f "$state/installed"
+fi

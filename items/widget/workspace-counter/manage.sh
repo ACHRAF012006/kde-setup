@@ -30,10 +30,12 @@ deploy() {
     fi
 }
 
+if ! $installing; then bash configure.sh uninstall; fi
 dest="$data/plasma/plasmoids/local.workspace.counter"
 for file in package/metadata.json package/contents/ui/*.qml; do
     deploy "$file" "$dest/${file#package/}"
 done
+if $installing && [[ -f ${STORE_CUSTOM_FILE:-} ]]; then bash configure.sh "$STORE_CUSTOM_FILE"; fi
 if ! $installing; then rmdir "$dest/contents/ui" "$dest/contents" "$dest" 2>/dev/null || true; fi
 if [[ -n ${STORE_PLASMA_RESTART_REQUEST:-} ]]; then touch "$STORE_PLASMA_RESTART_REQUEST"; fi
 echo "Use Edit Mode > Add Widgets. Log out and back in if the list is stale."
