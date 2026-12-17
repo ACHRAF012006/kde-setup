@@ -16,6 +16,11 @@ class Fullscreen(QObject):
 
 
 class SystemOsd(QObject):
+    @pyqtSlot(bool)
+    def prepareForSleep(self, sleeping):
+        if not sleeping:
+            print(json.dumps({"resume": True}), flush=True)
+
     @pyqtSlot(str, int, int, str)
     def progress(self, icon, percent, maximum, text):
         print(json.dumps({"osd": True, "icon": icon, "text": text,
@@ -36,6 +41,9 @@ def main():
         return 1
 
     osd = SystemOsd()
+    system = QDBusConnection.systemBus()
+    system.connect("org.freedesktop.login1", "/org/freedesktop/login1",
+                   "org.freedesktop.login1.Manager", "PrepareForSleep", osd.prepareForSleep)
     service = "org.kde.plasmashell"
     path = "/org/kde/osdService"
     interface = "org.kde.osdService"

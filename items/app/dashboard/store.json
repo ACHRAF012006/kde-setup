@@ -3,8 +3,8 @@
   "description": "A notch at the top centre of the screen, like a dynamic island. It shows the time, or the song that's playing with its spinning cover and music beats. It pops up when the volume, microphone, audio output, Bluetooth or Wi-Fi changes, and for Trackpad Edge Gestures, in place of Plasma's pop-ups. Hover it to open the dashboard: clock, quick toggles, media with lyrics, calendar, weather and system stats. Starts with your session.",
   "icon": "view-app-grid-symbolic",
   "screenshot": "screenshot.png",
-  "version": "1.17.1",
-  "author": "achref",
+  "version": "1.18.0",
+  "author": "achref, mili-fid",
   "license": "GPL-3.0-or-later",
   "requires": [],
   "packages": {
@@ -18,6 +18,78 @@
     ]
   },
   "customize": [
+    {
+      "key": "twelveHour",
+      "section": "clock",
+      "label": "Use a 12-hour clock with AM/PM",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "showDate",
+      "section": "clock",
+      "label": "Show date in the closed notch",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "dashboardDate",
+      "section": "clock",
+      "label": "Show date on the dashboard clock",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "showSeconds",
+      "section": "clock",
+      "label": "Show seconds on the dashboard clock",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "showMedia",
+      "section": "clock",
+      "label": "Show music in the closed notch",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "showTimer",
+      "section": "clock",
+      "label": "Show the running timer in the closed notch",
+      "type": "bool",
+      "default": true,
+      "help": "The end-of-timer alert still appears."
+    },
+    {
+      "key": "mediaCard",
+      "section": "clock",
+      "label": "Show the dashboard music card",
+      "type": "bool",
+      "default": true,
+      "help": "Hide to expand the clock into the space directly below it. The Media tab can be disabled separately."
+    },
+    {
+      "key": "fixedPosition",
+      "label": "Keep the notch stationary during desktop slides",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "supervise",
+      "label": "Restart Notch after a crash",
+      "type": "bool",
+      "default": false,
+      "help": "Run Notch as a systemd user service."
+    },
+    {
+      "key": "quietVolume",
+      "label": "Mute volume key feedback sound",
+      "type": "bool",
+      "default": false,
+      "help": "Keeps the visual indicator. Plasma applies this at next login."
+    },
+
     {
       "key": "weatherLocation",
       "label": "Weather location",

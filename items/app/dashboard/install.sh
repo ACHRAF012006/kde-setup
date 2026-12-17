@@ -27,7 +27,7 @@ cat > "$HOME/.config/autostart/achref-dashboard.desktop" <<DESKTOP
 Type=Application
 Name=Notch
 Comment=Hover the notch at the top centre of the screen
-Exec=qs -n -c achref-dashboard
+Exec=bash "$dest/restart-dashboard.sh" start
 Icon=view-app-grid-symbolic
 X-KDE-autostart-phase=2
 DESKTOP

@@ -60,6 +60,15 @@ Singleton {
     property var dashboardTabs: ({})
     property real dashboardScale: 1
 
+    property bool twelveHour: false
+    property bool showDate: false
+    property bool dashboardDate: true
+    property bool showSeconds: true
+    property bool showMedia: true
+    property bool showTimer: true
+    property bool mediaCard: true
+    property bool fixedPosition: false
+    property bool configLoaded: false
     property bool openOnHover: true
     property string weatherLocation: ""   // from config.json, empty = automatic
 
@@ -117,12 +126,21 @@ Singleton {
                 try {
                     const c = JSON.parse(text)
                     s.weatherLocation = c.weatherLocation || ""
+                    s.twelveHour = c.twelveHour === true
+                    s.showDate = c.showDate === true
+                    s.dashboardDate = c.dashboardDate !== false
+                    s.showSeconds = c.showSeconds !== false
+                    s.showMedia = c.showMedia !== false
+                    s.showTimer = c.showTimer !== false
+                    s.mediaCard = c.mediaCard !== false
+                    s.fixedPosition = c.fixedPosition === true
                     s.openOnHover = c.openOnHover !== false
                     if (c.cardLayout && LayoutSpec.valid(c.cardLayout)) s.cardLayout = c.cardLayout
                     s.dashboardTabs = c.dashboardTabs || {}
                     if (typeof c.dashboardScale === "number" && c.dashboardScale >= 0.75 && c.dashboardScale <= 1.15)
                         s.dashboardScale = c.dashboardScale
                 } catch (e) {}
+                s.configLoaded = true
                 weatherProc.running = true
             }
         }

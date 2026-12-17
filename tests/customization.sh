@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Use isolated KDE settings and never contact the desktop session.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+export HOME="$tmp" XDG_CONFIG_HOME="$tmp/config" XDG_STATE_HOME="$tmp/state"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$tmp/no-session"
+mkdir -p "$XDG_CONFIG_HOME"
+notch() {
+    printf '%s' "$1" > "$tmp/choices.json"
+    bash items/app/dashboard/configure.sh "$tmp/choices.json" --no-restart
+}
+feedback=(--file plasmaparc --group General --key AudioFeedback)
+read_feedback() { kreadconfig6 "${feedback[@]}" --default unset; }
+notch '{"quietVolume":true,"showDate":true,"twelveHour":true,"showMedia":false}'
+[[ $(read_feedback) == false ]]
+notch '{"quietVolume":false}'
+[[ $(read_feedback) == unset ]]
+kwriteconfig6 "${feedback[@]}" true
+notch '{"quietVolume":true}'
+notch '{"quietVolume":true}'
+notch '{"quietVolume":false}'
+[[ $(read_feedback) == true ]]
+if notch '{"quietVolume":"false","showDate":false}' 2>/dev/null; then exit 1; fi
+python3 - "$XDG_CONFIG_HOME/quickshell/achref-dashboard/config.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    assert json.load(f) == {"showDate": True, "twelveHour": True, "showMedia": False}
+PY
+for value in true false; do
+    echo "{\"respectPanels\":$value}" > "$tmp/choices.json"
+    bash items/ks/kzones/configure.sh "$tmp/choices.json"
+    [[ $(kreadconfig6 --file kwinrc --group Script-kzones --key respectPanels) == "$value" ]]
+done

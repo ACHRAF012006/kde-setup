@@ -5,6 +5,9 @@ import "DashboardLayout.js" as LayoutSpec
 Item {
     id: tab
     implicitWidth: LayoutSpec.width
+    property alias periodText: period
+    property alias secondsText: seconds
+    property bool moving: false
     property alias clockText: hm
     readonly property real clockScale: clockCard.scale
     implicitHeight: Math.max(...LayoutSpec.cards.map(card => {
@@ -75,12 +78,16 @@ Item {
 
     Slot {
         original: LayoutSpec.cards[2]
+        // Merge the former music area only when it is directly below the clock.
+        readonly property var lower: LayoutSpec.geometry(Stats.cardLayout, LayoutSpec.cards[3])
+        height: !Stats.mediaCard && lower.x === box.x && lower.w === box.w && lower.y === box.y + box.h + 10
+            ? lower.y + lower.h - box.y : box.h
         Card {
             id: clockCard
-            scale: Math.min(parent.width / width, parent.height / height)
+            scale: Math.min(parent.width / width, parent.height / parent.original.h)
             anchors.centerIn: parent
             width: parent.original.w
-            height: parent.original.h
+            height: parent.height / Math.max(scale, 0.01)
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.22) }
@@ -93,15 +100,29 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     Txt {
                         id: hm
-                        opacity: Ui.flyingClock ? 0 : 1
-                        text: Qt.formatTime(clock.date, "HH:mm")
+                        opacity: tab.moving ? 0 : 1
+                        text: Stats.twelveHour ? Qt.formatTime(clock.date, "h:mm AP").split(" ")[0] : Qt.formatTime(clock.date, "HH:mm")
                         font.family: Theme.mono
                         font.pixelSize: 56
                         font.weight: Font.Bold
                     }
                     Txt {
                         anchors.baseline: hm.baseline
+                        id: seconds
+                        visible: Stats.showSeconds
+                        opacity: tab.moving ? 0 : 1
                         text: Qt.formatTime(clock.date, ":ss")
+                        font.family: Theme.mono
+                        font.pixelSize: 22
+                        color: Theme.accent
+                    }
+                    Txt {
+                        id: period
+                        visible: Stats.twelveHour
+                        anchors.baseline: hm.baseline
+                        leftPadding: 12
+                        opacity: tab.moving ? 0 : 1
+                        text: Qt.formatTime(clock.date, "AP")
                         font.family: Theme.mono
                         font.pixelSize: 22
                         color: Theme.accent
@@ -109,6 +130,7 @@ Item {
                 }
                 Txt {
                     anchors.horizontalCenter: parent.horizontalCenter
+                    visible: Stats.dashboardDate
                     text: Qt.locale().toString(clock.date, "dddd, d MMMM")
                     color: Theme.subtext
                     font.pixelSize: 14
@@ -119,6 +141,7 @@ Item {
 
     Slot {
         original: LayoutSpec.cards[3]
+        visible: Stats.mediaCard
         Card {
             scale: Math.min(parent.width / width, parent.height / height)
             anchors.centerIn: parent

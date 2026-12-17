@@ -593,7 +593,7 @@ Kirigami.ApplicationWindow {
                 Layout.fillHeight: true
                 text: !card.app.supported(card.item) ? "Not supported on this system"
                     : card.app.filter === "appearance" && card.item.path === "app/dashboard"
-                        ? "Arrange and resize dashboard cards, choose visible tabs, and set the shared accent."
+                        ? "Choose clock and date formats, volume feedback, dashboard cards and tabs."
                     : card.app.filter === "appearance" && card.item.path === "theme/notch-login"
                         ? "Preview and adjust wallpaper, clock, card placement, and sign-in animations."
                     : card.item.description
@@ -1162,13 +1162,14 @@ Kirigami.ApplicationWindow {
             && options.some(option => option.key === "cardLayout")
         readonly property bool login: !!it && it.path === "theme/notch-login" && !it.source
         readonly property var visibleOptions: options.filter(option => {
-            if (dashboard) return editorTabs.currentIndex === 0
-                ? false
-                : !["cardLayout", "dashboardTabs", "dashboardScale"].includes(option.key)
+            if (dashboard) {
+                if (["cardLayout", "dashboardTabs", "dashboardScale"].includes(option.key)) return false
+                return editorTabs.currentIndex === (option.section === "clock" ? 2 : 1)
+            }
             if (login) return (editorTabs.currentIndex === 1) === ["motion", "unlockStyle"].includes(option.key)
             return true
         })
-        title: dashboard ? "Customize Dashboard" : login ? "Customize Login & Lock Screen"
+        title: dashboard ? "Customize Notch" : login ? "Customize Login & Lock Screen"
             : it ? "Customize " + it.name : "Customize"
         preferredWidth: Kirigami.Units.gridUnit * (dashboard || login ? 43 : 30)
         preferredHeight: Kirigami.Units.gridUnit * 34
@@ -1210,7 +1211,11 @@ Kirigami.ApplicationWindow {
                 Layout.fillWidth: true
                 visible: appearanceDialog.dashboard || appearanceDialog.login
                 QQC2.TabButton { text: appearanceDialog.dashboard ? "Layout & tabs" : "Scene" }
-                QQC2.TabButton { text: appearanceDialog.dashboard ? "Appearance" : "Motion" }
+                QQC2.TabButton { text: appearanceDialog.dashboard ? "Appearance & sound" : "Motion" }
+                QQC2.TabButton {
+                    text: "Clock & content"
+                    visible: appearanceDialog.dashboard && appearanceDialog.options.some(o => o.section === "clock")
+                }
             }
 
             Loader {

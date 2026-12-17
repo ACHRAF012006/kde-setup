@@ -58,6 +58,7 @@ PlasmaCore.Dialog {
 
         // load values from configuration
         config = {
+            respectPanels: KWin.readConfig("respectPanels", false),
             // enable zone selector
             enableZoneSelector: KWin.readConfig("enableZoneSelector", true),
             // distance from the top of the screen to trigger the zone selector
@@ -127,7 +128,7 @@ PlasmaCore.Dialog {
 
     function refreshClientArea() {
         activeScreen = Workspace.activeScreen;
-        clientArea = Workspace.clientArea(KWin.FullScreenArea, activeScreen, Workspace.currentDesktop);
+        clientArea = Workspace.clientArea(config.respectPanels ? KWin.MaximizeArea : KWin.FullScreenArea, activeScreen, Workspace.currentDesktop);
         displaySize = Workspace.virtualScreenSize;
         currentLayout = getCurrentLayout();
     }
@@ -178,8 +179,8 @@ PlasmaCore.Dialog {
         for (let i = 0; i < zones.length; i++) {
             const zone = zones[i];
             const zonePadding = config.layouts[currentLayout].padding || 0;
-            const zoneX = ((zone.x / 100) * (clientArea.width - zonePadding)) + zonePadding;
-            const zoneY = ((zone.y / 100) * (clientArea.height - zonePadding)) + zonePadding;
+            const zoneX = clientArea.x + ((zone.x / 100) * (clientArea.width - zonePadding)) + zonePadding;
+            const zoneY = clientArea.y + ((zone.y / 100) * (clientArea.height - zonePadding)) + zonePadding;
             const zoneWidth = ((zone.width / 100) * (clientArea.width - zonePadding)) - zonePadding;
             const zoneHeight = ((zone.height / 100) * (clientArea.height - zonePadding)) - zonePadding;
             if (client.frameGeometry.x == zoneX && client.frameGeometry.y == zoneY && client.frameGeometry.width == zoneWidth && client.frameGeometry.height == zoneHeight) {
@@ -763,12 +764,12 @@ PlasmaCore.Dialog {
                                 width: zoneItem.width + padding,
                                 height: zoneItem.height + padding
                              };
-                            if(zoneGeometry.x <= halfPadding ) { zoneGeometry.x = 0; zoneGeometry.width += padding; }   //adjust most left edge
-                            if(zoneGeometry.y <= halfPadding ) { zoneGeometry.y = 0; zoneGeometry.height += padding; }  //adjust most top edge
-                            if(zoneGeometry.x + zoneGeometry.width >= clientArea.width - halfPadding ) {                //adjust most right edge
+                            if(zoneGeometry.x <= clientArea.x + halfPadding ) { zoneGeometry.x = clientArea.x; zoneGeometry.width += padding; }   //adjust most left edge
+                            if(zoneGeometry.y <= clientArea.y + halfPadding ) { zoneGeometry.y = clientArea.y; zoneGeometry.height += padding; }  //adjust most top edge
+                            if(zoneGeometry.x + zoneGeometry.width >= clientArea.x + clientArea.width - halfPadding ) {                //adjust most right edge
                                   zoneGeometry.width += halfPadding;
                             }
-                            if(zoneGeometry.y + zoneGeometry.height >= clientArea.height - halfPadding ) {              //adjust most bottom edge
+                            if(zoneGeometry.y + zoneGeometry.height >= clientArea.y + clientArea.height - halfPadding ) {              //adjust most bottom edge
                                 zoneGeometry.height += halfPadding;
                             }
                             if (isPointInside(Workspace.cursorPos.x, Workspace.cursorPos.y, zoneGeometry)) {

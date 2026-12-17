@@ -2,8 +2,8 @@
   "name": "Panel Layout",
   "description": "Fit Clean’s floating panels to the primary display, a preferred external monitor, or every connected display. Keeps your desktop widgets, task pins and tray configuration.",
   "icon": "configure-toolbars",
-  "version": "2.0",
-  "author": "achref",
+  "version": "2.1",
+  "author": "achref, mili-fid",
   "customize": [
     {
       "key": "layout",
@@ -15,6 +15,13 @@
         {"value": "external", "label": "External display"},
         {"value": "adaptive", "label": "All connected displays"}
       ]
+    },
+    {
+      "key": "minimalTopBar",
+      "label": "Use a slim top bar",
+      "type": "bool",
+      "default": false,
+      "help": "Move the existing task panel to the top, 30 px high with no floating gap."
     }
   ],
   "customizeNote": "Applies to displays connected now. Existing panels and their widgets are retained. Uninstall restores the last applied layout change.",

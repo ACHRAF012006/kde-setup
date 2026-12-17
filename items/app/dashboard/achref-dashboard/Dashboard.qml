@@ -45,7 +45,8 @@ PanelWindow {
     readonly property int notchTop: 0          // attached to the top edge of the screen
     readonly property int notchRadius: osdShown ? 20 : 14   // its rounded bottom corners
     readonly property int earSize: 10          // the curves where it meets the screen edge
-    readonly property real notchW: osdShown ? 340 : notch.media ? 164 : notch.alarm ? 132 : 112
+    readonly property real notchW: osdShown ? 340 : notch.media ? 164 : notch.alarm ? 132
+        : notch.mode === "clock" ? Math.max(112, notch.clockWidth + 32) : 112
     readonly property var availableTabs: LayoutSpec.tabs.filter(entry =>
         Stats.dashboardTabs[entry.key] !== false && (entry.key !== "timer" || FocusTimer.available))
     readonly property var enabledTabs: availableTabs.length ? availableTabs : [LayoutSpec.tabs[0]]
@@ -62,7 +63,7 @@ PanelWindow {
         const requested = notch.alarm ? "timer" : notch.media ? "media" : notch.focusActive ? "timer" : "dashboard"
         tab = Math.max(0, enabledTabs.findIndex(entry => entry.key === requested))
         pinned = false
-        fly()
+        if (!osdShown) fly()
         open = true
     }
     function selectTab(key) {
@@ -78,6 +79,7 @@ PanelWindow {
     }
 
     onOpenChanged: {
+        if (!open) clockFlight.stop()
         if (open) {
             reveal.restart()
             settle.restart()
@@ -99,7 +101,7 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.keyboardFocus: open && pinned ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     WlrLayershell.layer: tracksFullscreen ? WlrLayer.Overlay : WlrLayer.Top
-    WlrLayershell.namespace: "achref-dashboard"
+    WlrLayershell.namespace: Stats.fixedPosition ? "dock" : "achref-dashboard"
 
     implicitWidth: fullW + 2 * shadowPad
     implicitHeight: topGap + layoutHeight * fitScale + shadowPad
@@ -114,7 +116,7 @@ PanelWindow {
     Region { id: openBlur; item: panel; radius: Theme.radius * win.fitScale }
 
     TapHandler {
-        enabled: !win.fullscreen && !win.open && !Stats.openOnHover
+        enabled: !win.fullscreen && !win.open
         onTapped: win.openFromNotch()
     }
 
@@ -210,6 +212,7 @@ PanelWindow {
         // ---- closed: the notch
         NotchContent {
             id: notch
+            moving: clockFlight.running
             anchors.fill: parent
             opacity: win.open || win.osdShown ? 0 : 1
             visible: opacity > 0
@@ -350,7 +353,7 @@ PanelWindow {
                     clip: true
                     Behavior on height { enabled: win.settled; NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
 
-                    DashboardTab { id: dash; width: parent.width; opacity: win.activeTab === "dashboard" ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
+                    DashboardTab { id: dash; moving: clockFlight.running; width: parent.width; opacity: win.activeTab === "dashboard" ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
                     MediaTab { id: media; width: parent.width; opacity: win.activeTab === "media" ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
                     PerformanceTab { id: perf; opacity: win.activeTab === "performance" ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Theme.animFast } } }
                     FocusTab {
@@ -373,47 +376,78 @@ PanelWindow {
     NotchEar { x: panel.x + panel.width; size: win.earSize; hidden: win.open; reveal: win.notchVisibility; mirrored: true }
 
     // ---------------------------------------------------------------- shared-element flights
-    // The notch's time travels to the big clock in the open dashboard.
+    // Both pieces share a baseline and a single animation timeline.
+    property real travel: 0
+    property real secondsFade: 0
     function fly() {
         if (Theme.reduceMotion || notch.mode !== "clock" || activeTab !== "dashboard") return
-        const root = win.contentItem
-        const t = notch.timeItem, c = dash.clockText
-        const s = t.mapToItem(root, t.width / 2, t.height / 2)
-        const e = c.mapToItem(root, c.width / 2, c.height / 2)
-        flyClock.cx = s.x; flyClock.cy = s.y; flyClock.size = t.font.pixelSize
-        clockX.to = e.x; clockY.to = e.y; clockS.to = c.font.pixelSize * win.fitScale * dash.clockScale
-        Ui.flyingClock = true
+        secondsFade = 0
+        travel = 0
+        digits.place()
+        marker.place()
         clockFlight.restart()
     }
-
-    Txt {
-        id: flyClock
-        property real cx: 0
-        property real cy: 0
-        property real size: 14
-        visible: Ui.flyingClock
+    component ClockPiece: Txt {
+        required property Item origin
+        required property Item destination
+        property point start
+        property point finish
+        property real startScale
+        property real endScale
+        function place() {
+            start = origin.mapToItem(win.contentItem, 0, origin.baselineOffset)
+            finish = destination.mapToItem(win.contentItem, destination.leftPadding, destination.baselineOffset)
+            startScale = origin.font.pixelSize / destination.font.pixelSize
+            endScale = win.fitScale * dash.clockScale
+        }
+        visible: clockFlight.running
         z: 10
-        x: cx - width / 2
-        y: cy - height / 2
-        text: notch.timeItem.text
-        font.family: Theme.mono
-        font.weight: Font.Bold
-        font.pixelSize: Math.round(size)
+        text: destination.text
+        font: destination.font
+        transformOrigin: Item.TopLeft
+        scale: startScale + (endScale - startScale) * win.travel
+        x: start.x + (finish.x - start.x) * win.travel
+        y: start.y + (finish.y - start.y) * win.travel - baselineOffset * scale
     }
+    ClockPiece { id: digits; origin: notch.timeItem; destination: dash.clockText }
+    ClockPiece {
+        id: marker
+        opacity: Stats.twelveHour ? 1 : 0
+        origin: notch.periodItem
+        destination: dash.periodText
+        color: Qt.tint(origin.color, Qt.alpha(destination.color, win.travel))
+    }
+    Txt {
+        visible: clockFlight.running
+        z: 10
+        text: dash.secondsText.text
+        font: dash.secondsText.font
+        color: dash.secondsText.color
+        opacity: Stats.showSeconds ? win.secondsFade : 0
+        transformOrigin: Item.TopLeft
+        scale: marker.scale
+        x: digits.x + digits.width * digits.scale
+        y: marker.y + (marker.baselineOffset - baselineOffset) * scale
+    }
+    onActiveTabChanged: if (activeTab !== "dashboard") clockFlight.stop()
     Connections {
         target: Theme
-        function onReduceMotionChanged() {
-            if (Theme.reduceMotion) {
-                clockFlight.stop()
-                Ui.flyingClock = false
-            }
-        }
+        function onReduceMotionChanged() { if (Theme.reduceMotion) clockFlight.stop() }
     }
     ParallelAnimation {
         id: clockFlight
-        NumberAnimation { id: clockX; target: flyClock; property: "cx"; duration: win.growMs; easing.type: Easing.OutCubic }
-        NumberAnimation { id: clockY; target: flyClock; property: "cy"; duration: win.growMs; easing.type: Easing.OutCubic }
-        NumberAnimation { id: clockS; target: flyClock; property: "size"; duration: win.growMs; easing.type: Easing.OutCubic }
-        onFinished: Ui.flyingClock = false
+        NumberAnimation {
+            target: win; property: "travel"; from: 0; to: 1
+            duration: win.growMs
+            easing.type: Easing.OutCubic
+        }
+        SequentialAnimation {
+            PauseAnimation { duration: Math.round(win.growMs * 0.48) }
+            NumberAnimation {
+                target: win; property: "secondsFade"; from: 0; to: 1
+                duration: Math.round(win.growMs * 0.52)
+                easing.type: Easing.InOutSine
+            }
+        }
     }
 }

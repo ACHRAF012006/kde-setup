@@ -5,25 +5,57 @@ import Quickshell
 Item {
     id: n
     readonly property bool alarm: FocusTimer.available && FocusTimer.finished
-    readonly property bool media: !alarm && Media.playing
-    readonly property bool focusActive: !alarm && !media && (FocusTimer.running || FocusTimer.paused)
+    readonly property bool media: !alarm && Stats.showMedia && Media.playing
+    readonly property bool focusActive: !alarm && Stats.showTimer && !media && (FocusTimer.running || FocusTimer.paused)
     readonly property string mode: alarm ? "alarm" : media ? "media" : focusActive ? "timer" : "clock"
     property alias timeItem: time
     property alias artItem: art
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
-    Txt {
-        id: time
+    property alias periodItem: period
+    property bool moving: false
+    readonly property real clockWidth: clockRow.implicitWidth
+
+    Row {
         anchors.centerIn: parent
-        text: Qt.formatTime(clock.date, "HH:mm")
-        font.family: Theme.mono
-        font.pixelSize: 14
-        font.weight: Font.Bold
-        opacity: n.mode === "clock" ? 1 : 0
-        scale: n.media ? 0.7 : 1
-        Behavior on opacity { NumberAnimation { duration: Theme.duration(200) } }
-        Behavior on scale { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutBack } }
+        id: clockRow
+        visible: n.mode === "clock"
+        spacing: 10
+        Txt {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Stats.showDate
+            text: Qt.formatDate(clock.date, "ddd, MMM d")
+            font.pixelSize: 12
+            font.weight: Font.Medium
+            color: "#c7c8ce"
+        }
+        Rectangle {
+            visible: Stats.showDate
+            width: 1; height: 11
+            anchors.verticalCenter: parent.verticalCenter
+            color: "#48ffffff"
+        }
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 4
+            opacity: moving ? 0 : 1
+            Txt {
+                id: time
+                text: Stats.twelveHour ? Qt.formatTime(clock.date, "h:mm AP").split(" ")[0] : Qt.formatTime(clock.date, "HH:mm")
+                font.family: Theme.mono
+                font.pixelSize: 14
+                font.weight: Font.Bold
+            }
+            Txt {
+                id: period
+                visible: Stats.twelveHour
+                anchors.baseline: time.baseline
+                text: Qt.formatTime(clock.date, "AP")
+                font.family: Theme.mono
+                font.pixelSize: 14
+            }
+        }
     }
 
     Row {

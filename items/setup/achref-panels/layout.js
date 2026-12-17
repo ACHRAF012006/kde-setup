@@ -38,7 +38,14 @@
         for (const [screen, style] of targets) {
             const taskPanels = existing.filter(panel => !panel.locked && panel.screen === screen
                 && panel.widgets().some(widget => ["org.kde.plasma.icontasks", "org.kde.plasma.taskmanager"].includes(widget.type)));
-            const panel = taskPanels.find(item => item.location === style.edge) || taskPanels[0];
+            const panel = style.edge === "top"
+                ? taskPanels.find(item => item.location === "bottom") || taskPanels.find(item => item.location === "top")
+                : taskPanels.find(item => item.location === style.edge) || taskPanels[0];
+            if (style.edge === "top") {
+                if (!panel) throw new Error("No unlocked horizontal task panel on " + style.connector);
+                if (existing.some(item => item !== panel && item.screen === screen && item.location === "top"))
+                    throw new Error("Another panel already occupies the top of " + style.connector);
+            }
             if (!panel && existing.some(item => item.screen === screen && item.locked)) {
                 throw new Error("A panel on " + style.connector + " is locked.");
             }

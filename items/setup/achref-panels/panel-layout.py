@@ -57,6 +57,11 @@ def apply(choices):
     if not preset:
         raise ValueError(f"Unknown panel preset: {value}")
     outputs = target_outputs(preset)
+    if type(settings.get("minimalTopBar", False)) is not bool:
+        raise ValueError("Slim top bar must be on or off.")
+    if settings.get("minimalTopBar"):
+        for output in outputs:
+            output.update(edge="top", height=30, floating=False)
     backup = Path(tempfile.mkdtemp(prefix="before-", dir=BACKUPS))
     for name in CONFIG_NAMES:
         source = CONFIG / name

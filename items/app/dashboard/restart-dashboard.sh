@@ -10,7 +10,11 @@ pids() {
     qs list -c achref-dashboard 2>/dev/null | awk '/Process ID:/ { print $3 }' || true
 }
 
+unit=setup-store-notch.service
 stop() {
+    if systemctl --user is-active --quiet "$unit" 2>/dev/null; then
+        systemctl --user stop "$unit" 9>&-
+    fi
     local pid
     for pid in $(pids); do
         kill -TERM "$pid" 2>/dev/null || true
@@ -25,6 +29,15 @@ stop() {
 
 start() {
     if [[ -z "$(pids)" ]]; then
+        local config="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/achref-dashboard/config.json"
+        if python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("supervise") is not True)' "$config"; then
+            if systemd-run --user --collect --unit="$unit" --property=Restart=on-failure \
+                --property=RestartSec=2 --property=PartOf=plasma-workspace.target \
+                --property=TimeoutStopSec=6 qs -n -c achref-dashboard 9>&-; then
+                return
+            fi
+            echo "Could not start systemd service, starting Notch directly." >&2
+        fi
         # Do not pass the lifecycle lock to the new background process.
         qs -d -n -c achref-dashboard 9>&-
     fi

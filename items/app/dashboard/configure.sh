@@ -24,6 +24,12 @@ def update(path, keys):
     Path(output.name).replace(path)
     return True
 
+notch_keys = ("twelveHour", "showDate", "dashboardDate", "showSeconds", "showMedia",
+              "showTimer", "mediaCard", "fixedPosition", "supervise")
+for key in (*notch_keys, "quietVolume"):
+    if key in values and type(values[key]) is not bool:
+        raise SystemExit(f"{key} must be on or off.")
+
 if "accent" in values and not (
     isinstance(values["accent"], str) and re.fullmatch(r"#[0-9a-fA-F]{6}", values["accent"])
 ):
@@ -72,11 +78,17 @@ if "cardLayout" in values:
             raise SystemExit("Dashboard cards cannot overlap.")
 
 dashboard_changed = update(config_home / "quickshell/achref-dashboard/config.json",
-                           ("weatherLocation", "openOnHover", "dashboardScale", "cardLayout", "dashboardTabs"))
+                           (*notch_keys, "weatherLocation", "openOnHover", "dashboardScale", "cardLayout", "dashboardTabs"))
 update(config_home / "kde-setup/desktop-appearance.json", ("accent", "panelOpacity", "reduceMotion"))
-print("dashboard" if dashboard_changed else "appearance")
+print("dashboard" if dashboard_changed else "appearance",
+      ("install" if values["quietVolume"] else "uninstall") if "quietVolume" in values else "skip")
 PY
 )
+
+read -r changed feedback <<< "$changed"
+if [[ "$feedback" != skip ]]; then
+    bash "$(dirname "$0")/quiet-volume.sh" "$feedback"
+fi
 
 # Dashboard preferences are read when the dashboard starts. Both hosts watch the
 # shared visual preferences so appearance-only changes leave open panels in place.

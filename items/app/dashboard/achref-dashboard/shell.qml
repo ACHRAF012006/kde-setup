@@ -10,6 +10,16 @@ ShellRoot {
     property string fullscreenOutput: ""
     property bool tracksFullscreen: false
 
+    // A Wayland placeholder has no connector name. Never attach a panel to it.
+    readonly property var outputs: Quickshell.screens.filter(s => s.name && s.width > 0 && s.height > 0)
+    property bool remapping: false
+    function remapDisplays() {
+        shell.remapping = true
+        // Let the old surfaces leave the compositor before rebuilding them.
+        restoreSurfaces.restart()
+    }
+    Timer { id: restoreSurfaces; interval: 100; onTriggered: shell.remapping = false }
+    Timer { id: wakeDelay; interval: 850; onTriggered: shell.remapDisplays() }
     Process {
         running: true
         command: ["python3", Quickshell.shellPath("fullscreen.py")]
@@ -19,6 +29,8 @@ ShellRoot {
                 if (typeof event === "string") {
                     shell.fullscreenOutput = event
                     shell.tracksFullscreen = true
+                } else if (event.resume) {
+                    wakeDelay.restart()
                 } else if (event.osd) {
                     Osd.showSystem(event.icon, event.text, event.percent, event.maximum)
                 }
@@ -32,10 +44,10 @@ ShellRoot {
 
     Variants {
         id: dashboards
-        model: Quickshell.screens
+        model: !Stats.configLoaded || shell.remapping ? [] : shell.outputs
         Dashboard {
             tracksFullscreen: shell.tracksFullscreen
-            fullscreen: shell.fullscreenOutput === modelData.name
+            fullscreen: shell.tracksFullscreen && !!shell.fullscreenOutput && shell.fullscreenOutput === modelData.name
         }
     }
 
@@ -64,6 +76,8 @@ ShellRoot {
 
     IpcHandler {
         target: "dashboard"
+        function refreshDisplays(): void { wakeDelay.restart() }
+        function displayCount(): int { return dashboards.instances.length }
         function raiseMedia(): void { Media.raise() }
         function mediaInfo(): string { return JSON.stringify({ player: Media.hasPlayer ? Media.player.identity : null, title: Media.title, canRaise: Media.canRaise }) }
         function toggle(): void { if (dashboards.instances.length > 0) dashboards.instances[0].toggle() }

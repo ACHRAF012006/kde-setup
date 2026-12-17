@@ -2,8 +2,17 @@
   "name": "KZones",
   "description": "Drag a window onto a zone to snap it there. Make your own zone layouts. By gerritdevriese.",
   "icon": "preferences-desktop-virtual",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "author": "gerritdevriese",
   "license": "GPL-3.0-or-later",
+  "customize": [
+    {
+      "key": "respectPanels",
+      "label": "Keep windows clear of desktop panels",
+      "type": "bool",
+      "default": false,
+      "help": "Fit zones inside the usable desktop area. Log back in and re-snap existing windows."
+    }
+  ],
   "homepage": "https://github.com/gerritdevriese/kzones"
 }
