@@ -100,7 +100,7 @@ QML
 bash shared/tray-host/ensure-appearance.sh
 echo '{"accent":"#9b59b6","panelOpacity":0.88}' > "$HOME/.config/kde-setup/desktop-appearance.json"
 kwriteconfig6 --file kdeglobals --group General --key AccentColor '18,52,86'
-python3 -m store install theme/clean-desktop --with app/focus-timer app/sound-panel app/network-panel app/brightness app/media-player
+python3 -m store install theme/clean-desktop --with theme/clean-shell app/focus-timer app/sound-panel app/network-panel app/brightness app/media-player
 if [[ -e "$HOME/restart" ]]; then
     kill "$shell_pid"
     wait "$shell_pid" || true

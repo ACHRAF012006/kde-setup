@@ -157,8 +157,29 @@ def exercise():
     # A repeat installation reuses existing components. Undo a Store wallpaper.
     backend.install(PACK, print, optional=plan["optional"], settings={"desktop": str(red)})
     wait_for(lambda: synced(0), "second installation")
+    shell = "theme/clean-shell"
+    assert backend.desktop_status()["shell"]["style"]
+    backend.apply_custom(shell, {"style": False, "alternative": True}, print)
+    assert backend.desktop_status()["shell"] == {"style": False, "switcher": True, "alternative": True}
+    backend.apply_custom(shell, {"style": True}, print)
+    legacy = backend.load_state()
+    legacy[PACK]["optional"].remove(shell)
+    legacy[PACK]["required"].append(shell)
+    backend.save_state(legacy)
+    cache = backend._item_cache(shell)
+    (cache / "selection.py").unlink()
+    (cache / "uninstall.sh").write_text("exit 1")
+    backend.uninstall(shell, print)
+    assert not any(backend.desktop_status()["shell"].values())
+    assert shell not in backend.load_state()[PACK]["components"]
+    for folder in ("plasma/desktoptheme", "kwin/tabbox"):
+        assert not (HOME / ".local/share" / folder / STYLE).exists()
     backend.uninstall(PACK, print)
     assert backend.desktop_status()["desktop"] == blue.as_uri()
+    backend.install(PACK, print, optional=[], settings={"desktop": "", "automatic": False})
+    assert shell not in backend.load_state()
+    assert not any(backend.desktop_status()["shell"].values())
+    backend.uninstall(PACK, print)
     assert login.read_bytes() == b"unchanged private login snapshot"
     package = HOME / ".local/share/wallpapers/Amy-Dark and Light-Wallpaper"
     extra = package / "contents/images/my-photo.jpg"

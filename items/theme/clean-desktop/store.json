@@ -3,7 +3,7 @@
   "kind": "theme-pack",
   "description": "A coordinated Plasma desktop with soft Willow surfaces, rounded panels, Notch and matching tray controls. Follow the colors of your wallpaper in light or dark mode.",
   "icon": "preferences-desktop-theme-global",
-  "version": "1.0",
+  "version": "1.1",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "previews": [
@@ -12,7 +12,6 @@
   ],
   "requires": [
     "theme/clean",
-    "theme/clean-shell",
     "wall/amy-dark-light",
     "fx/aura-glow",
     "fx/snap-transition",
@@ -22,6 +21,7 @@
     "app/dashboard"
   ],
   "optional": [
+    "theme/clean-shell",
     "app/focus-timer",
     "app/sound-panel",
     "app/network-panel",
@@ -40,6 +40,7 @@
     "app/fix-laptop-wifi-5ghz"
   ],
   "recommended": [
+    "theme/clean-shell",
     "app/focus-timer",
     "app/sound-panel",
     "app/network-panel",

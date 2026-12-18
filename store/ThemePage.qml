@@ -41,6 +41,11 @@ QQC2.ScrollView {
     clip: true
     QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
 
+    function showShell() {
+        const view = contentItem as Flickable
+        if (view) view.contentY = Math.min(contentHeight - availableHeight,
+            shellSection.mapToItem(view.contentItem, 0, 0).y)
+    }
     function reset() {
         extras = null
         preview = clean ? currentVariant : 0
@@ -205,6 +210,28 @@ QQC2.ScrollView {
                 }
             }
 
+            Flow {
+                Layout.fillWidth: true
+                Layout.preferredHeight: implicitHeight
+                visible: page.clean
+                spacing: Kirigami.Units.smallSpacing
+                QQC2.Button {
+                    text: "Clean Shell"
+                    icon.name: "preferences-desktop-plasma"
+                    onClicked: page.showShell()
+                }
+                Repeater {
+                    model: page.plan.rows.filter(row => row.id !== "theme/clean-shell" &&
+                        page.app.canCustomize(page.app.itemFor(row.id)))
+                    QQC2.Button {
+                        required property var modelData
+                        icon.name: modelData.icon
+                        text: modelData.id === "setup/achref" ? "Window motion" : modelData.name
+                        enabled: page.ready
+                        onClicked: page.app.openAppearance(page.app.itemFor(modelData.id))
+                    }
+                }
+            }
             Kirigami.InlineMessage {
                 Layout.fillWidth: true
                 visible: page.plan.problems.length > 0
@@ -340,6 +367,18 @@ QQC2.ScrollView {
                     text: "Apply desktop"
                     icon.name: "dialog-ok-apply"
                     onClicked: page.app.applyDesktop(page.pack.id, page.settings)
+                }
+            }
+            Surface {
+                id: shellSection
+                visible: page.clean && !!page.app.itemFor("theme/clean-shell")
+                CleanShell {
+                    Layout.fillWidth: true
+                    app: page.app
+                    shell: page.app.itemFor("theme/clean-shell")
+                    activeRoles: page.catalog.desktop.shell || ({})
+                    wide: page.wide
+                    ready: page.ready
                 }
             }
             Kirigami.Separator { Layout.fillWidth: true }
@@ -497,7 +536,7 @@ QQC2.ScrollView {
                 text: (page.changeVariant ? (page.preview === 0 ? "Clean Dark" : "Clean Light") + " · " : "")
                     + page.pictureLabel + (page.picture ? " on all screens." : ".")
                     + (page.automatic ? " Colors will follow the main wallpaper." : " Use fixed colors.")
-                    + (page.pack?.installed ? "" : " Apply Clean Shell to panels and the task switcher.")
+                    + (page.plan.optional.includes("theme/clean-shell") && !page.pack?.chosen?.includes("theme/clean-shell") ? " Apply Clean Shell to panels and the task switcher." : "")
                 wrapMode: Text.WordWrap
             }
             Kirigami.InlineMessage {

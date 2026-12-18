@@ -15,9 +15,12 @@ def main(action, root):
         if target.is_symlink() or (target.exists() and not (target / marker).is_file()):
             sys.exit(f"Refusing to replace unmanaged package {target}")
     if action == "remove":
+        import selection
+        selection.configure(dict.fromkeys(selection.KEYS, False))
         for target in targets.values():
             if target.exists():
                 shutil.rmtree(target)
+        selection.STATE.unlink(missing_ok=True)
         return
     if action != "install":
         sys.exit("Expected install or remove")

@@ -1,8 +1,8 @@
 {
   "name": "Clean Shell",
-  "description": "Adds Clean Shell to Plasma Style and Task Switcher. Select either in System Settings. Keeps your panel layout, shortcuts and active styles unchanged on install.",
+  "description": "Adds Clean Shell to Plasma Style and Task Switcher. Configure each in Clean Desktop. Keeps your panel layout, shortcuts and active styles unchanged on install.",
   "icon": "preferences-desktop-plasma",
-  "version": "1.0",
+  "version": "1.1",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "previews": [{"label":"Panel states and window switching · sample data","path":"preview.png"}]

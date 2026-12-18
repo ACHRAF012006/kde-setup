@@ -21,11 +21,13 @@ Open **Themes → Clean Desktop** to explore the 25 components on `main`. The tw
 
 | Selection | Included items |
 | --- | --- |
-| Core | Clean Theme, Clean Shell, Amy Wallpaper, Aura Glow, Snap Animation, Snap Layouts, KZones, Full Setup and Notch |
-| Recommended extras | Timer, Sound Mixer, Network, Brightness, Media Player, Battery and Bluetooth, subject to hardware support |
+| Core | Clean Theme, Amy Wallpaper, Aura Glow, Snap Animation, Snap Layouts, KZones, Full Setup and Notch |
+| Recommended extras | Clean Shell, Timer, Sound Mixer, Network, Brightness, Media Player, Battery and Bluetooth, subject to hardware support |
 | Other choices | Workspace Counter, Seamless Slide, On-demand Desktops, Panel Layout, Login & Lock Screen, Terminal, Trackpad Edge Gestures, Wi-Fi Hotspot and 5 GHz Wi-Fi Fix |
 
-The theme activates Clean Shell for panels and the task switcher. **Panel Layout** is optional. Review the system changes before selecting the login manager, touchpad service or Wi-Fi utilities. The Wi-Fi fix uses the saved regulatory country and defaults to US.
+Open **Customize → Customize Clean Desktop → Clean Shell** to preview the panel style or play an interactive Alt+Tab sample. Enable the Plasma style, primary switcher and alternative switcher independently, then choose **Apply styles**. Selecting Clean Shell during theme installation activates the panel style and primary switcher. Core only skips it. **Remove Clean Shell** restores active selections to previous choices or Plasma defaults and keeps the rest of Clean Desktop installed.
+
+**Panel Layout** is optional. Review the system changes before selecting the login manager, touchpad service or Wi-Fi utilities. The Wi-Fi fix uses the saved regulatory country and defaults to US.
 
 ### Separate login wallpaper
 

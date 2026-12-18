@@ -35,7 +35,7 @@ Kirigami.ApplicationWindow {
         if (filter === "installed" && !i.installed) return false
         if (filter === "updates" && !i.updateAvailable) return false
         if (filter === "community" && !i.community) return false
-        if (filter === "appearance" && !canCustomize(i)) return false
+        if (filter === "appearance" && (!canCustomize(i) || i.id === "theme/clean-shell" || i.id === "theme/clean-desktop")) return false
         if (["all", "installed", "updates", "community", "appearance"].indexOf(filter) === -1
             && (i.category !== filter || i.kind === "theme-pack")) return false
         if (filter !== "appearance" && publisherFilter && publisherFilter !== (i.source ? "user/" + i.source : "main")) return false
@@ -126,7 +126,7 @@ Kirigami.ApplicationWindow {
     function startUninstall(item) { reviewDialog.review(item, "remove") }
     function canCustomize(item) {
         return !!item && item.installed && (item.kind === "theme-pack" && !item.removed
-            || item.path === "ks/on-demand-desktops" || (item.customize || []).length > 0)
+            || item.id === "theme/clean-shell" || item.path === "ks/on-demand-desktops" || (item.customize || []).length > 0)
     }
     function appearanceValues(item) {
         const saved = store.customValues(item.id)
@@ -144,6 +144,11 @@ Kirigami.ApplicationWindow {
             ? (item.customize || []).find(option => option.preview === "loginAnimation") : undefined
     }
     function openAppearance(item) {
+        if (item.id === "theme/clean-shell") {
+            openDetails(itemFor("theme/clean-desktop"))
+            Qt.callLater(() => themesPage.item?.showShell())
+            return
+        }
         if (item.kind === "theme-pack") {
             openDetails(item)
             return
@@ -408,6 +413,13 @@ Kirigami.ApplicationWindow {
                             currentIndex: Math.max(0, root.themes.findIndex(t => t.id === root.themeId))
                             onActivated: root.themeId = currentValue
                         }
+                    }
+                    QQC2.Button {
+                        objectName: "openCleanDesktop"
+                        visible: root.filter === "appearance" && !!root.itemFor("theme/clean-desktop")
+                        text: "Customize Clean Desktop"
+                        icon.name: "preferences-desktop-theme-global"
+                        onClicked: root.openDetails(root.itemFor("theme/clean-desktop"))
                     }
                     WallpaperColors {
                         objectName: "desktopColorControl"
@@ -972,6 +984,8 @@ Kirigami.ApplicationWindow {
                 text: reviewDialog.operation === "remove"
                     ? reviewDialog.item?.kind === "theme-pack"
                         ? "Restore theme preferences where still active. The individual components stay installed. Remove them separately in Installed."
+                        : reviewDialog.item?.id === "theme/clean-shell"
+                            ? "Restore active Clean Shell styles and task switchers to their previous settings or Plasma defaults, then remove Clean Shell. Clean Desktop and your panel layout stay in place."
                         : reviewDialog.item?.themes?.length
                             ? "Used by " + reviewDialog.item.themes.join(", ") + ". Required components are protected. Removing an optional item also clears it from the theme selection."
                             : "The item’s uninstall script may change desktop settings."
@@ -1391,6 +1405,15 @@ Kirigami.ApplicationWindow {
                 }
             }
 
+            Loader {
+                Layout.fillWidth: true
+                active: appearanceDialog.visible && ["setup/achref", "fx/seamless-slide"].includes(appearanceDialog.it?.id)
+                visible: active
+                sourceComponent: MotionPreview {
+                    desktops: appearanceDialog.it?.id === "fx/seamless-slide"
+                    settings: appearanceDialog.values
+                }
+            }
             GridLayout {
                 Layout.fillWidth: true
                 visible: appearanceDialog.visibleOptions.length > 0

@@ -183,6 +183,11 @@ def apply(settings, first):
         "auto": before_auto, "color": before_color, "pictures": {},
         "style": before_style, "switcher": before_switcher,
     }
+    activate_shell = os.environ.get("STORE_ACTIVATE_SHELL") == "1"
+    if activate_shell:
+        state.update(style=before_style, switcher=before_switcher, shell=True)
+    elif first:
+        state["shell"] = False
     old = desktops() if target else {}
     # Rebase on a wallpaper chosen in System Settings since the last apply.
     for key, original in old.items():
@@ -196,7 +201,7 @@ def apply(settings, first):
     try:
         if selected_look != before_look:
             run("plasma-apply-lookandfeel", "--keep-auto", "--apply", selected_look)
-        if first:
+        if activate_shell:
             shell_theme(STYLE, STYLE)
         if changed:
             set_accent("true" if automatic else "false", state["color"])
@@ -209,7 +214,7 @@ def apply(settings, first):
             set_desktops(old)
         if changed:
             set_accent(before_auto, before_color)
-        if first:
+        if activate_shell:
             shell_theme(before_style, before_switcher)
         if selected_look != before_look and before_look:
             run("plasma-apply-lookandfeel", "--keep-auto", "--apply", before_look)
@@ -230,7 +235,8 @@ def restore():
     if (read(AUTO) == "true") == state["automatic"] and (state["auto"] == "true") != state["automatic"]:
         set_accent(state["auto"], state["color"])
     style, switcher = read(PANEL), read(SWITCHER)
-    shell_theme(state["style"] if style == STYLE else style, state["switcher"] if switcher == STYLE else switcher)
+    if state.get("shell", True):
+        shell_theme(state["style"] if style == STYLE else style, state["switcher"] if switcher == STYLE else switcher)
     STATE.unlink()
     print("Clean Desktop preferences restored. Components remain installed.")
 

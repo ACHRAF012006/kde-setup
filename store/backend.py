@@ -108,7 +108,15 @@ def _run(cmd: list[str], log: Log, cwd: Path | None = None, env: dict | None = N
 # ------------------------------------------------------------------ state
 def load_state() -> dict:
     try:
-        return json.loads(STATE_FILE.read_text())
+        state = json.loads(STATE_FILE.read_text())
+        # Clean Desktop 1.0 recorded both independent shell roles as mandatory.
+        pack = state.get("theme/clean-desktop", {})
+        shell = "theme/clean-shell"
+        if shell in pack.get("required", []):
+            pack["required"].remove(shell)
+            if shell not in pack.setdefault("optional", []):
+                pack["optional"].append(shell)
+        return state
     except (OSError, ValueError):
         return {}
 
@@ -658,6 +666,10 @@ def _install_export(item_id, src, tree, m, source, seen, hw, log, gui, restart_r
     if theme:
         env["STORE_THEME_PACK"] = theme
     if record:
+        if item_id == "theme/clean-desktop":
+            shell = "theme/clean-shell"
+            if shell in record["components"] and shell not in (previous_record or {}).get("components", []):
+                env["STORE_ACTIVATE_SHELL"] = "1"
         env["STORE_THEME_OPTIONS"] = json.dumps(settings or {})
     if restart_request is not None:
         env["STORE_PLASMA_RESTART_REQUEST"] = str(restart_request)
@@ -786,6 +798,11 @@ def uninstall(item_id: str, log: Log) -> None:
         except (StoreError, subprocess.CalledProcessError):
             log("!! The item is gone from the store; removing it from the installed list only.")
             src = None
+    # The original cached script refuses to uninstall active selections.
+    if (item_id == "theme/clean-shell" and repo_slug() == DEFAULT_REPO
+            and (not LOCAL_REPO or Path(LOCAL_REPO) == APP_DIR)
+            and (not src or not (src / "selection.py").exists())):
+        src = APP_DIR / "items/theme/clean-shell"
     if src and (src / "uninstall.sh").exists():
         log(f"── Uninstalling {state[item_id].get('name', item_id)}")
         _run(["bash", str(src / "uninstall.sh")], log, cwd=src, env={**os.environ, "STORE_ITEM_DIR": str(src)})
@@ -868,11 +885,11 @@ def set_wallpaper_colors(enabled: bool) -> None:
         raise StoreError(result.stderr.strip() or "Could not change Plasma wallpaper colors.")
 
 
-def plasma_preferences() -> ConfigParser:
+def plasma_preferences(filename="kdeglobals") -> ConfigParser:
     """Read current Plasma settings rather than reusing a stale Store choice."""
     prefs = ConfigParser(interpolation=None, strict=False)
     try:
-        prefs.read([CONFIG_FILE.parent / "kdedefaults/kdeglobals", CONFIG_FILE.parent / "kdeglobals"])
+        prefs.read([CONFIG_FILE.parent / "kdedefaults" / filename, CONFIG_FILE.parent / filename])
     except (ConfigError, UnicodeError):
         # A non-INI KConfig extension must not prevent loading the catalog.
         prefs.clear()
@@ -902,7 +919,14 @@ def desktop_status() -> dict:
         contents = picture / "contents"
         images = contents / ("images_dark" if dark and (contents / "images_dark").is_dir() else "images")
         picture = next((p for p in sorted(images.glob("*")) if p.is_file()), None)
-    return {"desktop": picture.as_uri() if picture and picture.is_file() else "",
+    kwin = plasma_preferences("kwinrc")
+    shell = "org.achref.cleanshell"
+    return {"shell": {
+                "style": plasma_preferences("plasmarc").get("Theme", "name", fallback="") == shell,
+                "switcher": kwin.get("TabBox", "LayoutName", fallback="") == shell,
+                "alternative": kwin.get("TabBoxAlternative", "LayoutName", fallback="") == shell,
+            },
+            "desktop": picture.as_uri() if picture and picture.is_file() else "",
             "automatic": prefs.get("General", "accentColorFromWallpaper", fallback="false") == "true",
             "dark": dark, "clean": current in ("org.achref.cleandark.desktop", "org.achref.cleanlight.desktop"),
             "login": custom_values("theme/notch-login").get("background", "")}
