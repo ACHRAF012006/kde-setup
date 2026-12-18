@@ -7,6 +7,7 @@ import org.kde.kirigami as Kirigami
 Kirigami.ApplicationWindow {
     id: root
     title: "Setup Store"
+    onActiveChanged: if (active && store) store.readWallpaperColors()
     width: 1100
     height: 720
     minimumWidth: 640
@@ -408,6 +409,11 @@ Kirigami.ApplicationWindow {
                             onActivated: root.themeId = currentValue
                         }
                     }
+                    WallpaperColors {
+                        objectName: "desktopColorControl"
+                        visible: root.filter === "appearance"
+                        catalog: store
+                    }
                     Flow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: implicitHeight
@@ -572,6 +578,7 @@ Kirigami.ApplicationWindow {
                             icon.name: store.loading ? "view-refresh" : "edit-none"
                             text: store.loading ? "Loading catalog…"
                                  : root.search || root.publisherFilter || root.compatibleOnly ? "No matching items"
+                                 : root.filter === "appearance" ? "Installed items with customization options will appear here"
                                  : root.filter === "updates" ? "Everything is up to date" : "Nothing here yet"
                             helpfulAction: Kirigami.Action {
                                 text: "Clear filters"

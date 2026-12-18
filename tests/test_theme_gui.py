@@ -88,6 +88,23 @@ def exercise():
             store.refresh()
             wait()
             assert js("themes.length") == 1
+            # The standalone switch works on a fresh profile with no installed items.
+            def change_mode(enabled):
+                prefs = backend.CONFIG_FILE.parent / "kdeglobals"
+                prefs.parent.mkdir(parents=True, exist_ok=True)
+                prefs.write_text("[General]\naccentColorFromWallpaper=" + str(enabled).lower() + "\n")
+
+            js("filter = 'appearance'")
+            wait()
+            switch = child("desktopColorControl").findChild(QObject, "followWallpaper")
+            assert switch.property("visible") and not switch.property("checked")
+            with patch.object(backend, "set_wallpaper_colors", side_effect=change_mode), \
+                 patch.object(backend, "catalog", side_effect=AssertionError("Unexpected catalog refresh")):
+                for target in (True, False, True):
+                    js("click()", switch)
+                    wait()
+                    assert store.wallpaperColors == target and switch.property("checked") == target
+            assert not install.called and not apply.called and not backend.STATE_FILE.exists()
             js("click()", child("themesTab"))
             wait()
             page = child("themePage")
@@ -138,7 +155,7 @@ def exercise():
             wait()
             picture = backend.HOME / "desktop #1.webp"
             picture.write_bytes((PROJECT / "items/theme/clean-desktop/light.webp").read_bytes())
-            js(f"picture = '{picture}'; automatic = true", page)
+            js(f"picture = '{picture}'", page)
             js("click()", child("applyDesktop"))
             wait()
             assert apply.call_count == 1

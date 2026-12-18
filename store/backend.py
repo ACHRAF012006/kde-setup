@@ -859,7 +859,16 @@ def current_wallpapers() -> list[Path]:
     return out
 
 
-def desktop_status() -> dict:
+def set_wallpaper_colors(enabled: bool) -> None:
+    """Use the bundled helper directly. No catalog fetch or installer is needed."""
+    helper = APP_DIR / "items/theme/clean-desktop/desktop.py"
+    result = subprocess.run(["python3", "-B", str(helper), "accent-on" if enabled else "accent-off"],
+                            capture_output=True, text=True, timeout=45)
+    if result.returncode:
+        raise StoreError(result.stderr.strip() or "Could not change Plasma wallpaper colors.")
+
+
+def plasma_preferences() -> ConfigParser:
     """Read current Plasma settings rather than reusing a stale Store choice."""
     prefs = ConfigParser(interpolation=None, strict=False)
     try:
@@ -867,6 +876,11 @@ def desktop_status() -> dict:
     except (ConfigError, UnicodeError):
         # A non-INI KConfig extension must not prevent loading the catalog.
         prefs.clear()
+    return prefs
+
+
+def desktop_status() -> dict:
+    prefs = plasma_preferences()
     scheme = prefs.get("General", "ColorScheme", fallback="")
     current = prefs.get("KDE", "LookAndFeelPackage", fallback="")
     dark = "dark" in (scheme or current).lower()

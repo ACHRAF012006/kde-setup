@@ -18,7 +18,7 @@ QQC2.ScrollView {
     readonly property bool wide: availableWidth >= Kirigami.Units.gridUnit * 34
     property var extras: null
     property string picture: ""
-    property bool automatic: true
+    readonly property bool automatic: catalog.wallpaperColors
     property int preview: 0
     readonly property var plan: pack ? catalog.themePlan(pack.id, extras || [], extras === null)
                                      : ({rows: [], problems: [], pending: [], optional: [], packages: []})
@@ -26,7 +26,7 @@ QQC2.ScrollView {
     readonly property bool changeVariant: clean && (!pack?.installed || preview !== currentVariant)
     readonly property var settings: clean ? {desktop: picture, automatic: automatic,
         variant: changeVariant ? (preview === 0 ? "dark" : "light") : ""} : ({})
-    readonly property bool edited: !!picture || automatic !== !!catalog.desktop.automatic || changeVariant
+    readonly property bool edited: !!picture || changeVariant
     readonly property string desktopSource: picture === "amy"
         ? amy?.previews[preview]?.url || "" : picture ? catalog.fileUrl(picture) : catalog.desktop.desktop || ""
     readonly property string pictureLabel: picture === "amy" ? "Amy · adapts to light and dark"
@@ -45,7 +45,6 @@ QQC2.ScrollView {
         extras = null
         preview = clean ? currentVariant : 0
         picture = clean && !pack?.installed && !amy?.installed ? "amy" : ""
-        automatic = !pack?.installed || !!catalog.desktop.automatic
     }
     onPackChanged: Qt.callLater(reset)
     Component.onCompleted: reset()
@@ -333,28 +332,7 @@ QQC2.ScrollView {
             RowLayout {
                 Layout.fillWidth: true
                 visible: page.clean
-                QQC2.Switch {
-                    id: follow
-                    objectName: "followWallpaper"
-                    checked: page.automatic
-                    Accessible.name: "Match colors to desktop wallpaper"
-                    onToggled: page.automatic = checked
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    QQC2.Label {
-                        Layout.fillWidth: true
-                        text: "Match colors to desktop wallpaper"
-                        font.bold: true
-                        wrapMode: Text.WordWrap
-                    }
-                    Caption {
-                        text: page.automatic
-                            ? "Plasma, Notch and tray popups follow the main display’s wallpaper."
-                            : "Keep fixed colors. Adjust the panel accent in Notch."
-                    }
-                }
+                WallpaperColors { catalog: page.catalog }
                 QQC2.Button {
                     objectName: "applyDesktop"
                     visible: !!page.pack?.installed

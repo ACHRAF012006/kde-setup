@@ -2,6 +2,10 @@
 
 Setup Store brings together complete desktops and individual customizations for KDE Plasma 6. Browse **Themes** to put together a desktop, or install an app, style, KWin script, effect, widget, wallpaper or setup on its own.
 
+## Wallpaper colors
+
+Open **Customize → Match colors to desktop wallpaper**. This switch works on its own, including with no Store items installed. Changes take effect immediately. Turn it off to restore your fixed accent. Your desktop and login pictures stay unchanged. The same switch is available in **Themes → Clean Desktop**.
+
 ## Clean Desktop
 
 | Clean Dark | Clean Light |
@@ -11,9 +15,9 @@ Setup Store brings together complete desktops and individual customizations for 
 Open **Themes → Clean Desktop** to explore the 25 components on `main`. The two screenshots show the theme running in an isolated Plasma 6.8.4 Wayland session. The Amy wallpaper by l4k1 and the screenshots featuring it are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 1. Select **Clean Dark** or **Clean Light**. Pick **Use Amy**, **Choose…** for a local picture, or **Keep current**. Choosing a new desktop picture applies it to all active displays. Keep the original file available.
-2. Leave **Match colors to desktop wallpaper** on for adaptive colors. Plasma extracts an accent from the main display and lightly tints Clean’s Willow surfaces. Notch and the six matching tray popups follow it. Changes in Plasma’s own wallpaper settings work with the Store closed. Turning this off restores the saved manual accent. The panel fallback is in **Customize → Notch → Appearance**.
+2. Turn **Match colors to desktop wallpaper** on for adaptive colors. Plasma extracts an accent from the main display and lightly tints Clean’s Willow surfaces. Notch and the six matching tray popups follow it. Changes in Plasma’s own wallpaper settings work with the Store closed. Turning this off restores the saved manual accent. The panel fallback is in **Customize → Notch → Appearance**.
 3. Choose **Core only**, **Recommended**, **All compatible**, or check individual extras. Open a component’s details with its arrow. **Review and install** shows what will change, what stays installed and which packages are required. Confirm with **Install complete theme**.
-4. After installation, use **Apply desktop** to change the picture, appearance or automatic colors without reinstalling components. Use **Review changes** to add or update components.
+4. After installation, use **Apply desktop** to change the picture or light/dark appearance without reinstalling components. Use **Review changes** to add or update components.
 
 | Selection | Included items |
 | --- | --- |

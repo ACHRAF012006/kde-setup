@@ -168,6 +168,16 @@ def exercise():
     assert backend.desktop_status()["desktop"] == blue.as_uri()
     settings = json.loads((HOME / ".config/kde-setup/desktop-appearance.json").read_text())
     assert settings == {"accent": "#9b59b6", "panelOpacity": 0.88}
+    # Standalone switch, with the complete theme removed.
+    records = backend.load_state()
+    backend.set_wallpaper_colors(True)
+    wait_for(lambda: synced(2), "standalone wallpaper colors")
+    backend.set_wallpaper_colors(False)
+    wait_for(lambda: probe() == "#9b59b6", "standalone fixed colors")
+    assert setting("AccentColor") == "18,52,86"
+    assert backend.desktop_status()["desktop"] == blue.as_uri()
+    assert login.read_bytes() == b"unchanged private login snapshot"
+    assert backend.load_state() == records
     check_notch_fullscreen()
     print("Clean Desktop private Plasma test passed.")
 

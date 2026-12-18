@@ -107,11 +107,11 @@ def shell_theme(style, switcher):
         run("qdbus6", "org.kde.KWin", "/KWin", "reconfigure")
 
 
-def save(state):
+def save(state, path=STATE):
     STATE.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile("w", dir=STATE.parent, delete=False) as out:
         json.dump(state, out, indent=2)
-    Path(out.name).replace(STATE)
+    Path(out.name).replace(path)
 
 
 def validate(settings):
@@ -133,9 +133,40 @@ def check(settings):
     except (OSError, RuntimeError, ValueError) as exc:
         raise RuntimeError("Install Clean Desktop from a running Plasma 6 session with KWin.") from exc
     if settings.get("automatic", True):
-        if "org.kde.plasmashell.accentColor" not in run("qdbus6").split():
-            raise RuntimeError("Plasma’s wallpaper color service is unavailable. Enable Accent Color "
-                               "in Background Services or turn off wallpaper colors and retry.")
+        require_accent_service()
+
+
+def require_accent_service():
+    services = run("qdbus6").split()
+    if not {"org.kde.plasmashell", "org.kde.plasmashell.accentColor"}.issubset(services):
+        raise RuntimeError("Plasma’s wallpaper color service is unavailable. Enable Accent Color "
+                           "in Background Services or turn off wallpaper colors and retry.")
+
+
+def toggle_colors(enabled):
+    """Change only Plasma's accent mode, even without an installed theme."""
+    before, color = read(AUTO), read(ACCENT)
+    if enabled == (before == "true"):
+        return
+    saved = STATE.with_name("wallpaper-colors.json")
+    if enabled:
+        require_accent_service()
+        save({"color": color}, saved)
+        manual = color
+    elif saved.exists():
+        manual = json.loads(saved.read_text())["color"]
+    elif STATE.exists():
+        manual = json.loads(STATE.read_text())["color"]
+    else:
+        manual = read(("kdeglobals", "General", "LastUsedCustomAccentColor"))
+    try:
+        set_accent("true" if enabled else "false", manual)
+        if not enabled:
+            saved.unlink(missing_ok=True)
+    except Exception:
+        write(ACCENT, color)
+        write(AUTO, before)
+        raise
 
 
 def apply(settings, first):
@@ -206,7 +237,9 @@ def restore():
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1] == "restore":
+        if sys.argv[1] in ("accent-on", "accent-off"):
+            toggle_colors(sys.argv[1] == "accent-on")
+        elif sys.argv[1] == "restore":
             restore()
         elif sys.argv[1] == "check":
             check(json.loads(os.environ.get("STORE_THEME_OPTIONS", "{}")))

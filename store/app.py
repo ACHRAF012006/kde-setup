@@ -18,6 +18,7 @@ from . import backend
 
 class Store(QObject):
     itemsChanged = pyqtSignal()
+    wallpaperColorsChanged = pyqtSignal()
     stateChanged = pyqtSignal()
     githubChanged = pyqtSignal()
     logLine = pyqtSignal(str)
@@ -37,6 +38,8 @@ class Store(QObject):
         super().__init__()
         self._items: list = []
         self._desktop = {}
+        self._wallpaper_colors = False
+        self.readWallpaperColors()
         self._loading = False
         self._job = ""
         self._github: dict = {"ready": False, "login": "", "mode": "", "message": "Checking GitHub…"}
@@ -53,6 +56,20 @@ class Store(QObject):
     @pyqtProperty("QVariantList", notify=itemsChanged)
     def items(self) -> list:
         return self._items
+
+    @pyqtProperty(bool, notify=wallpaperColorsChanged)
+    def wallpaperColors(self) -> bool:
+        return self._wallpaper_colors
+
+    @pyqtSlot()
+    def readWallpaperColors(self) -> None:
+        prefs = backend.plasma_preferences()
+        self._wallpaper_colors = prefs.get("General", "accentColorFromWallpaper", fallback="false") == "true"
+        self.wallpaperColorsChanged.emit()
+
+    @pyqtSlot(bool)
+    def setWallpaperColors(self, enabled: bool) -> None:
+        self._start("wallpaper colors", lambda log: backend.set_wallpaper_colors(enabled))
 
     @pyqtProperty("QVariantMap", notify=itemsChanged)
     def desktop(self) -> dict:
@@ -153,6 +170,7 @@ class Store(QObject):
     def _onItems(self, items: list, desktop: dict) -> None:
         self._items = items
         self._desktop = desktop
+        self.readWallpaperColors()
         self._loading = False
         self.itemsChanged.emit()
         self.stateChanged.emit()
@@ -186,7 +204,10 @@ class Store(QObject):
         self.jobFinished.emit(label, ok)
         if not ok:
             self.errorOccurred.emit(msg)
-        self.refresh()
+        if label == "wallpaper colors":
+            self.readWallpaperColors()
+        else:
+            self.refresh()
 
     @pyqtSlot(str)
     def install(self, item_id: str) -> None:
