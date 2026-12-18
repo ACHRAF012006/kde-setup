@@ -88,7 +88,7 @@ Item {
         readonly property bool fingerprintAvailable: methodSelector.item ? methodSelector.item.fingerprintAvailable : false
         readonly property bool fingerprintSelected: lock.fingerprintSelected
         readonly property bool fingerprintRequested: lock.fingerprintRequested
-        property string background: "background.jpg"
+        property string background: ""
         // Appearance (Setup Store) rewrites these
         property string blur: "0.55"
         property string darken: "0.12"

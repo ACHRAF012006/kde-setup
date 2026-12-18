@@ -7,9 +7,6 @@ ColorScheme=WillowDarkBlur
 [kdeglobals][Icons]
 Theme=Papirus-Dark
 
-[plasmarc][Theme]
-name=darkly
-
 [kcminputrc][Mouse]
 cursorTheme=capitaine-cursors
 

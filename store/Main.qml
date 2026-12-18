@@ -22,17 +22,21 @@ Kirigami.ApplicationWindow {
     property string publisherFilter: ""
     property bool compatibleOnly: false
     property string sortOrder: "featured"
+    property string themeId: "theme/clean-desktop"
+    readonly property var themes: store.items.filter(i => i.kind === "theme-pack" && !i.removed)
 
     readonly property var publishers: [{label: "All publishers", value: ""}, {label: "Main catalog", value: "main"}]
         .concat([...new Set(store.items.map(item => item.source).filter(Boolean))].sort()
             .map(source => ({label: source, value: "user/" + source})))
 
     readonly property var shownItems: store.items.filter(function (i) {
+        if (filter === "themes") return i.kind === "theme-pack" && !i.removed
         if (filter === "installed" && !i.installed) return false
         if (filter === "updates" && !i.updateAvailable) return false
         if (filter === "community" && !i.community) return false
         if (filter === "appearance" && !canCustomize(i)) return false
-        if (["all", "installed", "updates", "community", "appearance"].indexOf(filter) === -1 && i.category !== filter) return false
+        if (["all", "installed", "updates", "community", "appearance"].indexOf(filter) === -1
+            && (i.category !== filter || i.kind === "theme-pack")) return false
         if (filter !== "appearance" && publisherFilter && publisherFilter !== (i.source ? "user/" + i.source : "main")) return false
         if (filter !== "appearance" && compatibleOnly && !supported(i)) return false
         const haystack = [i.name, i.description, i.path, i.author, i.source, i.categoryLabel].join(" ").toLowerCase()
@@ -55,7 +59,7 @@ Kirigami.ApplicationWindow {
     })
     readonly property var featuredItem: filter === "all" && sortOrder === "featured"
         && !search.trim() && !publisherFilter
-        ? shownItems.find(item => !!item.screenshot && !!loginPreviewOption(item)) : null
+        ? (themes[0] || shownItems.find(item => !!item.screenshot && !!loginPreviewOption(item))) : null
     readonly property var catalogRows: featuredItem ? shownItems.filter(item => item.id !== featuredItem.id) : shownItems
     readonly property bool galleryView: filter === "all" && sortOrder === "featured" && !search.trim() && !publisherFilter
     readonly property bool darkSurfaces: Kirigami.Theme.backgroundColor.r + Kirigami.Theme.backgroundColor.g
@@ -67,6 +71,7 @@ Kirigami.ApplicationWindow {
 
     function activeSection() {
         if (filter === "all") return "Discover"
+        if (filter === "themes") return "Themes"
         if (filter === "installed") return "Installed"
         if (filter === "updates") return "Updates"
         if (filter === "community") return "Community"
@@ -79,9 +84,33 @@ Kirigami.ApplicationWindow {
         publisherFilter = ""
         compatibleOnly = false
     }
-    function countIn(key) { return store.items.filter(i => i.category === key).length; }
+    function countIn(key) { return store.items.filter(i => i.category === key && i.kind !== "theme-pack").length; }
     function itemFor(id) { return store.items.find(i => i.id === id) || null; }
-    function openDetails(item) { selected = item; detailsDialog.open(); }
+    function openDetails(item) {
+        if (!item) return
+        if (item.kind === "theme-pack" && !item.removed) {
+            themeId = item.id
+            filter = "themes"
+            return
+        }
+        selected = item
+        detailsDialog.open()
+    }
+    function showScript(id) {
+        scriptDialog.text = "Loading…"
+        scriptDialog.open()
+        store.loadScript(id)
+    }
+    function applyDesktop(id, settings) {
+        logText = ""
+        logDialog.open()
+        store.applyCustom(id, settings)
+    }
+    function installTheme(id, plan, settings) {
+        logText = ""
+        logDialog.open()
+        store.installTheme(id, plan.optional, settings, plan.token)
+    }
     function missingHardware(item) {
         return (item.hardware || []).filter(h => !store.hardware[h])
     }
@@ -89,16 +118,22 @@ Kirigami.ApplicationWindow {
     function forceInstall(item) { reviewDialog.review(item, "force") }
     function canReapplyWifi(item) { return item.installed && item.path === "app/fix-laptop-wifi-5ghz" }
     function reapplyWifi(item) { logText = ""; logDialog.open(); store.reapplyWifi(item.id); }
-    function startInstall(item) { reviewDialog.review(item, "install") }
+    function startInstall(item) {
+        if (item.kind === "theme-pack") openDetails(item)
+        else reviewDialog.review(item, "install")
+    }
     function startUninstall(item) { reviewDialog.review(item, "remove") }
     function canCustomize(item) {
-        return !!item && item.installed && (item.path === "ks/on-demand-desktops" || (item.customize || []).length > 0)
+        return !!item && item.installed && (item.kind === "theme-pack" && !item.removed
+            || item.path === "ks/on-demand-desktops" || (item.customize || []).length > 0)
     }
     function appearanceValues(item) {
         const saved = store.customValues(item.id)
         const values = {}
         for (const option of item.customize || [])
             values[option.key] = saved[option.key] !== undefined ? saved[option.key] : (option.default ?? "")
+        if (item.id === "theme/clean" && store.desktop.clean)
+            values.variant = store.desktop.dark ? "dark" : "light"
         if (item.path === "app/dashboard" && saved.quietVolume === true && saved.volumeSound === undefined
                 && values.volumeSound !== undefined) values.volumeSound = "mute"
         return values
@@ -108,6 +143,10 @@ Kirigami.ApplicationWindow {
             ? (item.customize || []).find(option => option.preview === "loginAnimation") : undefined
     }
     function openAppearance(item) {
+        if (item.kind === "theme-pack") {
+            openDetails(item)
+            return
+        }
         if (item.path === "ks/on-demand-desktops") {
             desktopsDialog.open()
             return
@@ -158,7 +197,7 @@ Kirigami.ApplicationWindow {
         }
     }
     // everything in the current view that isn't installed yet or has an update
-    readonly property var pendingItems: shownItems.filter(i => !i.installed || i.updateAvailable)
+    readonly property var pendingItems: shownItems.filter(i => i.kind !== "theme-pack" && (!i.installed || i.updateAvailable))
 
     Connections {
         target: store
@@ -199,6 +238,7 @@ Kirigami.ApplicationWindow {
             },
             Kirigami.Action {
                 icon.name: "download"
+                visible: root.filter !== "themes"
                 text: root.pendingItems.length ? "Download all (" + root.pendingItems.length + ")" : "Download all"
                 tooltip: "Choose one publisher to install or update its items"
                 enabled: store.job === "" && !store.loading && root.pendingItems.length > 0
@@ -217,7 +257,13 @@ Kirigami.ApplicationWindow {
                 tooltip: store.appUpdate.message || ("Setup Store " + store.appUpdate.current)
                 displayHint: store.appUpdate.available ? Kirigami.DisplayHint.KeepVisible : Kirigami.DisplayHint.AlwaysHide
                 enabled: store.job === "" && !store.appUpdate.checking
-                onTriggered: store.appUpdate.available ? root.startSelfUpdate() : (root.manualAppCheck = true, store.checkAppUpdate())
+                onTriggered: {
+                    if (store.appUpdate.available) root.startSelfUpdate()
+                    else {
+                        root.manualAppCheck = true
+                        store.checkAppUpdate()
+                    }
+                }
             },
             Kirigami.Action {
                 icon.name: "internet-services"
@@ -254,10 +300,14 @@ Kirigami.ApplicationWindow {
                             Accessible.name: "Search items"
                             Layout.fillWidth: true
                             Layout.margins: Kirigami.Units.smallSpacing
-                            onTextChanged: root.search = text
+                            onTextChanged: {
+                                root.search = text
+                                if (text && root.filter === "themes") root.filter = "all"
+                            }
                         }
 
                         SideEntry { key: "all"; label: "Discover"; iconName: "view-list-icons"; count: store.items.length }
+                        SideEntry { key: "themes"; objectName: "themesTab"; label: "Themes"; iconName: "preferences-desktop-theme-global"; count: root.themes.length }
 
                         Kirigami.ListSectionHeader { text: "Categories"; Layout.fillWidth: true }
                         Repeater {
@@ -345,15 +395,24 @@ Kirigami.ApplicationWindow {
                         Layout.fillWidth: true
                         Kirigami.Heading { text: root.activeSection(); level: 1; Layout.fillWidth: true }
                         QQC2.Label {
+                            visible: root.filter !== "themes"
                             text: root.shownItems.length === 1 ? "1 item" : root.shownItems.length + " items"
                             opacity: 0.8
+                        }
+                        QQC2.ComboBox {
+                            visible: root.filter === "themes" && root.themes.length > 1
+                            model: root.themes
+                            textRole: "name"
+                            valueRole: "id"
+                            currentIndex: Math.max(0, root.themes.findIndex(t => t.id === root.themeId))
+                            onActivated: root.themeId = currentValue
                         }
                     }
                     Flow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: implicitHeight
                         spacing: Kirigami.Units.smallSpacing
-                        visible: root.filter !== "appearance"
+                        visible: root.filter !== "appearance" && root.filter !== "themes"
                         QQC2.ComboBox {
                             model: root.publishers
                             textRole: "label"
@@ -379,7 +438,21 @@ Kirigami.ApplicationWindow {
                     }
                 }
 
+                Loader {
+                    id: themesPage
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    active: root.filter === "themes" && root.themes.length > 0
+                    visible: active
+                    sourceComponent: ThemePage {
+                        app: root
+                        catalog: store
+                        pack: root.themes.find(t => t.id === root.themeId) || root.themes[0] || null
+                    }
+                }
+
                 QQC2.ScrollView {
+                    visible: !themesPage.active
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
@@ -440,20 +513,26 @@ Kirigami.ApplicationWindow {
                                         }
                                         QQC2.Label {
                                             Layout.fillWidth: true
-                                            text: "Preview the sign-in and unlock animations."
+                                            text: root.featuredItem?.kind === "theme-pack" ? root.featuredItem.description
+                                                : "Preview the sign-in and unlock animations."
                                             wrapMode: Text.WordWrap
                                         }
                                         QQC2.Button {
-                                            text: "Play a preview"
-                                            icon.name: "media-playback-start"
+                                            text: root.featuredItem?.kind === "theme-pack" ? "Explore theme" : "Play a preview"
+                                            icon.name: root.featuredItem?.kind === "theme-pack" ? "go-next" : "media-playback-start"
                                             onClicked: {
                                                 const item = root.featuredItem
+                                                if (item.kind === "theme-pack") {
+                                                    root.openDetails(item)
+                                                    return
+                                                }
                                                 loginAnimationPreview.showSettings(root.appearanceValues(item),
                                                                                     root.loginPreviewOption(item).choices)
                                             }
                                         }
                                         QQC2.Button {
                                             text: "View details"
+                                            visible: root.featuredItem?.kind !== "theme-pack"
                                             flat: true
                                             onClicked: root.openDetails(root.featuredItem)
                                         }
@@ -538,7 +617,10 @@ Kirigami.ApplicationWindow {
                 : entry.hovered ? root.imageOutline : "transparent"
             border.color: entry.activeFocus ? Kirigami.Theme.highlightColor : "transparent"
         }
-        onClicked: app.filter = key
+        onClicked: {
+            if (key === "themes") app.clearFilters()
+            app.filter = key
+        }
         contentItem: RowLayout {
             spacing: Kirigami.Units.smallSpacing
             Kirigami.Icon { source: entry.iconName; implicitWidth: Kirigami.Units.iconSizes.smallMedium; implicitHeight: implicitWidth }
@@ -657,7 +739,8 @@ Kirigami.ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 QQC2.Button {
-                    text: card.item.screenshot || (card.item.layoutPreviews || []).length
+                    text: card.item.kind === "theme-pack" && !card.item.removed ? "Manage theme"
+                          : card.item.screenshot || (card.item.layoutPreviews || []).length
                           || card.app.loginPreviewOption(card.item) ? "Preview" : "Details"
                     flat: true
                     onClicked: card.app.openDetails(card.item)
@@ -671,14 +754,14 @@ Kirigami.ApplicationWindow {
                     onClicked: card.app.reapplyWifi(card.item)
                 }
                 QQC2.Button {
-                    visible: card.app.canCustomize(card.item) && !card.app.canReapplyWifi(card.item) && !card.item.updateAvailable
+                    visible: card.item.kind !== "theme-pack" && card.app.canCustomize(card.item) && !card.app.canReapplyWifi(card.item) && !card.item.updateAvailable
                     enabled: store.job === ""
                     text: "Customize"
                     icon.name: "preferences-desktop-theme"
                     onClicked: card.app.openAppearance(card.item)
                 }
                 ActionButton {
-                    visible: !card.item.installed || card.item.updateAvailable
+                    visible: card.item.kind !== "theme-pack" && (!card.item.installed || card.item.updateAvailable)
                     item: card.item
                 }
             }
@@ -712,7 +795,7 @@ Kirigami.ApplicationWindow {
             },
             Kirigami.Action {
                 text: "Install script"; icon.name: "text-x-script"
-                onTriggered: { scriptDialog.text = "Loading…"; scriptDialog.open(); store.loadScript(detailsDialog.it.id); }
+                onTriggered: root.showScript(detailsDialog.it.id)
             },
             Kirigami.Action {
                 text: "Website"; icon.name: "internet-services"
@@ -775,7 +858,8 @@ Kirigami.ApplicationWindow {
                     }
                     QQC2.Label {
                         visible: root.selected && root.selected.installed
-                        text: root.selected && root.selected.updateAvailable ? "Update available" : "Installed"
+                        text: "Installed " + (root.selected?.installedVersion || "")
+                            + (root.selected?.updateAvailable ? "  ·  Update available" : "")
                         color: root.selected && root.selected.updateAvailable ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.positiveTextColor
                     }
                 }
@@ -804,6 +888,13 @@ Kirigami.ApplicationWindow {
 
             Kirigami.FormLayout {
                 Layout.fillWidth: true
+                QQC2.Label {
+                    Kirigami.FormData.label: "Included in:"
+                    Layout.maximumWidth: Kirigami.Units.gridUnit * 18
+                    visible: !!root.selected?.themes?.length
+                    text: (root.selected?.themes || []).join(", ")
+                    wrapMode: Text.WordWrap
+                }
                 QQC2.Label {
                     Kirigami.FormData.label: "Also installs:"
                     Layout.maximumWidth: Kirigami.Units.gridUnit * 18
@@ -872,8 +963,14 @@ Kirigami.ApplicationWindow {
             QQC2.Label {
                 Layout.fillWidth: true
                 text: reviewDialog.operation === "remove"
-                    ? "The item’s uninstall script may change desktop settings."
-                    : "Setup Store will run this item’s installation script."
+                    ? reviewDialog.item?.kind === "theme-pack"
+                        ? "Restore theme preferences where still active. The individual components stay installed. Remove them separately in Installed."
+                        : reviewDialog.item?.themes?.length
+                            ? "Used by " + reviewDialog.item.themes.join(", ") + ". Required components are protected. Removing an optional item also clears it from the theme selection."
+                            : "The item’s uninstall script may change desktop settings."
+                    : reviewDialog.item?.id === "theme/notch-login"
+                        ? "This optional login and lock screen uses its own wallpaper. It requires administrator approval to set SDDM as the login manager and may enable fingerprint authentication."
+                        : "Setup Store will run this item’s installation script."
                 wrapMode: Text.WordWrap
             }
             QQC2.Label {
@@ -1135,8 +1232,7 @@ Kirigami.ApplicationWindow {
         function showSettings(values, styles) {
             choices = styles || []
             settings = Object.assign({unlockStyle: "notch"}, values)
-            settings.background = typeof settings.background === "string" && settings.background.startsWith("/")
-                ? "file://" + settings.background : ""
+            settings.background = store.fileUrl(settings.background || "")
             loadScreen()
             open()
         }
@@ -1304,7 +1400,9 @@ Kirigami.ApplicationWindow {
                     active: appearanceDialog.visible && appearanceDialog.login
                     visible: active
                     sourceComponent: LoginScenePreview {
-                        settings: appearanceDialog.values
+                        settings: Object.assign({}, appearanceDialog.values, {
+                            background: store.fileUrl(appearanceDialog.values.background || "")
+                        })
                         showPlayback: editorTabs.currentIndex === 1
                     }
                 }
@@ -1345,7 +1443,8 @@ Kirigami.ApplicationWindow {
                                             Image {
                                                 anchors.fill: parent
                                                 visible: opt.value !== ""
-                                                source: opt.value !== "" ? "file://" + opt.value : ""
+                                                source: store.fileUrl(opt.value || "")
+                                                cache: false
                                                 sourceSize.width: 240
                                                 fillMode: Image.PreserveAspectCrop
                                                 asynchronous: true
@@ -1482,7 +1581,7 @@ Kirigami.ApplicationWindow {
             title: "Choose a picture"
             nameFilters: ["Pictures (*.jpg *.jpeg *.png *.webp)"]
             currentFolder: store.picturesDir
-            onAccepted: appearanceDialog.set(key, decodeURIComponent(selectedFile.toString().replace("file://", "")))
+            onAccepted: appearanceDialog.set(key, store.localPath(selectedFile))
         }
         Dialogs.ColorDialog {
             id: lookColorPicker

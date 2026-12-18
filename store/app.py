@@ -25,7 +25,7 @@ class Store(QObject):
     jobFinished = pyqtSignal(str, bool)
     scriptLoaded = pyqtSignal(str, str)
 
-    _itemsReady = pyqtSignal(list)
+    _itemsReady = pyqtSignal(list, dict)
     _loadFailed = pyqtSignal(str)
     _jobDone = pyqtSignal(str, bool, str)
     _githubReady = pyqtSignal(dict)
@@ -36,6 +36,7 @@ class Store(QObject):
     def __init__(self) -> None:
         super().__init__()
         self._items: list = []
+        self._desktop = {}
         self._loading = False
         self._job = ""
         self._github: dict = {"ready": False, "login": "", "mode": "", "message": "Checking GitHub…"}
@@ -52,6 +53,18 @@ class Store(QObject):
     @pyqtProperty("QVariantList", notify=itemsChanged)
     def items(self) -> list:
         return self._items
+
+    @pyqtProperty("QVariantMap", notify=itemsChanged)
+    def desktop(self) -> dict:
+        return self._desktop
+
+    @pyqtSlot(str, result=str)
+    def fileUrl(self, path: str) -> str:
+        return QUrl.fromLocalFile(path).toString() if path else ""
+
+    @pyqtSlot(QUrl, result=str)
+    def localPath(self, url: QUrl) -> str:
+        return url.toLocalFile()
 
     @pyqtProperty(bool, notify=stateChanged)
     def loading(self) -> bool:
@@ -131,14 +144,15 @@ class Store(QObject):
 
         def work() -> None:
             try:
-                self._itemsReady.emit(backend.catalog())
+                self._itemsReady.emit(backend.catalog(), backend.desktop_status())
             except Exception as e:  # network, git...
                 self._loadFailed.emit(str(e))
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _onItems(self, items: list) -> None:
+    def _onItems(self, items: list, desktop: dict) -> None:
         self._items = items
+        self._desktop = desktop
         self._loading = False
         self.itemsChanged.emit()
         self.stateChanged.emit()
@@ -177,6 +191,18 @@ class Store(QObject):
     @pyqtSlot(str)
     def install(self, item_id: str) -> None:
         self._start(item_id, lambda log: backend.install(item_id, log, gui=True))
+
+    @pyqtSlot(str, "QStringList", bool, result="QVariantMap")
+    def themePlan(self, item_id: str, selected: list, defaults: bool) -> dict:
+        try:
+            return backend.theme_plan(self._items, item_id, self.hardware, None if defaults else selected)
+        except backend.StoreError as exc:
+            return {"rows": [], "optional": [], "pending": [], "problems": [str(exc)], "packages": []}
+
+    @pyqtSlot(str, "QStringList", "QVariantMap", str)
+    def installTheme(self, item_id: str, optional: list, settings: dict, token: str) -> None:
+        self._start(item_id, lambda log: backend.install(item_id, log, gui=True, optional=optional,
+                                                         settings=settings, token=token))
 
     @pyqtSlot(str)
     def forceInstall(self, item_id: str) -> None:

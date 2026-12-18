@@ -8,6 +8,9 @@ if [[ "${1:-}" == --restore ]]; then
     [[ "$theme" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || exit 1
 else
     variant=dark
+    if [[ $(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage) == org.achref.cleanlight.desktop ]]; then
+        variant=light
+    fi
     if [[ -n "${1:-}" ]]; then
         variant=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("variant", "dark"))' "$1")
     fi
@@ -23,4 +26,10 @@ else
     fi
 fi
 
+style=$(kreadconfig6 --file plasmarc --group Theme --key name)
 plasma-apply-lookandfeel --keep-auto --apply "$theme"
+# Both variants leave the panel style alone, including during KDE's automatic
+# day/night switch. The standalone item still supplies its Darkly default.
+if [[ "$theme" == org.achref.clean* && "$style" != org.achref.cleanshell && "$style" != darkly ]]; then
+    plasma-apply-desktoptheme darkly
+fi

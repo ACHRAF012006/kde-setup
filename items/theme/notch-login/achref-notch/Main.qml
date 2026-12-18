@@ -213,7 +213,7 @@ Rectangle {
     Image {
         id: bg
         anchors.fill: parent
-        source: root.cfg("background", root.previewSettings ? "" : "background.jpg")
+        source: root.cfg("background", "")
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         visible: false

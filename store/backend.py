@@ -20,9 +20,11 @@ import tarfile
 import tempfile
 import threading
 import time
-from configparser import ConfigParser
+from configparser import ConfigParser, Error as ConfigError
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Callable
+from urllib.parse import unquote
 
 DEFAULT_REPO = "ACHRAF012006/kde-setup"
 
@@ -30,7 +32,7 @@ CATEGORIES = {
     "app": ("Apps", "applications-all"),
     "ks": ("KWin Scripts", "preferences-system-windows-actions"),
     "fx": ("Effects", "preferences-desktop-effects"),
-    "theme": ("Themes", "preferences-desktop-theme-global"),
+    "theme": ("Styles", "preferences-desktop-theme-global"),
     "widget": ("Widgets", "plasma"),
     "wall": ("Wallpapers", "preferences-desktop-wallpaper"),
     "setup": ("Setups", "preferences-desktop"),
@@ -94,13 +96,13 @@ def _git(*args: str, cwd: Path | None = None, check: bool = True, log: Log | Non
 
 def _run(cmd: list[str], log: Log, cwd: Path | None = None, env: dict | None = None) -> None:
     log("$ " + " ".join(cmd))
-    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, bufsize=1)
-    assert proc.stdout
-    for line in proc.stdout:
-        log(line.rstrip("\n"))
-    if proc.wait() != 0:
-        raise StoreError(f"Command failed ({proc.returncode}): {' '.join(cmd)}")
+    with subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, bufsize=1) as proc:
+        assert proc.stdout
+        for line in proc.stdout:
+            log(line.rstrip("\n"))
+        if proc.wait() != 0:
+            raise StoreError(f"Command failed ({proc.returncode}): {' '.join(cmd)}")
 
 
 # ------------------------------------------------------------------ state
@@ -180,16 +182,35 @@ def _sync_mirror() -> None:
         MIRROR.parent.mkdir(parents=True, exist_ok=True)
         shutil.rmtree(MIRROR, ignore_errors=True)
         _git("init", "--quiet", "--bare", str(MIRROR))
+    if _main_ref() != "main":
+        # Snapshot the checkout, including new items. The working index, HEAD
+        # and object database of the developer's repository are never written.
+        with tempfile.TemporaryDirectory(dir=CACHE_DIR) as tmp:
+            env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
+            def snapshot(*args):
+                result = subprocess.run(["git", "--git-dir", str(MIRROR), "--work-tree", LOCAL_REPO, *args],
+                                        env=env, cwd=LOCAL_REPO, capture_output=True, text=True)
+                if result.returncode:
+                    raise StoreError(f"Cannot preview local files: {result.stderr.strip()}")
+                return result.stdout.strip()
+            snapshot("add", "-A", "--", "items")
+            snapshot("update-ref", _main_ref(), snapshot("write-tree"))
+        if not (Path(LOCAL_REPO) / ".git").exists():
+            return
     _git("--git-dir", str(MIRROR), "fetch", "--quiet", "--prune", "--depth", "1", LOCAL_REPO or repo_url(),
-         "+refs/heads/main:refs/heads/main", "+refs/heads/user/*:refs/heads/user/*", timeout=6)
+         "+refs/heads/main:refs/heads/main", "+refs/heads/user/*:refs/heads/user/*", timeout=15)
+
+
+def _main_ref() -> str:
+    return "refs/setup-store/preview" if LOCAL_REPO and (Path(LOCAL_REPO) / "items").is_dir() else "main"
 
 
 def _refs() -> list[tuple[str, str]]:
     """[(ref, source)]: source is "" for main, the login for user/<login>."""
     out = _git("--git-dir", str(MIRROR), "for-each-ref", "--format=%(refname:short)", "refs/heads")
-    refs = []
+    refs = [(_main_ref(), "")] if _main_ref() != "main" else []
     for ref in out.split():
-        if ref == "main":
+        if ref == "main" and _main_ref() == "main":
             refs.append((ref, ""))
         elif ref.startswith("user/"):
             refs.append((ref, ref.split("/", 1)[1]))
@@ -205,7 +226,7 @@ def _parse_id(item_id: str) -> tuple[str, str]:
     if item_id.startswith("@"):
         login, path = item_id[1:].split("/", 1)
         return f"user/{login}", path
-    return "main", item_id
+    return _main_ref(), item_id
 
 
 def _extract_asset(ref: str, path: str, tree: str) -> str | None:
@@ -269,16 +290,21 @@ def _layout_previews(manifest: dict) -> list[dict]:
     return result
 
 
-def catalog() -> list[dict]:
+def catalog(*, refresh: bool = True) -> list[dict]:
     offline = False
     try:
-        sync_mirror()
+        if refresh:
+            sync_mirror()
     except (StoreError, subprocess.TimeoutExpired):
+        if LOCAL_REPO:
+            raise
         offline = True
     state = load_state()
     items, seen = [], set()
     for ref, source in _refs():
+        ref = _git("--git-dir", str(MIRROR), "rev-parse", "--verify", ref).strip()
         listing = _git("--git-dir", str(MIRROR), "ls-tree", "-r", "--name-only", ref, "items/", check=False)
+        files = set(listing.splitlines())
         for f in listing.splitlines():
             parts = f.split("/")
             if len(parts) != 4 or parts[3] != "store.json":
@@ -297,11 +323,20 @@ def catalog() -> list[dict]:
             previews = _preview_images(ref, path, tree, m)
             layouts = _layout_previews(m)
             inst = state.get(iid)
+            pack = m.get("kind") == "theme-pack"
             seen.add(iid)
             items.append({
                 "id": iid,
                 "path": path,
                 "source": source,
+                "tree": tree,
+                "kind": "theme-pack" if pack else "component",
+                "hasInstaller": f"items/{path}/install.sh" in files,
+                "optional": [_item_id(source, r) for r in m.get("optional", [])] if pack else [],
+                "recommended": [_item_id(source, r) for r in m.get("recommended", [])] if pack else [],
+                "notices": {_item_id(source, k): v for k, v in m.get("notices", {}).items()} if pack else {},
+                "chosen": (inst or {}).get("optional", []),
+                "installedVersion": (inst or {}).get("version", ""),
                 "name": m.get("name") or parts[2].replace("-", " ").title(),
                 "description": m.get("description", ""),
                 "icon": icon,
@@ -320,7 +355,7 @@ def catalog() -> list[dict]:
                 "pacman": list(m.get("packages", {}).get("pacman", [])),
                 "aur": list(m.get("packages", {}).get("aur", [])),
                 "category": parts[1] if parts[1] in CATEGORIES else "other",
-                "categoryLabel": label,
+                "categoryLabel": "Complete theme" if pack else label,
                 "community": bool(source),
                 "installed": inst is not None,
                 # installs from the old one-branch-per-item store have no tree id: treat as current
@@ -333,7 +368,8 @@ def catalog() -> list[dict]:
             label, cat_icon = category_of(cat)
             items.append({
                 "id": iid, "path": path, "source": ref.removeprefix("user/") if iid.startswith("@") else "",
-                "removed": True, "name": inst.get("name", iid),
+                "removed": True, "name": inst.get("name", iid), "kind": inst.get("kind", "component"),
+                "installedVersion": inst.get("version", ""),
                 "description": ("Installed locally. Catalog unavailable." if offline else "This item was removed from the store."),
                 "icon": cat_icon,
                 "screenshot": "", "previews": [], "layoutPreviews": [], "version": inst.get("version", ""), "author": "", "license": "",
@@ -341,6 +377,16 @@ def catalog() -> list[dict]:
                 "category": cat if cat in CATEGORIES else "other", "categoryLabel": label,
                 "community": iid.startswith("@"), "installed": True, "updateAvailable": False,
             })
+    by_id = {item["id"]: item for item in items}
+    for item in items:
+        item["themes"] = [record.get("name", key) for key, record in state.items()
+                          if record.get("kind") == "theme-pack"
+                          and item["id"] in record.get("components", [])]
+        if item["kind"] == "theme-pack" and not item.get("removed"):
+            members = [by_id[key] for key in item["requires"] + item["optional"] if key in by_id]
+            if not item["screenshot"]:
+                item["previews"] = [m["previews"][0] for m in members if m["previews"]]
+                item["screenshot"] = item["previews"][0]["url"] if item["previews"] else ""
     return items
 
 
@@ -390,6 +436,123 @@ def fits(item: dict, hw: dict) -> bool:
 
 
 # ------------------------------------------------------------------ install
+def theme_plan(items: list[dict], theme_id: str, hw: dict, optional: list[str] | None = None) -> dict:
+    """Compute the review and execution order from the same catalog snapshot."""
+    by_id = {item["id"]: item for item in items if not item.get("removed")}
+    pack = by_id.get(theme_id)
+    if not pack or pack.get("kind") != "theme-pack":
+        raise StoreError(f"{theme_id} is not an available theme")
+    required, extras = pack["requires"], pack["optional"]
+    if not required or len(set(required + extras)) != len(required + extras):
+        raise StoreError("A theme needs distinct required and optional items.")
+    if not set(pack["recommended"]) <= set(extras):
+        raise StoreError("Recommended items must be optional members of the theme.")
+    if optional is None:
+        optional = pack["chosen"] if pack["installed"] else pack["recommended"]
+        optional = [key for key in extras if key in optional and fits(by_id.get(key, {}), hw)]
+    if not set(optional) <= set(extras):
+        raise StoreError("Choose optional components from this theme only.")
+    selected = [key for key in extras if key in optional]
+    ordered, visiting, locked = [], [], set()
+
+    def visit(key, dependency=True):
+        if key in visiting or key == theme_id:
+            raise StoreError("Circular dependency: " + " → ".join([theme_id, *visiting, key]))
+        item = by_id.get(key)
+        if not item:
+            raise StoreError(f"Missing component: {key}")
+        if item["source"] != pack["source"] or item["kind"] == "theme-pack":
+            raise StoreError(f"Expected a component from the same catalog: {key}")
+        if dependency:
+            locked.add(key)
+        if key in ordered:
+            return
+        visiting.append(key)
+        for dep in item["requires"]:
+            visit(dep)
+        visiting.pop()
+        ordered.append(key)
+
+    for key in required:
+        visit(key)
+    for key in selected:
+        visit(key, False)
+
+    rows, pending, packages, problems = [], [], [], []
+    if not pack["hasInstaller"]:
+        problems.append(f"{theme_id} has no install.sh")
+    for key in dict.fromkeys([*required, *ordered, *extras]):
+        item = by_id.get(key)
+        if not item or item["kind"] != "component" or item["source"] != pack["source"]:
+            raise StoreError(f"Missing component: {key}")
+        active = key in ordered
+        reason = ", ".join(HARDWARE[h] for h in item["hardware"] if not hw.get(h, True))
+        if not item["hasInstaller"]:
+            reason = "Missing install script"
+        if active and reason:
+            problems.append(f"{item['name']} · {reason}")
+        if active and (not item["installed"] or item["updateAvailable"]):
+            pending.append(key)
+            packages.extend(item["pacman"] + [p + " (AUR)" for p in item["aur"]])
+        rows.append({
+            "id": key, "name": item["name"], "icon": item["icon"], "version": item["version"],
+            "installed": item["installed"], "installedVersion": item["installedVersion"],
+            "updateAvailable": item["updateAvailable"], "required": key in locked, "selected": active,
+            "reason": reason, "notice": pack["notices"].get(key, ""),
+        })
+    # Reject a stale review, including changes to the scripts behind the same version.
+    signature = [(key, by_id[key]["tree"], by_id[key]["installed"], by_id[key]["updateAvailable"])
+                 for key in [*ordered, theme_id]]
+    return {"rows": rows, "order": ordered, "optional": selected,
+            "required": [key for key in ordered if key in locked],
+            "pending": [key for key in ordered if key in pending],
+            "packages": sorted(set(packages)), "problems": problems,
+            "token": hashlib.sha256(json.dumps(signature).encode()).hexdigest()}
+
+
+@contextmanager
+def _batch(log: Log):
+    """Collect tray host requests, including when a later component fails."""
+    with tempfile.TemporaryDirectory(prefix="setup-store-batch-") as batch:
+        request = Path(batch) / "restart-plasma"
+        complete = False
+        try:
+            yield request
+            complete = True
+        finally:
+            if request.exists():
+                log("── Reloading Plasma once for the tray changes")
+                try:
+                    _run(["systemctl", "--user", "restart", "plasma-plasmashell.service"], log)
+                except StoreError as error:
+                    log(f"!! Plasma reload failed: {error}. Log out and back in to finish.")
+                    if complete:
+                        raise StoreError("Items installed, but Plasma could not reload. Log out and back in.") from error
+
+
+def _install_theme(item_id, tree, log, gui, seen, hw, restart, optional, token, settings):
+    items = catalog(refresh=False)
+    plan = theme_plan(items, item_id, hw, optional)
+    trees = {entry["id"]: entry.get("tree") for entry in items}
+    if trees[item_id] != tree or (token and token != plan["token"]):
+        raise StoreError("The theme changed after review. Refresh and review it again.")
+    if plan["problems"]:
+        raise StoreError("\n".join(plan["problems"]))
+    # Validate session and local image choices before touching any component.
+    src = _item_cache(item_id)
+    if (src / "check.sh").is_file():
+        _run(["bash", str(src / "check.sh")], log, cwd=src,
+             env={**os.environ, "STORE_THEME_OPTIONS": json.dumps(settings or {})})
+    for key in plan["order"]:
+        if key not in plan["pending"]:
+            log(f"✓ Keeping {key}")
+            continue
+        install(key, log, gui, seen, _hw=hw, _restart_request=restart,
+                _theme=item_id, _tree=trees[key])
+    return {"kind": "theme-pack", "components": plan["order"], "optional": plan["optional"],
+            "required": plan["required"]}
+
+
 def _missing(pkgs: list[str]) -> list[str]:
     return [p for p in pkgs if subprocess.run(["pacman", "-Q", p], capture_output=True).returncode != 0]
 
@@ -418,17 +581,17 @@ def _item_cache(item_id: str) -> Path:
     return CACHE_DIR / "items" / item_id.replace("@", "_").replace("/", "__")
 
 
-def _export(item_id: str) -> tuple[Path, str]:
+def _export(item_id: str, tree: str | None = None) -> tuple[Path, str]:
     """Extract an item folder from the mirror. -> (folder, tree id)"""
     ref, path = _parse_id(item_id)
-    tree = _git("--git-dir", str(MIRROR), "rev-parse", f"{ref}:items/{path}", check=False).strip()
+    tree = tree or _git("--git-dir", str(MIRROR), "rev-parse", "--verify", f"{ref}:items/{path}", check=False).strip()
     if not tree:
         raise StoreError(f"{item_id} is not in the store")
     dest = _item_cache(item_id)
     shutil.rmtree(dest, ignore_errors=True)
     dest.mkdir(parents=True)
     with tempfile.TemporaryFile() as tmp:
-        subprocess.run(["git", "--git-dir", str(MIRROR), "archive", f"{ref}:items/{path}"], stdout=tmp, check=True)
+        subprocess.run(["git", "--git-dir", str(MIRROR), "archive", tree], stdout=tmp, check=True)
         tmp.seek(0)
         with tarfile.open(fileobj=tmp) as tar:
             tar.extractall(dest, filter="data")
@@ -436,7 +599,9 @@ def _export(item_id: str) -> tuple[Path, str]:
 
 
 def install(item_id: str, log: Log, gui: bool = False, _seen: set | None = None, *, force: bool = False,
-            _hw: dict | None = None, _restart_request: Path | None = None) -> None:
+            optional: list[str] | None = None, settings: dict | None = None, token: str = "",
+            _hw: dict | None = None, _restart_request: Path | None = None,
+            _theme: str = "", _tree: str | None = None) -> None:
     """Install (or update) an item and, first, everything it requires."""
     top = _seen is None
     seen = set() if top else _seen
@@ -447,7 +612,7 @@ def install(item_id: str, log: Log, gui: bool = False, _seen: set | None = None,
     if top:
         sync_mirror()
 
-    src, tree = _export(item_id)
+    src, tree = _export(item_id, _tree)
     m = json.loads((src / "store.json").read_text()) if (src / "store.json").exists() else {}
     source = item_id[1:].split("/", 1)[0] if item_id.startswith("@") else ""
 
@@ -456,13 +621,24 @@ def install(item_id: str, log: Log, gui: bool = False, _seen: set | None = None,
         raise StoreError(f"{item_id} is unsupported on this system: {', '.join(missing)}")
     seen.add(item_id)
     try:
-        _install_export(item_id, src, tree, m, source, seen, _hw, log, gui, _restart_request)
+        is_theme = m.get("kind") == "theme-pack"
+        if (optional is not None or settings or token) and not is_theme:
+            raise StoreError(f"{item_id} is not a complete theme.")
+        with (_batch(log) if is_theme and not _restart_request else nullcontext(_restart_request)) as restart:
+            record = {}
+            if is_theme:
+                if item_id == "theme/clean-desktop" and not settings and "wall/amy-dark-light" in load_state():
+                    settings = {"desktop": ""}
+                record = _install_theme(item_id, tree, log, gui, seen, _hw, restart, optional, token, settings)
+            _install_export(item_id, src, tree, m, source, seen, _hw, log, gui, restart,
+                            _theme, settings, record)
     except Exception:
         seen.discard(item_id)
         raise
 
 
-def _install_export(item_id, src, tree, m, source, seen, hw, log, gui, restart_request):
+def _install_export(item_id, src, tree, m, source, seen, hw, log, gui, restart_request,
+                    theme, settings, record):
     for dep in m.get("requires", []):
         dep_id = _item_id(source, dep)
         if dep_id not in load_state():
@@ -476,6 +652,13 @@ def _install_export(item_id, src, tree, m, source, seen, hw, log, gui, restart_r
         raise StoreError(f"{item_id} has no install.sh")
     log(f"── Installing {m.get('name', item_id)}")
     env = {**os.environ, "STORE_ITEM_DIR": str(src)}
+    previous_record = load_state().get(item_id)
+    if previous_record is not None and (record or previous_record.get("tree") != tree):
+        env["STORE_UPDATING"] = "1"
+    if theme:
+        env["STORE_THEME_PACK"] = theme
+    if record:
+        env["STORE_THEME_OPTIONS"] = json.dumps(settings or {})
     if restart_request is not None:
         env["STORE_PLASMA_RESTART_REQUEST"] = str(restart_request)
     custom = _custom_file(item_id)
@@ -492,7 +675,7 @@ def _install_export(item_id, src, tree, m, source, seen, hw, log, gui, restart_r
             previous = (pair - {item_id}).pop()
             if state.pop(previous, None) is not None:
                 log(f"Switched {m['name']} from {previous} to {item_id}")
-    state[item_id] = {"tree": tree, "name": m.get("name", item_id), "version": str(m.get("version", "")),
+    state[item_id] = {**record, "tree": tree, "name": m.get("name", item_id), "version": str(m.get("version", "")),
                       "installed": int(time.time())}
     save_state(state)
     log(f"✓ {m.get('name', item_id)} installed")
@@ -511,9 +694,16 @@ def _custom_file(item_id: str) -> Path:
 def custom_values(item_id: str) -> dict:
     """The saved choices for an item ({} when none)."""
     try:
-        return json.loads(_custom_file(item_id).read_text())
+        values = json.loads(_custom_file(item_id).read_text())
     except (OSError, ValueError):
-        return {}
+        values = {}
+    if item_id == "theme/notch-login":
+        # The previous installer could snapshot the desktop without recording
+        # a path. Show the existing private copy, even if the original moved.
+        picture = HOME / ".local/share/plasma/shells/org.achref.notchlock/contents/lockscreen/background.jpg"
+        if picture.is_file():
+            values["background"] = str(picture)
+    return values
 
 
 def apply_custom(item_id: str, values: dict, log: Log) -> None:
@@ -547,8 +737,7 @@ def install_all(item_ids: list[str], log: Log, gui: bool = False) -> None:
     seen: set = set()
     failed: list[str] = []
     hw = detect_hardware()
-    with tempfile.TemporaryDirectory(prefix="setup-store-batch-") as batch:
-        restart_request = Path(batch) / "restart-plasma"
+    with _batch(log) as restart_request:
         for n, item_id in enumerate(item_ids, 1):
             log(f"━━ [{n}/{len(item_ids)}] {item_id}")
             try:
@@ -556,15 +745,6 @@ def install_all(item_ids: list[str], log: Log, gui: bool = False) -> None:
             except Exception as e:
                 log(f"✗ {item_id}: {e}")
                 failed.append(item_id)
-        if restart_request.exists():
-            log("── Reloading Plasma once for the tray changes")
-            try:
-                _run(["systemctl", "--user", "restart", "plasma-plasmashell.service"], log)
-            except StoreError as error:
-                log(f"!! Plasma reload failed: {error}")
-                if not failed:
-                    raise StoreError("The items installed, but Plasma could not reload.") from error
-
     if failed:
         raise StoreError(f"{len(failed)} of {len(item_ids)} failed: {', '.join(failed)}")
     log(f"✓ All {len(item_ids)} done")
@@ -591,6 +771,13 @@ def uninstall(item_id: str, log: Log) -> None:
     state = load_state()
     if item_id not in state:
         raise StoreError(f"{item_id} is not installed")
+    for record in state.values():
+        if record.get("kind") != "theme-pack" or item_id not in record["components"]:
+            continue
+        if item_id not in record["optional"] or item_id in record.get("required", []):
+            raise StoreError(f"{record['name']} needs {item_id}. Remove the theme first. Its other components will stay installed.")
+        record["optional"].remove(item_id)
+        record["components"].remove(item_id)
     src: Path | None = _item_cache(item_id)
     if not (src / "store.json").exists():
         try:
@@ -659,17 +846,52 @@ def _plugin_id(folder: Path) -> str:
 
 def current_wallpapers() -> list[Path]:
     """The wallpaper of each desktop/screen, in order, without duplicates."""
-    cfg = HOME / ".config/plasma-org.kde.plasma.desktop-appletsrc"
+    cfg = CONFIG_FILE.parent / "plasma-org.kde.plasma.desktop-appletsrc"
     out: list[Path] = []
     try:
         for line in cfg.read_text().splitlines():
             if line.startswith("Image="):
-                p = Path(line[6:].removeprefix("file://").rstrip("/"))
-                if p.exists() and p not in out:
+                p = Path(unquote(line[6:].removeprefix("file://")))
+                if p.is_absolute() and p.exists() and p not in out:
                     out.append(p)
     except OSError:
         pass
     return out
+
+
+def desktop_status() -> dict:
+    """Read current Plasma settings rather than reusing a stale Store choice."""
+    prefs = ConfigParser(interpolation=None, strict=False)
+    try:
+        prefs.read([CONFIG_FILE.parent / "kdedefaults/kdeglobals", CONFIG_FILE.parent / "kdeglobals"])
+    except (ConfigError, UnicodeError):
+        # A non-INI KConfig extension must not prevent loading the catalog.
+        prefs.clear()
+    scheme = prefs.get("General", "ColorScheme", fallback="")
+    current = prefs.get("KDE", "LookAndFeelPackage", fallback="")
+    dark = "dark" in (scheme or current).lower()
+    paths = current_wallpapers()
+    if os.environ.get("DBUS_SESSION_BUS_ADDRESS") and shutil.which("qdbus6"):
+        # Plasma may not have flushed the containment file immediately after Apply.
+        try:
+            result = subprocess.run([
+                "qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript",
+                'var d = desktops().find(d => d.screen === 0); if (d && d.wallpaperPlugin === "org.kde.image") {'
+                'd.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; print(d.readConfig("Image", "")); }'
+            ], capture_output=True, text=True, timeout=2)
+            if result.returncode == 0:
+                paths = [Path(unquote(result.stdout.strip().removeprefix("file://")))]
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    picture = paths[0] if paths and paths[0].is_absolute() else None
+    if picture and picture.is_dir():
+        contents = picture / "contents"
+        images = contents / ("images_dark" if dark and (contents / "images_dark").is_dir() else "images")
+        picture = next((p for p in sorted(images.glob("*")) if p.is_file()), None)
+    return {"desktop": picture.as_uri() if picture and picture.is_file() else "",
+            "automatic": prefs.get("General", "accentColorFromWallpaper", fallback="false") == "true",
+            "dark": dark, "clean": current in ("org.achref.cleandark.desktop", "org.achref.cleanlight.desktop"),
+            "login": custom_values("theme/notch-login").get("background", "")}
 
 
 def local_sources(kind: str) -> list[dict]:

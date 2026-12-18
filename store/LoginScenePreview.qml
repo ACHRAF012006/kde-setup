@@ -7,10 +7,7 @@ ColumnLayout {
     id: preview
     required property var settings
     property bool showPlayback: false
-    readonly property var themeSettings: Object.assign({}, settings, {
-        background: typeof settings.background === "string" && settings.background.startsWith("/")
-            ? "file://" + settings.background : ""
-    })
+    readonly property var scene: screen.item
     spacing: Kirigami.Units.smallSpacing
 
     Rectangle {
@@ -29,7 +26,7 @@ ColumnLayout {
             scale: frame.width / width
             enabled: false
             Component.onCompleted: setSource(Qt.resolvedUrl("../items/theme/notch-login/achref-notch/Main.qml"),
-                { previewSettings: Qt.binding(() => preview.themeSettings) })
+                { previewSettings: Qt.binding(() => preview.settings) })
         }
 
         QQC2.Label {
@@ -51,7 +48,7 @@ ColumnLayout {
             enabled: screen.status === Loader.Ready
             text: "Play animation"
             icon.name: "media-playback-start"
-            onClicked: screen.item.playPreview()
+            onClicked: preview.scene.playPreview()
         }
     }
 }

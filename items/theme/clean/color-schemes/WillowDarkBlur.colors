@@ -106,6 +106,7 @@ ForegroundPositive=39,174,96
 ForegroundVisited=155,89,182
 
 [General]
+TintFactor=0.065
 ColorScheme=BreezeDark
 Name=Willow Dark Blur
 shadeSortColumn=true

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs as root (through pkexec) from install.sh.
-#   root-setup.sh <theme dir> <wallpaper or ""> <user> <avatar or ""> <cursor theme or ""> [Appearance choices .json]
+#   root-setup.sh <theme dir> <user> <avatar or ""> <cursor theme or ""> [prepared choices .json]
 set -euo pipefail
-src="$1" wall="$2" user="$3" face="$4" cursor="$5" custom="${6:-}"
+src="$1" user="$2" face="$3" cursor="$4" custom="${5:-}"
 theme=/usr/share/sddm/themes/achref-notch
 
 config=/etc/sddm.conf.d/10-achref-notch.conf
@@ -23,11 +23,9 @@ trap 'rm -rf -- "$stage"' EXIT
 cp -r "$src"/. "$stage/"
 if [[ -d "$theme" ]]; then
     python3 "$(dirname "$0")/appearance.py" --carry login "$theme" "$stage"
-elif [[ -n "$wall" && -f "$wall" ]]; then
-    cp "$wall" "$stage/background.jpg"
 fi
 if [[ -n "$custom" && -f "$custom" ]]; then
-    bash "$(dirname "$0")/apply-look.sh" "$custom" login "$stage" "$wall"
+    bash "$(dirname "$0")/apply-look.sh" "$custom" login "$stage"
 fi
 if $managed && grep -qsx 'fingerprint=true' "$theme/theme.conf"; then
     sed -i 's/^fingerprint=.*/fingerprint=true/' "$stage/theme.conf"

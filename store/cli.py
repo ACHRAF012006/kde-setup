@@ -3,6 +3,9 @@
   setup-store                        open the app
   setup-store list                   everything in the store (✓ installed, ↑ update available)
   setup-store install <id>...        install items (and what they need), e.g. ks/winsnap
+  setup-store review <theme>         preview a theme's components, updates and packages
+  setup-store install <theme> --core install just the required theme components
+  setup-store install <theme> --with <id>...   choose specific optional components
   setup-store install --all          install everything not installed yet, update the rest
                                      (skips what this PC can't use: no Wi-Fi, not a laptop…)
   setup-store remove <id>...         uninstall items
@@ -24,6 +27,31 @@ import sys
 from . import backend
 
 
+def _review(args: list[str], install: bool) -> None:
+    theme = args[0]
+    if len(args) == 1:
+        optional = None
+    elif args[1:] == ["--core"]:
+        optional = []
+    elif len(args) > 2 and args[1] == "--with":
+        optional = args[2:]
+    else:
+        raise backend.StoreError("Choose --core or --with followed by optional component IDs.")
+    plan = backend.theme_plan(backend.catalog(), theme, backend.detect_hardware(), optional)
+    for row in plan["rows"]:
+        action = "update" if row["updateAvailable"] else "keep" if row["installed"] else "install"
+        print(f"  {action if row['selected'] else 'skip':7} {row['id']:<32} "
+              + (row["reason"] or ("required" if row["required"] else "optional")))
+        if row["notice"] and row["id"] in plan["pending"]:
+            print(" " * 10 + row["notice"])
+    if plan["packages"]:
+        print("Package requirements:", ", ".join(plan["packages"]))
+    if plan["problems"]:
+        raise backend.StoreError("\n".join(plan["problems"]))
+    if install:
+        backend.install(theme, print, optional=plan["optional"], token=plan["token"])
+
+
 def main(argv: list[str]) -> int:
     cmd, args = (argv[0], argv[1:]) if argv else ("help", [])
     try:
@@ -34,9 +62,12 @@ def main(argv: list[str]) -> int:
                 for i in (i for i in items if i["categoryLabel"] == cat):
                     mark = "↑" if i["updateAvailable"] else ("✓" if i["installed"] else " ")
                     print(f"  {mark} {i['id']:<28} {i['name']}  {i['version']}")
+        elif args and (cmd == "review" or (cmd == "install" and len(args) > 1 and args[1].startswith("--"))):
+            _review(args, cmd == "install")
         elif cmd == "install" and args == ["--all"]:
             hw = backend.detect_hardware()
-            pending = [i for i in backend.catalog() if not i["installed"] or i["updateAvailable"]]
+            pending = [i for i in backend.catalog() if i["kind"] != "theme-pack"
+                       and (not i["installed"] or i["updateAvailable"])]
             for i in pending:
                 if not backend.fits(i, hw):
                     print(f"  skipping {i['id']}: " + ", ".join(backend.HARDWARE[h] for h in i["hardware"] if not hw.get(h)).lower())

@@ -2,10 +2,6 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# your desktop wallpaper becomes the login background
-wall=""
-wall="$(bash desktop-wallpaper.sh)"
-
 face=""
 for f in "$HOME/.face.icon" "$HOME/.face"; do [[ -f "$f" ]] && { face="$f"; break; }; done
 cursor=$(kreadconfig6 --file kcminputrc --group Mouse --key cursorTheme 2>/dev/null || true)
@@ -15,26 +11,29 @@ lockdir="$HOME/.local/share/plasma/shells/org.achref.notchlock"
 lock_parent="$(dirname "$lockdir")"
 mkdir -p "$lock_parent"
 stage="$(mktemp -d "$lock_parent/.notchlock.XXXXXX")"
-trap 'rm -rf -- "$stage"' EXIT
+prefs="$(mktemp -d)"
+trap 'rm -rf -- "$stage" "$prefs"' EXIT
 staged_lock="$stage/contents/lockscreen"
 cp -r lockscreen/. "$stage/"
 cp achref-notch/Main.qml "$staged_lock/Main.qml"
 fp=false; command -v fprintd-verify >/dev/null 2>&1 && fp=true
 sed -i "s/@FINGERPRINT@/$fp/" "$staged_lock/LockScreen.qml"
+upgrade=()
 if [[ -d "$lockdir" ]]; then
     python3 appearance.py --carry lock "$lockdir/contents/lockscreen" "$staged_lock"
-elif [[ -n "$wall" ]]; then
-    cp "$wall" "$staged_lock/background.jpg"
+    upgrade=(--upgrade)
 fi
 custom="${STORE_CUSTOM_FILE:-}"
 if [[ -n "$custom" && -f "$custom" ]]; then
-    bash apply-look.sh "$custom" lock "$staged_lock" "$wall"
+    python3 appearance.py --prepare "$custom" "$prefs" "${upgrade[@]}"
+    custom="$prefs/values.json"
+    bash apply-look.sh "$custom" lock "$staged_lock"
 fi
 
 echo "Installing the login screen (asks for your password)…"
 root=pkexec
 [[ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && root=sudo
-"$root" bash "$PWD/root-setup.sh" "$PWD/achref-notch" "$wall" "$USER" "$face" "$cursor" "$custom"
+"$root" bash "$PWD/root-setup.sh" "$PWD/achref-notch" "$USER" "$face" "$cursor" "$custom"
 
 dropin="$HOME/.config/systemd/user/plasma-kwin_wayland.service.d"
 backup_parent="${XDG_STATE_HOME:-$HOME/.local/state}/setup-store/notch-login"

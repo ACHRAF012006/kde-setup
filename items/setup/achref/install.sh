@@ -25,8 +25,11 @@ kw --file kwinrc --group Windows --key SnapOnlyWhenOverlapping true
 # Snap Layouts: maximize-button position for the Darkly decoration
 kw --file kwinrc --group Script-winsnap --key buttonWidth 24
 kw --file kwinrc --group Script-winsnap --key buttonOffset 5
-qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
-    'panels().forEach(function(p){ p.floating = true; p.height = 38; })' >/dev/null 2>&1 || true
+# In a complete theme, Panel Layout is a separate, reviewed choice.
+if [[ -z "${STORE_THEME_PACK:-}${STORE_UPDATING:-}" ]]; then
+    qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+        'panels().forEach(function(p){ p.floating = true; p.height = 38; })' >/dev/null 2>&1 || true
+fi
 qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
 echo "Done. Log out and back in so every app picks up the new look."
 echo "Want my exact panels too? Install \"achref's panels\"."

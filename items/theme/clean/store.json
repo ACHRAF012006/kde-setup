@@ -2,7 +2,7 @@
   "name": "Clean Theme",
   "description": "Matching dark and light themes: Willow Blur colours, Papirus icons, Capitaine cursors and the Darkly style. Plasma's light/dark switch flips between them.",
   "icon": "preferences-desktop-theme-global",
-  "version": "1.1",
+  "version": "1.2",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "packages": {

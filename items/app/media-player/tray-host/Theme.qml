@@ -19,11 +19,31 @@ Singleton {
         watchChanges: true
         onFileChanged: reload()
     }
+    // Plasma updates this file for wallpaper changes, including changes made
+    // outside the Store. Keep the user's manual panel color as a fallback.
+    FileView {
+        id: kde
+        path: theme.configHome + "/kdeglobals"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+    }
+    readonly property string wallpaperAccent: {
+        const general = (kde.text().split(/^\[General\]$/m)[1] || "").split(/^\[/m)[0]
+        if (!/^accentColorFromWallpaper=true$/m.test(general)) return ""
+        const match = /^AccentColor=(\d+),(\d+),(\d+)(?:,255)?$/m.exec(general)
+        if (!match) return ""
+        const rgb = match.slice(1).map(Number)
+        if (rgb.some(channel => channel > 255)) return ""
+        return "#" + rgb.map(channel => channel.toString(16).padStart(2, "0")).join("")
+    }
 
     readonly property real panelOpacity: typeof appearance.panelOpacity === "number"
         ? Math.max(0.76, Math.min(1, appearance.panelOpacity)) : 0.80
     readonly property bool reduceMotion: appearance.reduceMotion === true
-    readonly property color bg: Qt.rgba(25 / 255, 25 / 255, 25 / 255, panelOpacity)
+    readonly property color bg: wallpaperAccent
+        ? Qt.rgba(0.09 + accent.r * 0.045, 0.09 + accent.g * 0.045, 0.09 + accent.b * 0.045, panelOpacity)
+        : Qt.rgba(25 / 255, 25 / 255, 25 / 255, panelOpacity)
     // the closed notch: a bit darker than the taskbar (#191919) so it stands out, slightly see-through
     readonly property color island: Qt.rgba(12 / 255, 12 / 255, 12 / 255, 0.88)
     readonly property color card: Qt.rgba(1, 1, 1, 0.045)
@@ -32,8 +52,9 @@ Singleton {
     readonly property color text: "#ffffff"
     readonly property color subtext: "#a3adb8"
     readonly property color dim: "#707d8a"
-    readonly property color accent: typeof appearance.accent === "string" && /^#[0-9a-f]{6}$/i.test(appearance.accent)
-        ? appearance.accent : "#3daee9"
+    readonly property color accent: wallpaperAccent || (
+        typeof appearance.accent === "string" && /^#[0-9a-f]{6}$/i.test(appearance.accent)
+        ? appearance.accent : "#3daee9")
     readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, 0.18)
     readonly property color onAccent: luminance(accent) > 0.179 ? "#000000" : "#ffffff"
     // Retain the blue default and lift very dark custom accents for use on dark surfaces.

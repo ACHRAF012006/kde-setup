@@ -1,0 +1,62 @@
+{
+  "name": "Clean Desktop",
+  "kind": "theme-pack",
+  "description": "A coordinated Plasma desktop with soft Willow surfaces, rounded panels, Notch and matching tray controls. Follow the colors of your wallpaper in light or dark mode.",
+  "icon": "preferences-desktop-theme-global",
+  "version": "1.0",
+  "author": "achref",
+  "license": "GPL-3.0-or-later",
+  "previews": [
+    {"label": "Clean Dark", "path": "dark.webp"},
+    {"label": "Clean Light", "path": "light.webp"}
+  ],
+  "requires": [
+    "theme/clean",
+    "theme/clean-shell",
+    "wall/amy-dark-light",
+    "fx/aura-glow",
+    "fx/snap-transition",
+    "ks/winsnap",
+    "ks/kzones",
+    "setup/achref",
+    "app/dashboard"
+  ],
+  "optional": [
+    "app/focus-timer",
+    "app/sound-panel",
+    "app/network-panel",
+    "app/brightness",
+    "app/media-player",
+    "app/battery",
+    "app/bluetooth",
+    "widget/workspace-counter",
+    "fx/seamless-slide",
+    "ks/on-demand-desktops",
+    "setup/achref-panels",
+    "theme/notch-login",
+    "setup/terminal",
+    "app/trackpad-edges",
+    "widget/wifi-hotspot",
+    "app/fix-laptop-wifi-5ghz"
+  ],
+  "recommended": [
+    "app/focus-timer",
+    "app/sound-panel",
+    "app/network-panel",
+    "app/brightness",
+    "app/media-player",
+    "app/battery",
+    "app/bluetooth"
+  ],
+  "notices": {
+    "setup/achref": "Sets the font, blur and motion. Panel positions stay as they are.",
+    "app/dashboard": "Starts at login and replaces Plasma’s volume and brightness indicators.",
+    "ks/on-demand-desktops": "Changes desktop shortcuts and removes empty virtual desktops.",
+    "setup/achref-panels": "Changes panel geometry on connected displays. Existing widgets stay in place.",
+    "theme/notch-login": "Administrator approval required. Sets SDDM as the login manager and may enable fingerprint authentication. Uses its own background.",
+    "setup/terminal": "Changes Fish, Starship and Alacritty preferences.",
+    "app/trackpad-edges": "Starts a gesture service and can request access to the touchpad.",
+    "widget/wifi-hotspot": "Installs an AUR package for Wi-Fi sharing.",
+    "app/fix-laptop-wifi-5ghz": "Administrator approval required. Changes the Wi-Fi regulatory country. Only install with the correct country for your location."
+  }
+}

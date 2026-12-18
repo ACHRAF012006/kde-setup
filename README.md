@@ -1,6 +1,33 @@
 # Setup Store
 
-An app store for KDE Plasma 6 customizations: themes, KWin scripts, effects, widgets, wallpapers and complete setups. Install with one click, and publish your own from the app.
+Setup Store brings together complete desktops and individual customizations for KDE Plasma 6. Browse **Themes** to put together a desktop, or install an app, style, KWin script, effect, widget, wallpaper or setup on its own.
+
+## Clean Desktop
+
+| Clean Dark | Clean Light |
+| --- | --- |
+| ![Clean Dark with Dolphin, Notch and Clean Shell](items/theme/clean-desktop/dark.webp) | ![Clean Light with Dolphin, Notch and Clean Shell](items/theme/clean-desktop/light.webp) |
+
+Open **Themes → Clean Desktop** to explore the 25 components on `main`. The two screenshots show the theme running in an isolated Plasma 6.8.4 Wayland session. The Amy wallpaper by l4k1 and the screenshots featuring it are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+1. Select **Clean Dark** or **Clean Light**. Pick **Use Amy**, **Choose…** for a local picture, or **Keep current**. Choosing a new desktop picture applies it to all active displays. Keep the original file available.
+2. Leave **Match colors to desktop wallpaper** on for adaptive colors. Plasma extracts an accent from the main display and lightly tints Clean’s Willow surfaces. Notch and the six matching tray popups follow it. Changes in Plasma’s own wallpaper settings work with the Store closed. Turning this off restores the saved manual accent. The panel fallback is in **Customize → Notch → Appearance**.
+3. Choose **Core only**, **Recommended**, **All compatible**, or check individual extras. Open a component’s details with its arrow. **Review and install** shows what will change, what stays installed and which packages are required. Confirm with **Install complete theme**.
+4. After installation, use **Apply desktop** to change the picture, appearance or automatic colors without reinstalling components. Use **Review changes** to add or update components.
+
+| Selection | Included items |
+| --- | --- |
+| Core | Clean Theme, Clean Shell, Amy Wallpaper, Aura Glow, Snap Animation, Snap Layouts, KZones, Full Setup and Notch |
+| Recommended extras | Timer, Sound Mixer, Network, Brightness, Media Player, Battery and Bluetooth, subject to hardware support |
+| Other choices | Workspace Counter, Seamless Slide, On-demand Desktops, Panel Layout, Login & Lock Screen, Terminal, Trackpad Edge Gestures, Wi-Fi Hotspot and 5 GHz Wi-Fi Fix |
+
+The theme activates Clean Shell for panels and the task switcher. **Panel Layout** is optional. Review the system changes before selecting the login manager, touchpad service or Wi-Fi utilities. The Wi-Fi fix uses the saved regulatory country and defaults to US.
+
+### Separate login wallpaper
+
+**Login & lock** has its own picture and accent. Install **Login & Lock Screen** only if you want this optional SDDM theme. It can change the system login manager and enable fingerprint authentication. Review the changes and recovery instructions before approving the administrator prompt.
+
+Choose **Change login picture…** in **Themes** or open **Customize → Login & Lock Screen**. The picture is copied to the login and lock themes. Choose **Accent gradient** to remove it. The sign-in image is visible to anyone at the login screen. An upgrade retains an existing image, including snapshots made by older releases. Desktop changes never copy a picture into SDDM.
 
 ## Install
 
@@ -22,8 +49,12 @@ From a terminal:
 
 ```bash
 setup-store list                 # ✓ installed, ↑ update available
+setup-store review theme/clean-desktop
+setup-store install theme/clean-desktop
+setup-store install theme/clean-desktop --core
+setup-store install theme/clean-desktop --with app/focus-timer app/sound-panel
 setup-store install ks/winsnap   # installs it and whatever it needs
-setup-store install --all        # everything in the store
+setup-store install --all        # all compatible individual items, including system changes
 setup-store remove ks/winsnap
 setup-store update
 setup-store self-update          # update the app itself (the app also has a button)
@@ -47,10 +78,18 @@ items/<category>/<name>/
 | `app` | Apps |
 | `ks` | KWin Scripts |
 | `fx` | Effects |
-| `theme` | Themes: global themes, splash screens, colour schemes, Plasma themes, icons, cursors |
+| `theme` | Complete themes in Themes and individual appearance packages in Styles |
 | `widget` | Widgets |
 | `wall` | Wallpapers |
 | `setup` | Setups: bundles of other items plus settings |
+
+### Theme manifests
+
+The [Clean Desktop manifest](items/theme/clean-desktop/store.json) uses `kind: "theme-pack"`. Its `requires` list defines the core. The `optional` list defines extras and `recommended` selects compatible defaults for a first install. The `notices` map explains changes made by individual components. IDs are relative to the theme’s own branch. Add new main items to the appropriate list when extending Clean.
+
+The Store resolves dependency chains before installation, checks hardware and runs each changed component once through its normal installer. The review is tied to the chosen Git trees. If a script changes before confirmation, refresh and review again. An optional `check.sh` validates the local session and picture before any components run. The theme's own scripts apply the coordinating settings. Package files and updates remain with the individual items.
+
+The CLI accepts `--core` or `--with <id> …` for both `review` and `install`. These specify the full set of extras to track going forward. The default for an installed theme is its previous selection. Clearing an extra leaves it installed. Remove it explicitly in **Installed** if you no longer want it.
 
 ## Publishing
 
@@ -72,20 +111,25 @@ Installing an item runs its `install.sh` on your computer, so only use stores yo
 
 ## Preview a local release
 
-Run this from the repository after committing the changes to its local `main`
-branch:
+Run the following command from a local checkout, including one with uncommitted changes.
 
 ```bash
 SETUP_STORE_LOCAL_REPO="$PWD" python3 -m store
 ```
 
-The Store reads the local Git branch, uses a separate catalog cache and keeps
+The Store snapshots the local `items/` directory in a private Git cache and keeps
 your installed items and Appearance settings visible. Opening the catalog
-doesn't apply a desktop change. Use item details to inspect the preview and
+doesn't apply a desktop change. **Confirming an installation or applying settings still changes your desktop.**
+Use item details to inspect the preview and
 installation review, then update the items you want. Update **Notch** and the
 tray apps together to use the shared desktop appearance settings.
 
 ### Rollback
+
+- **Clean Desktop** records previous wallpaper, accent, panel style and task switcher choices in
+  `${XDG_STATE_HOME:-$HOME/.local/state}/setup-store/clean-desktop.json`.
+  **Remove** restores the settings still controlled by Clean on connected displays. It preserves a wallpaper chosen later in Plasma. Installed components, global theme packages and system packages stay in place. Remove individual components separately. A required component is protected while an installed theme depends on it.
+- If one component fails, the Store stops the theme installation. Completed components stay recorded. Fix the reported issue and retry to resume. The Store cannot undo arbitrary changes inside third-party shell scripts.
 
 - **Panel Layout** keeps the original widget configuration and records the last
   application in `${XDG_STATE_HOME:-$HOME/.local/state}/setup-store/panel-layout`.
@@ -108,3 +152,16 @@ tray apps together to use the shared desktop appearance settings.
   `${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/achref-dashboard`, then start it
   again. Reset **Notch → Appearance** to restore the default shared palette,
   panel opacity, and motion.
+
+## Testing
+
+Run these checks from the repository root with Python 3, PyQt6, Kirigami, the KDE configuration tools and Node.js installed.
+
+```bash
+python3 -m unittest discover -s tests -v
+bash tests/customization.sh
+node tests/notch-desktops.js
+node items/ks/on-demand-desktops/test.js
+```
+
+For an end-to-end check on an Arch-based Plasma 6 system, run `bash tests/plasma-theme.sh` as an ordinary user. It needs the core and selected tray packages already installed. The test starts KWin, Plasma and Quickshell on a private Wayland display with a temporary home and session bus. It blocks package writes and privilege requests. It tests theme installation, light/dark changes, wallpaper colors, independent login data and restoration. It never switches the real display manager.

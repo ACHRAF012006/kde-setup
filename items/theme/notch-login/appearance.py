@@ -63,7 +63,9 @@ def atomic_replace(destination, write, mode):
 def update_settings(where, directory, values):
     destination = setting_file(where, directory)
     source = destination.read_text()
-    for key, value in validated(values).items():
+    fields = validated(values)
+    fields["background"] = "background.jpg" if (directory / "background.jpg").is_file() else ""
+    for key, value in fields.items():
         token = value if where == "login" else json.dumps(value)
         pattern = setting_pattern(where, key)
         source, count = re.subn(pattern, lambda match: match[1] + token, source, flags=re.MULTILINE)
@@ -79,6 +81,7 @@ def copy_wallpaper(source, destination):
 
 def carry_settings(where, previous, directory):
     source = setting_file(where, previous)
+    copy_wallpaper(previous / "background.jpg", directory / "background.jpg")
     if source.is_file():
         content = source.read_text()
         values = {}
@@ -87,17 +90,51 @@ def carry_settings(where, previous, directory):
             if match:
                 values[key] = match[2]
         update_settings(where, directory, values)
-    copy_wallpaper(previous / "background.jpg", directory / "background.jpg")
 
 
-def apply(values_path, where, directory, fallback):
+def prepare(values_path, stage, upgrade):
+    """Read the chosen image as the desktop user, before requesting elevation."""
     values = json.loads(values_path.read_text())
     if not isinstance(values, dict):
         raise ValueError("Appearance settings must be a JSON object")
-    background = values.get("background")
-    if isinstance(background, str):
-        wallpaper = Path(background or fallback) if background or fallback else None
-        copy_wallpaper(wallpaper, directory / "background.jpg")
+    if upgrade:
+        # The installed copies survive moved originals and legacy empty choices.
+        values.pop("background", None)
+    elif "background" in values:
+        background = values["background"]
+        if not isinstance(background, str):
+            raise ValueError("Choose a login picture or the accent gradient.")
+        if background:
+            from PyQt6.QtGui import QImageReader
+            path = Path(background)
+            if not path.is_absolute() or not path.is_file():
+                raise ValueError("The selected login picture is missing.")
+            current = Path.home() / ".local/share/plasma/shells/org.achref.notchlock/contents/lockscreen/background.jpg"
+            if path == current:
+                # Changing the clock or animation must not recompress the picture.
+                values.pop("background")
+            else:
+                reader = QImageReader(str(path))
+                reader.setAutoTransform(True)
+                image = reader.read()
+                if image.isNull():
+                    raise ValueError("The selected login picture cannot be read.")
+                if not image.save(str(stage / "background.jpg"), "JPEG", 95):
+                    raise ValueError("Could not prepare the login picture.")
+                values["background"] = "background.jpg"
+    (stage / "values.json").write_text(json.dumps(values))
+
+
+def apply(values_path, where, directory):
+    values = json.loads(values_path.read_text())
+    if "background" in values:
+        destination = directory / "background.jpg"
+        if values["background"] == "":
+            destination.unlink(missing_ok=True)
+        elif values["background"] == "background.jpg" and (values_path.parent / "background.jpg").is_file():
+            copy_wallpaper(values_path.parent / "background.jpg", destination)
+        else:
+            raise ValueError("Missing prepared login picture")
     update_settings(where, directory, values)
 
 
@@ -105,6 +142,8 @@ if __name__ == "__main__":
     if sys.argv[1] == "--carry":
         _, _, target, old, new = sys.argv
         carry_settings(target, Path(old), Path(new))
+    elif sys.argv[1] == "--prepare":
+        prepare(Path(sys.argv[2]), Path(sys.argv[3]), "--upgrade" in sys.argv[4:])
     else:
-        _, source, target, dest, fallback = sys.argv
-        apply(Path(source), target, Path(dest), fallback)
+        _, source, target, dest = sys.argv
+        apply(Path(source), target, Path(dest))
