@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 
@@ -41,6 +42,62 @@ def synced(channel):
         return False
     rgb = list(map(int, raw.split(",")))[:3]
     return rgb[channel] > max(rgb[i] for i in range(3) if i != channel) + 50 and QColor(*rgb).name() == probe()
+
+
+def check_notch_fullscreen():
+    """Inspect the actual Wayland hit area, not just the panel's visual position."""
+    from PyQt6.QtTest import QTest
+    from PyQt6.QtWidgets import QApplication, QWidget
+
+    def mask():
+        regions = {}
+        latest = None
+        for line in trace.read_text(errors="replace").splitlines():
+            created = re.search(r"create_region\(new id (wl_region#\d+)\)", line)
+            if created:
+                regions[created[1]] = []
+            rect = re.search(r"(wl_region#\d+)\.add\(([^)]+)\)", line)
+            if rect:
+                regions[rect[1]].append(tuple(map(int, rect[2].split(","))))
+            applied = re.search(r"\.set_input_region\(([^)]+)\)", line)
+            if applied:
+                latest = regions.get(applied[1])
+        return latest
+
+    def expect(condition):
+        for _ in range(50):
+            QTest.qWait(100)
+            if proc.poll() is not None:
+                raise AssertionError(trace.read_text(errors="replace")[-1000:])
+            if condition(mask()):
+                return
+        raise AssertionError(f"Unexpected Notch input region: {mask()}")
+
+    app = QApplication([])
+    window = QWidget()
+    window.resize(500, 340)
+    window.show()
+    command("qs", "-c", "achref-dashboard", "kill")
+    wait_for(lambda: "Process ID:" not in command("qs", "list", "-c", "achref-dashboard"), "Notch windows to close")
+    wait_for(lambda: "org.achref.Notch" not in command("qdbus6").split(), "old Notch to exit")
+    trace = HOME / "notch.wayland"
+    with trace.open("w") as log:
+        proc = subprocess.Popen(["qs", "-n", "-c", "achref-dashboard"], stdout=log, stderr=log,
+                                env={**os.environ, "WAYLAND_DEBUG": "client"})
+        try:
+            expect(lambda rects: rects and rects[0][1] == 0 and rects[0][3] == 32)
+            initial = mask()
+            for _ in range(3):
+                window.showFullScreen()
+                expect(lambda rects: rects == [])
+                QTest.qWait(400)
+                window.showNormal()
+                expect(lambda rects: rects == initial)
+            print("Notch restored its input region after three fullscreen cycles:", initial)
+        finally:
+            proc.terminate()
+            proc.wait(timeout=10)
+            window.close()
 
 
 def exercise():
@@ -111,6 +168,7 @@ def exercise():
     assert backend.desktop_status()["desktop"] == blue.as_uri()
     settings = json.loads((HOME / ".config/kde-setup/desktop-appearance.json").read_text())
     assert settings == {"accent": "#9b59b6", "panelOpacity": 0.88}
+    check_notch_fullscreen()
     print("Clean Desktop private Plasma test passed.")
 
 

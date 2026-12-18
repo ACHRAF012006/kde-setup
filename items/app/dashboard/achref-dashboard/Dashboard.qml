@@ -133,10 +133,15 @@ PanelWindow {
     implicitWidth: fullW + 2 * shadowPad
     implicitHeight: topGap + layoutHeight * fitScale + shadowPad
 
-    // only the notch / panel takes the mouse; the rest of the window is click-through
+    // The panel slides in with a Translate transform. An item-based Region
+    // can keep its offscreen bounds until a later resize (e.g. media playback).
+    // Publish the resting geometry only once the entrance finishes. Include
+    // the bridge to the top edge while open, and pass all input through when hidden.
     mask: Region {
-        item: fullscreen ? null : panel
-        Region { item: fullscreen ? null : topBridge }
+        x: Math.round(panel.x)
+        y: 0
+        width: Math.round(panel.width)
+        height: win.fullscreen || win.notchVisibility < 1 ? 0 : Math.ceil(panel.y + panel.height)
     }
     // blur only behind the open dashboard; the closed island stays see-through
     BackgroundEffect.blurRegion: win.open && Theme.panelOpacity < 1 ? openBlur : null
