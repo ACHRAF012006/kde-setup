@@ -1,0 +1,7 @@
+{
+  "name": "Plasma Shortcuts",
+  "description": "Win+A opens Konsole, Win+Q closes the active window and Win+W opens a new Firefox window. Move Activities and Overview to Win+Alt with the same letters. Requires Firefox, Konsole and python-dbus.",
+  "icon": "preferences-desktop-keyboard-shortcuts",
+  "version": "1.0",
+  "author": "mili-fid"
+}
