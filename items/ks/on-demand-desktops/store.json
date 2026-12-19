@@ -1,7 +1,7 @@
 {
   "name": "On-demand Desktops",
-  "description": "Ctrl+Meta+Left and Right switch desktops. Moving beyond the right edge creates a desktop. Automatically removes empty desktops created by the shortcuts once you leave them. Starts on desktop 1 at login.",
+  "description": "Ctrl+Win+Left/Right switches desktops. Ctrl+Shift+Win+Right moves the active window and creates a desktop at the right edge. Trims empty desktops created by these shortcuts. Starts on desktop 1 at login.",
   "icon": "preferences-desktop-virtual",
-  "version": "1.1",
+  "version": "1.2",
   "author": "mili-fid"
 }

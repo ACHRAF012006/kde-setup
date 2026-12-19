@@ -3,18 +3,19 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.kirigami as K
-import org.kde.plasma.private.mpris as M
-import org.kde.plasma.private.volume as Audio
 
 PlasmoidItem {
     id: root
-    M.Mpris2Model { id: players }
-    readonly property var player: players.currentPlayer
-    readonly property bool playing: !!player && player.playbackStatus === M.PlaybackStatus.Playing
-    readonly property string title: player ? player.track || player.identity || "Music" : "Not playing"
+    // Optional adapters isolate version-specific Plasma imports.
+    Loader { id: playback; source: "Playback.qml" }
+    Loader { id: meter; active: root.playing; source: "Meter.qml" }
+    readonly property var player: playback.item ? playback.item.player : null
+    readonly property bool playing: !!playback.item && playback.item.playing
+    readonly property string title: player ? player.track || player.identity || "Music" : (playback.status === Loader.Error ? "Media unavailable" : "Not playing")
     readonly property string artist: player ? player.artist || "" : ""
     readonly property color ink: K.Theme.textColor
-    readonly property color accent: K.Theme.backgroundColor.hslLightness < 0.5 ? "#65e2cf" : "#007969"
+    readonly property bool dark: K.Theme.backgroundColor.hslLightness < 0.5
+    readonly property color fallback: dark ? "#54deff" : "#087eac"
     readonly property int span: Math.min(256, Math.max(144, Math.floor(Screen.width * 0.16)))
     Layout.minimumWidth: span
     Layout.preferredWidth: span
@@ -23,10 +24,6 @@ PlasmoidItem {
     preferredRepresentation: fullRepresentation
     toolTipMainText: title
     toolTipSubText: artist || (player ? player.identity : "Start playback in a music app or browser")
-    Audio.VolumeMonitor {
-        id: meter
-        target: root.playing ? Audio.Server.defaultSink : null
-    }
     fullRepresentation: Item {
         Layout.minimumWidth: root.span
         Layout.preferredWidth: root.span
@@ -38,24 +35,40 @@ PlasmoidItem {
             width: Math.max(0, parent.width - 20)
             height: Math.min(26, parent.height)
             radius: height / 2
-            color: K.Theme.backgroundColor.hslLightness < 0.5 ? (hover.hovered ? "#ec303036" : "#e5282930") : (hover.hovered ? "#faffffff" : "#daffffff")
-            border.color: Qt.alpha(root.ink, 0.10)
-            Behavior on color { ColorAnimation { duration: 140 } }
+            K.ImageColors { id: paletteArt; source: art.status === Image.Ready ? art.source : "" }
+            readonly property bool tinted: art.status === Image.Ready && paletteArt.palette.length > 0
+            property color accent: {
+                if (!tinted) return root.fallback
+                const c = paletteArt.highlight
+                if (c.hslSaturation < 0.14) return root.dark ? "#c4c8cf" : "#59606b"
+                return Qt.hsla(c.hslHue, Math.max(0.55, c.hslSaturation), root.dark ? 0.68 : 0.37, 1)
+            }
+            Behavior on accent { ColorAnimation { duration: 400 } }
+            color: root.dark ? "#ef191b21" : "#f5fafafd"
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                border.color: Qt.alpha(pill.accent, hover.hovered ? 0.47 : 0.24)
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.alpha(pill.accent, 0.025) }
+                    GradientStop { position: 1; color: Qt.alpha(pill.accent, pill.tinted ? 0.23 : 0.09) }
+                }
+            }
             HoverHandler { id: hover }
             readonly property bool controls: hover.hovered && !!root.player
             Rectangle {
                 id: cover
                 anchors.left: parent.left
-                anchors.leftMargin: 4
+                anchors.leftMargin: -4
                 anchors.verticalCenter: parent.verticalCenter
-                width: 19; height: 19; radius: 6
-                color: Qt.alpha(root.accent, 0.15)
+                width: Math.min(30, pill.parent.height); height: width; radius: 6
+                color: Qt.alpha(pill.accent, 0.15)
                 Text {
                     anchors.centerIn: parent
                     visible: art.status !== Image.Ready
                     text: "♫"
                     font.pixelSize: 13
-                    color: root.accent
+                    color: pill.accent
                 }
                 Image {
                     id: art
@@ -77,33 +90,22 @@ PlasmoidItem {
             }
             Item {
                 anchors.left: cover.right
-                anchors.leftMargin: 8
+                anchors.leftMargin: 7
                 anchors.right: parent.right
-                anchors.rightMargin: pill.controls ? 85 : 42
+                anchors.rightMargin: pill.controls ? 85 : wave.width + 18
                 height: parent.height
                 clip: true
                 Behavior on anchors.rightMargin { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
                 Text {
                     id: name
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, parent.width * (root.artist && !pill.controls ? 0.66 : 1))
+                    width: parent.width
                     text: root.title
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: root.ink
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
-                }
-                Text {
-                    anchors.left: name.right
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: !!root.artist && !pill.controls
-                    text: "  ·  " + root.artist
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    color: Qt.alpha(root.ink, 0.64)
-                    font.pixelSize: 11
                 }
                 MouseArea {
                     anchors.fill: parent
@@ -117,29 +119,34 @@ PlasmoidItem {
                 anchors.right: parent.right
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
-                height: 16
+                height: 17
                 spacing: 2
                 opacity: pill.controls ? 0 : 1
                 Behavior on opacity { NumberAnimation { duration: 100 } }
-                property var peaks: [0,0,0,0,0]
+                readonly property int count: pill.width >= 210 ? 14 : (pill.width >= 165 ? 10 : 6)
+                property var peaks: []
                 Timer {
-                    interval: 66
-                    running: root.playing && wave.visible && !pill.controls && K.Units.longDuration > 0
+                    interval: 34
+                    running: !!meter.item && root.playing && wave.visible && !pill.controls && K.Units.longDuration > 0
                     repeat: true
                     onTriggered: {
-                        const v = Math.min(1, Math.sqrt(Math.max(0, meter.volume)) * 1.4)
-                        wave.peaks = [v].concat(wave.peaks.slice(0,4))
+                        const v = Math.min(1, Math.sqrt(Math.max(0, meter.item.level || 0)) * 1.4)
+                        wave.peaks = [v].concat(wave.peaks.slice(0, wave.count - 1))
                     }
+                    onRunningChanged: if (!running) wave.peaks = []
                 }
                 Repeater {
-                    model: 5
+                    model: wave.count
                     Rectangle {
                         required property int index
                         width: 3; radius: 1.5
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: root.playing ? root.accent : Qt.alpha(root.ink, 0.44)
-                        height: root.playing ? 3 + [7,11,13,10,6][index] * wave.peaks[index] : [3,7,10,6,3][index]
-                        Behavior on height { NumberAnimation { duration: 85 } }
+                        anchors.bottom: parent.bottom
+                        height: 3 + 14 * (wave.peaks[index] || 0)
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: pill.accent }
+                            GradientStop { position: 1; color: pill.tinted ? Qt.darker(pill.accent, 1.45) : "#386aff" }
+                        }
+                        Behavior on height { NumberAnimation { duration: 60 } }
                     }
                 }
             }

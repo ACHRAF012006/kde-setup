@@ -76,6 +76,11 @@ if $installing; then
         qdbus6 org.kde.KWin /Scripting start
     fi
 else
+    if [[ ! -f $dest/contents/code/main.js ]]; then
+        for name in GrowDesktopLeft GrowDesktopRight GrowWindowRight; do
+            busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss kwin "$name" >/dev/null
+        done
+    fi
     bash shortcuts.sh uninstall
     rm -f "$state/installed"
 fi

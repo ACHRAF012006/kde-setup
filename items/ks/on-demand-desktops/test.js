@@ -14,7 +14,7 @@ const workspace = {
     removeDesktop(d) { this.desktops.splice(this.desktops.indexOf(d), 1); }
 };
 const context = {
-    workspace, QTimer: class { timeout = event; }, Date: {now: () => now += 500},
+    workspace, QTimer: class { start() {} timeout = event; }, Date: {now: () => now += 500},
     registerShortcut() {}
 };
 vm.runInNewContext(fs.readFileSync(__dirname + "/main.js", "utf8"), context);
@@ -37,3 +37,15 @@ workspace.currentDesktop.name = "Work";
 context.moveDesktop(-1);
 context.trimDesktops();
 assert.equal(workspace.desktops.length, 3);
+
+workspace.currentDesktop = workspace.desktops.at(-1);
+context.moveDesktop(1,true);
+assert.equal(workspace.desktops.length,3);
+workspace.activeWindow={desktops:[workspace.currentDesktop]};
+workspace.slotWindowToDesktopRight=function() {
+    this.currentDesktop=this.desktops[this.desktops.indexOf(this.currentDesktop)+1];
+    this.activeWindow.desktops=[this.currentDesktop];
+};
+context.moveDesktop(1,true);
+assert.equal(workspace.desktops.length,4);
+assert.equal(workspace.activeWindow.desktops[0],workspace.desktops[3]);

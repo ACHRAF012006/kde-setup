@@ -2,8 +2,8 @@
   "KPlugin": {
     "Id": "growdesktops",
     "Name": "On-demand desktops",
-    "Description": "Ctrl+Meta+Left and Right switch desktops, adding one on the right and trimming empty auto-created desktops.",
-    "Version": "1.3",
+    "Description": "Ctrl+Meta+Left and Right switch desktops. Ctrl+Shift+Meta+Right moves the window, adding one on the right and trimming empty auto-created desktops.",
+    "Version": "1.4",
     "EnabledByDefault": false
   },
   "KPackageStructure": "KWin/Script",

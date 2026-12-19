@@ -1,0 +1,7 @@
+{
+ "KPlugin":{"Id":"fivetiles","Name":"Five Tiles","Version":"1.0","Description":"Tile up to five regular windows per desktop and display. Meta+T pauses tiling.","EnabledByDefault":false},
+ "KPackageStructure":"KWin/Script",
+ "X-Plasma-API":"javascript",
+ "X-Plasma-MainScript":"code/main.js",
+ "X-Plasma-API-Minimum-Version":"6.0"
+}

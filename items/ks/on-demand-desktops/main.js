@@ -31,13 +31,20 @@ workspace.windowList().forEach(watchWindow);
 workspace.windowAdded.connect(watchWindow);
 
 let lastCreation = 0;
-function moveDesktop(step) {
+function moveDesktop(step, withWindow = false) {
+    const w = withWindow ? workspace.activeWindow : null;
+    if (withWindow && (!w || w.desktopWindow || w.dock || w.onAllDesktops)) return;
+    function go(d) {
+        if (!withWindow) workspace.currentDesktop = d;
+        else if (workspace.activeWindow === w) workspace.slotWindowToDesktopRight();
+        scheduleCleanup();
+    }
     const desktops = workspace.desktops;
     const index = desktops.findIndex(d => d.id === workspace.currentDesktop.id);
     if (index < 0 || index + step < 0) return;
     const target = index + step;
     if (target < desktops.length) {
-        workspace.currentDesktop = desktops[target];
+        go(desktops[target]);
         return;
     }
     // Ignore bursts of key repeat at the right edge.
@@ -51,8 +58,9 @@ function moveDesktop(step) {
     if (workspace.desktops.length === count + 1) {
         const created = workspace.desktops[count];
         generated.set(created.id, created.name);
-        workspace.currentDesktop = created;
+        go(created);
     }
 }
 registerShortcut("GrowDesktopLeft", "Switch left (stop at desktop 1)", "Ctrl+Meta+Left", () => moveDesktop(-1));
 registerShortcut("GrowDesktopRight", "Switch or create desktop to the right", "Ctrl+Meta+Right", () => moveDesktop(1));
+registerShortcut("GrowWindowRight", "Move window right or create desktop", "Ctrl+Shift+Meta+Right", () => moveDesktop(1, true));

@@ -6,7 +6,7 @@
         "Description": "Compact player with a live output meter",
         "Icon": "multimedia-player",
         "Category": "Multimedia",
-        "Version": "1.0"
+        "Version": "1.1"
     },
     "X-Plasma-API-Minimum-Version": "6.0"
 }

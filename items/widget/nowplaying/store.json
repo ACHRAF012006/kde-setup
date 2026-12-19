@@ -1,7 +1,7 @@
 {
   "name": "Now Playing",
-  "description": "Album art, playback controls and live audio meter. Add the widget between your task manager and tray after installing.",
+  "description": "Compact music pill with full-height cover art, album colors, live meter and inline playback buttons. Add Now Playing to the panel after installing.",
   "icon": "multimedia-player",
-  "version": "1.0",
+  "version": "1.1",
   "author": "mili-fid"
 }

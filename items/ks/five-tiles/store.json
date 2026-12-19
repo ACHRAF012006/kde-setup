@@ -1,0 +1,12 @@
+{
+  "name": "Five Tiles",
+  "icon": "view-grid",
+  "author": "mili-fid",
+  "version": "1.0",
+  "description": "Automatically tile up to five windows per screen and desktop. A sixth starts a new desktop. Drag to swap. Reassigns Win+Arrows, Win+Shift+Arrows, Win+T (pause) and Win+Shift+F (float). Requires python-dbus.",
+  "packages": {
+    "pacman": [
+      "python-dbus"
+    ]
+  }
+}

@@ -3,10 +3,14 @@
 set -euo pipefail
 state="${XDG_STATE_HOME:-$HOME/.local/state}/kde-setup/on-demand-desktops"
 bus=(busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel)
-for direction in Left Right; do
+for direction in Left Right MoveRight; do
     action="Switch One Desktop to the $direction"
     key=$((0x15000012))
     if [[ $direction == Right ]]; then key=$((0x15000014)); fi
+    if [[ $direction == MoveRight ]]; then
+        action="Window One Desktop to the Right"
+        key=$((0x17000014))
+    fi
     saved="$state/$direction.binding"
     id=(kwin "$action" KWin "$action")
     binding=$("${bus[@]}" shortcut as 4 "${id[@]}")
