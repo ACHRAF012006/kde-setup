@@ -46,3 +46,18 @@ PYTHON
     bash items/ks/kzones/configure.sh "$tmp/choices.json"
     [[ $(kreadconfig6 --file kwinrc --group Script-kzones --key respectPanels) == "$value" ]]
 done
+
+# Trackpad sides share a mode. Preserve unrelated gesture settings.
+pad="$XDG_CONFIG_HOME/trackpad-edges.json"
+echo '{"side_mm":9}' > "$pad"
+for relative in true false; do
+    echo "{\"relative\":$relative}" > "$tmp/choices.json"
+    bash items/app/trackpad-edges/configure.sh "$tmp/choices.json" --no-restart
+    python3 - "$pad" "$relative" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    assert json.load(f) == {"side_mm": 9, "absolute": not json.loads(sys.argv[2])}
+PY
+done
+echo '{"relative":"false"}' > "$tmp/choices.json"
+if bash items/app/trackpad-edges/configure.sh "$tmp/choices.json" --no-restart 2>/dev/null; then exit 1; fi

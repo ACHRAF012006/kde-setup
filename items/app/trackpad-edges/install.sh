@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+if [[ -n ${STORE_CUSTOM_FILE:-} ]]; then
+    bash configure.sh "$STORE_CUSTOM_FILE" --no-restart
+fi
 dest="$HOME/.local/share/trackpad-edges"
 mkdir -p "$dest" "$HOME/.config/systemd/user"
 install -m 755 trackpad-edges.py "$dest/trackpad-edges.py"
