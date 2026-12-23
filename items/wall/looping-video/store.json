@@ -1,0 +1,9 @@
+{
+  "name": "Looping Video Wallpaper",
+  "description": "Play a local MP4 silently on your Plasma desktop. After installing, open Desktop and Wallpaper settings, select Looping Video and choose your own file. Keep the file in place for playback.",
+  "author": "mili-fid",
+  "version": "1.0",
+  "icon": "video-x-generic",
+  "license": "GPL-3.0-or-later",
+  "packages": {"pacman": ["qt6-multimedia-ffmpeg"]}
+}

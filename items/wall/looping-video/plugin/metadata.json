@@ -1,0 +1,11 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Id": "org.milifid.loopingvideo",
+    "Name": "Looping Video",
+    "Description": "Play a local MP4 on repeat without audio",
+    "Icon": "video-x-generic",
+    "Version": "1.0",
+    "License": "GPL-3.0-or-later"
+  }
+}
