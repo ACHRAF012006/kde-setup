@@ -713,6 +713,8 @@ def custom_values(item_id: str) -> dict:
         # The previous installer could snapshot the desktop without recording
         # a path. Show the existing private copy, even if the original moved.
         picture = HOME / ".local/share/plasma/shells/org.achref.notchlock/contents/lockscreen/background.jpg"
+        if picture.with_suffix(".mp4").is_file():
+            picture = picture.with_suffix(".mp4")
         if picture.is_file():
             values["background"] = str(picture)
     return values

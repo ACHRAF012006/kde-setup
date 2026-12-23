@@ -1,9 +1,9 @@
 {
   "name": "Login & Lock Screen",
-  "description": "A matching charcoal-and-blue login and lock screen with a frosted sign-in card, a rolling clock, and media controls while locked. Play five sign-in transitions in Setup Store before choosing one. Appearance also controls wallpaper, accent, clock, and reduced motion. Uses SDDM for login and Plasma for unlocking.",
+  "description": "Choose a picture or a silent looping MP4 for SDDM and the Plasma lock screen. The clock, greeting, sign-in card and media controls fade away after 20 seconds of inactivity while locked. Move the mouse or type to bring them back.",
   "icon": "preferences-system-login",
   "screenshot": "screenshot.png",
-  "version": "1.11",
+  "version": "1.12",
   "author": "achref",
   "license": "GPL-3.0-or-later",
   "requires": [],
@@ -14,7 +14,9 @@
       "layer-shell-qt",
       "ttf-jetbrains-mono-nerd",
       "noto-fonts",
-      "inter-font"
+      "inter-font",
+      "ffmpeg",
+      "qt6-multimedia-ffmpeg"
     ]
   },
   "customize": [
@@ -139,5 +141,5 @@
       ]
     }
   ],
-  "customizeNote": "Login and lock share their own picture. It is copied to the system login theme and is visible before sign-in. Applying changes requires administrator approval. Your desktop stays as it is."
+  "customizeNote": "The picture or MP4 is copied to the system login theme and visible before sign-in. Choose zero blur for lighter video playback. Applying changes requires administrator approval. Your desktop stays as it is."
 }

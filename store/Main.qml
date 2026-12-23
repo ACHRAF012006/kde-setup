@@ -1448,7 +1448,7 @@ Kirigami.ApplicationWindow {
                             required property var modelData
                             Layout.fillWidth: true
                             spacing: Kirigami.Units.smallSpacing
-                            QQC2.Label { text: field.modelData.label }
+                            QQC2.Label { text: appearanceDialog.login && field.modelData.key === "background" ? "Picture or looping video" : field.modelData.label }
                             Loader {
                                 id: opt
                                 readonly property var modelData: field.modelData
@@ -1473,7 +1473,7 @@ Kirigami.ApplicationWindow {
                                             Image {
                                                 anchors.fill: parent
                                                 visible: opt.value !== ""
-                                                source: store.fileUrl(opt.value || "")
+                                                source: /[.]mp4$/i.test(opt.value || "") ? "" : store.fileUrl(opt.value || "")
                                                 cache: false
                                                 sourceSize.width: 240
                                                 fillMode: Image.PreserveAspectCrop
@@ -1482,11 +1482,11 @@ Kirigami.ApplicationWindow {
                                             QQC2.Label {
                                                 anchors.fill: parent
                                                 anchors.margins: 4
-                                                visible: opt.value === ""
+                                                visible: opt.value === "" || /[.]mp4$/i.test(opt.value || "")
                                                 horizontalAlignment: Text.AlignHCenter
                                                 verticalAlignment: Text.AlignVCenter
                                                 wrapMode: Text.WordWrap
-                                                text: opt.modelData.emptyLabel || "Default"
+                                                text: opt.value ? "↻  MP4" : opt.modelData.emptyLabel || "Default"
                                                 font: Kirigami.Theme.smallFont
                                                 opacity: 0.7
                                             }
@@ -1608,8 +1608,8 @@ Kirigami.ApplicationWindow {
             id: lookImagePicker
             property string key: ""
             function pick(k) { key = k; open() }
-            title: "Choose a picture"
-            nameFilters: ["Pictures (*.jpg *.jpeg *.png *.webp)"]
+            title: appearanceDialog.login ? "Choose a picture or looping video" : "Choose a picture"
+            nameFilters: appearanceDialog.login ? ["Pictures and videos (*.jpg *.jpeg *.png *.webp *.mp4 *.MP4)", "Looping video (*.mp4 *.MP4)"] : ["Pictures (*.jpg *.jpeg *.png *.webp)"]
             currentFolder: store.picturesDir
             onAccepted: appearanceDialog.set(key, store.localPath(selectedFile))
         }

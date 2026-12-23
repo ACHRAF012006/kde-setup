@@ -244,6 +244,34 @@ class PrivateStore(unittest.TestCase):
         self.assertIn('property string background: ""', (lock / "LockScreen.qml").read_text())
         self.assertFalse((self.home / ".config/kdeglobals").exists())
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "requires ffmpeg")
+    def test_login_video_and_poster_survive_upgrade_and_clear(self):
+        src = PROJECT / "items/theme/notch-login"
+        video = self.home / "sample clip.MP4"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                        "color=blue:size=64x64:duration=0.5", "-c:v", "mpeg4", video], check=True)
+        stage = self.home / "stage"
+        stage.mkdir()
+        settings = self.home / "input.json"
+        settings.write_text(json.dumps({"background": str(video)}))
+        script = ["python3", "appearance.py"]
+        subprocess.run(script + ["--prepare", settings, stage], cwd=src, check=True)
+        video.unlink()
+        for mode, folder in (("login", "achref-notch"), ("lock", "lockscreen/contents/lockscreen")):
+            dest = self.home / mode
+            new = self.home / (mode + "-upgrade")
+            for target in (dest, new):
+                shutil.copytree(src / folder, target)
+            subprocess.run(script + [stage / "values.json", mode, dest], cwd=src, check=True)
+            subprocess.run(script + ["--carry", mode, dest, new], cwd=src, check=True)
+            config = new / ("theme.conf" if mode == "login" else "LockScreen.qml")
+            self.assertIn("background.mp4", config.read_text())
+            settings.write_text(json.dumps({"background": ""}))
+            subprocess.run(script + [settings, mode, new], cwd=src, check=True)
+            for name in ("background.mp4", "background.jpg"):
+                self.assertTrue((dest / name).stat().st_size)
+                self.assertFalse((new / name).exists())
+
     def test_preflight_blocks_bad_picture_before_install(self):
         self.fixture()
         pack = self.repo / "items/theme/test"

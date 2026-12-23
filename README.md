@@ -31,9 +31,11 @@ Open **Customize → Customize Clean Desktop → Clean Shell** to preview the pa
 
 ### Separate login wallpaper
 
-**Login & lock** has its own picture and accent. Install **Login & Lock Screen** only if you want this optional SDDM theme. It can change the system login manager and enable fingerprint authentication. Review the changes and recovery instructions before approving the administrator prompt.
+**Login & lock** has its own background and accent. Install **Login & Lock Screen** only if you want this optional SDDM theme. It can change the system login manager and enable fingerprint authentication. Review the changes and recovery instructions before approving the administrator prompt.
 
-Choose **Change login picture…** in **Themes** or open **Customize → Login & Lock Screen**. The picture is copied to the login and lock themes. Choose **Accent gradient** to remove it. The sign-in image is visible to anyone at the login screen. An upgrade retains an existing image, including snapshots made by older releases. Desktop changes never copy a picture into SDDM.
+Choose **Change login background…** in **Themes** or open **Customize → Login & Lock Screen**. Select a picture or a looping MP4. The theme copies the video without audio and saves its first frame as a fallback. Both copies are visible to anyone with access to the system login screen. Set blur to zero for lighter playback. Choose **Accent gradient** to remove the background. Upgrades preserve the selected media. Desktop wallpaper changes stay separate.
+
+After 20 seconds of inactivity on the lock screen, the controls fade out and any unfinished password is cleared. Move the pointer, tap or type to show the controls again. The session stays locked and the existing display power settings still apply.
 
 ## Install
 

@@ -181,6 +181,18 @@ Item {
         source: "Main.qml"
     }
 
+    // Catch the first click or touch before it can activate a hidden button.
+    MouseArea {
+        anchors.fill: parent
+        z: 100
+        visible: !!ui.item && ui.item.wallpaperOnly
+        cursorShape: Qt.BlankCursor
+        acceptedButtons: Qt.AllButtons
+        hoverEnabled: true
+        onPressed: if (ui.item) ui.item.noteActivity()
+        onWheel: if (ui.item) ui.item.noteActivity()
+    }
+
     // what's playing, at the bottom (lock screen only). Loaded on its own: if it fails, unlocking still works.
     Loader {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -190,7 +202,7 @@ Item {
         asynchronous: true
         onLoaded: {
             item.accent = Qt.binding(() => config.accent)
-            item.opacityScale = Qt.binding(() => ui.item ? ui.item.introCard * (1 - ui.item.seg(0, 0.4)) : 1)
+            item.opacityScale = Qt.binding(() => ui.item ? ui.item.controlsOpacity * ui.item.introCard * (1 - ui.item.seg(0, 0.4)) : 1)
         }
     }
 }

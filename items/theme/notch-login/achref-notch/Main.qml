@@ -73,7 +73,13 @@ Rectangle {
 
     // ------------------------------------------------------------ time, greeting
     property date now: new Date()
-    Timer { interval: 1000; repeat: true; running: true; onTriggered: root.now = new Date() }
+    Timer {
+        // Align changes to wall time, including after a resume.
+        interval: 1000 - root.now.getMilliseconds()
+        running: true
+        repeat: true
+        onTriggered: root.now = new Date()
+    }
     readonly property string clockText: Qt.formatTime(now, clockFormat)
     readonly property string firstName: {
         const n = (realName || userName || "").trim().split(" ")[0]
@@ -87,11 +93,11 @@ Rectangle {
     }
 
     // the screen glides in: notch, then clock, then the card
-    property real introNotch: previewSettings || reducedMotion ? 1 : 0
-    property real introClock: previewSettings || reducedMotion ? 1 : 0
-    property real introCard: previewSettings || reducedMotion ? 1 : 0
+    property real introNotch: lockMode || previewSettings || reducedMotion ? 1 : 0
+    property real introClock: lockMode || previewSettings || reducedMotion ? 1 : 0
+    property real introCard: lockMode || previewSettings || reducedMotion ? 1 : 0
     SequentialAnimation {
-        running: !root.previewSettings && !root.reducedMotion
+        running: !root.lockMode && !root.previewSettings && !root.reducedMotion
         PauseAnimation { duration: 55 }
         ParallelAnimation {
             NumberAnimation { target: root; property: "introNotch"; to: 1; duration: 340; easing.type: Easing.OutCubic }
@@ -209,21 +215,88 @@ Rectangle {
     // waking from suspend: back to normal
     Timer { id: powerReset; interval: 8000; running: root.phase === "power"; onTriggered: root.phase = "idle" }
 
+    // Idle mode changes presentation only. Authentication stays with the locker.
+    property bool wallpaperOnly: false
+    property real controlsOpacity: wallpaperOnly ? 0 : 1
+    Behavior on controlsOpacity {
+        enabled: !root.reducedMotion
+        NumberAnimation { duration: root.wallpaperOnly ? 500 : 180; easing.type: Easing.InOutSine }
+    }
+    function noteActivity() {
+        if (!lockMode) return
+        wallpaperOnly = false
+        if (phase === "idle") idleCountdown.restart()
+    }
+    Timer {
+        id: idleCountdown
+        interval: 20000
+        running: root.lockMode && root.phase === "idle" && !root.wallpaperOnly
+        onTriggered: {
+            reveal.shown = false
+            password.clear()
+            if (!root.fingerprintSelected) password.forceActiveFocus()
+            root.wallpaperOnly = true
+        }
+    }
+    Keys.onPressed: event => { root.noteActivity(); event.accepted = false }
+    HoverHandler {
+        enabled: root.lockMode
+        readonly property point location: point.position
+        onLocationChanged: root.noteActivity()
+    }
+    TapHandler {
+        enabled: root.lockMode
+        acceptedButtons: Qt.AllButtons
+        onPressedChanged: if (pressed) root.noteActivity()
+    }
+    WheelHandler {
+        enabled: root.lockMode
+        onWheel: event => { root.noteActivity(); event.accepted = false }
+    }
+
     // ------------------------------------------------------------ background
-    Image {
+    Item {
         id: bg
         anchors.fill: parent
-        source: root.cfg("background", "")
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        visible: false
+        readonly property bool liveLock: root.lockMode && movie
+        readonly property bool direct: liveLock && root.blurAmount === 0
+        visible: direct
+        layer.enabled: !direct
+        readonly property string media: root.cfg("background", "")
+        readonly property bool movie: /[.]mp4$/i.test(media)
+        // Present the lock controls and poster before initializing Qt Multimedia.
+        property bool presented: false
+        Connections {
+            target: root.Window.window
+            enabled: root.lockMode && !bg.presented
+            function onFrameSwapped() {
+                if (root.animateLock) clockEntrance.start()
+                bg.presented = true
+            }
+        }
+        readonly property int status: player.item && player.item.ready ? Image.Ready : poster.status
+        Image {
+            id: poster
+            anchors.fill: parent
+            source: bg.movie ? (root.previewSettings ? "" : "background.jpg") : bg.media
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+        }
+        Loader {
+            id: player
+            anchors.fill: parent
+            active: bg.movie && (!root.lockMode || (bg.presented && !clockEntrance.running))
+            asynchronous: root.lockMode
+            source: "VideoWallpaper.qml"
+            onLoaded: item.videoUrl = Qt.binding(() => Qt.resolvedUrl(bg.media))
+        }
     }
     MultiEffect {
         id: bgView
         anchors.fill: parent
-        source: bg
-        visible: bg.status === Image.Ready
-        blurEnabled: true
+        source: bg.direct ? null : bg
+        visible: !bg.direct && bg.status === Image.Ready
+        blurEnabled: !bg.direct
         blurMax: 64
         blur: root.blurAmount * (1 - root.seg(0.1, 0.9))
         brightness: -root.darken * (1 - root.seg(0.1, 0.9))
@@ -231,11 +304,17 @@ Rectangle {
         transform: Scale { origin.x: bgView.width / 2; origin.y: bgView.height / 2; xScale: root.reducedMotion ? 1 : 1 + 0.05 * root.seg(0.1, 1); yScale: xScale }
         // a very slow drift, so the screen never looks frozen
         SequentialAnimation on scale {
-            running: root.lively
+            running: root.lively && !bg.liveLock
             loops: Animation.Infinite
             NumberAnimation { from: 1.0; to: 1.025; duration: 45000; easing.type: Easing.InOutSine }
             NumberAnimation { from: 1.025; to: 1.0; duration: 45000; easing.type: Easing.InOutSine }
         }
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: bg.direct
+        color: "black"
+        opacity: root.controlsOpacity * root.darken * (1 - root.seg(0.1, 0.9))
     }
     // no image: a quiet gradient in the accent colour
     Rectangle {
@@ -249,7 +328,7 @@ Rectangle {
     // darker towards the edges so the text always reads
     Rectangle {
         anchors.fill: parent
-        opacity: 1 - root.seg(0.1, 0.9)
+        opacity: root.controlsOpacity * (1 - root.seg(0.1, 0.9))
         gradient: Gradient {
             GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.45) }
             GradientStop { position: 0.45; color: Qt.rgba(0, 0, 0, 0.15) }
@@ -287,7 +366,7 @@ Rectangle {
         height: mode === "idle" ? 34 : 42
         x: Math.round((root.width - width) / 2)
         y: Math.round(-(height + 14) * (1 - root.introNotch) - (root.unlockStyle === "fade" ? 0 : height + 14) * root.seg(0.72, 1))
-        opacity: root.unlockStyle === "fade" ? 1 - root.out : 1
+        opacity: root.controlsOpacity * (root.unlockStyle === "fade" ? 1 - root.out : 1)
         Behavior on width { enabled: !root.reducedMotion; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         Behavior on height { enabled: !root.reducedMotion; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
@@ -362,82 +441,126 @@ Rectangle {
     }
 
     // ------------------------------------------------------------ clock
-    Column {
-        id: clockBox
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(root.height * 0.11 + 40 * (1 - root.introClock) - (root.unlockStyle === "fade" ? 0 : 80) * root.seg(0, 0.6))
-        opacity: root.introClock * (1 - root.seg(0, 0.5))
-        spacing: 4
-        // each character rolls up when it changes
-        Row {
-            id: clock
-            anchors.horizontalCenter: parent.horizontalCenter
-            readonly property int size: Math.round(Math.min(root.height * 0.16, 160))
-            Repeater {
-                model: root.clockText.length
-                Item {
-                    id: cell
-                    required property int index
-                    readonly property string ch: root.clockText.charAt(index)
-                    width: cur.implicitWidth
-                    height: cur.implicitHeight
-                    onChChanged: {
-                        if (cur.text === ch) return
-                        old.text = cur.text
-                        cur.text = ch
-                        if (!root.reducedMotion && !root.previewSettings) roll.restart()
-                    }
-                    Text {
-                        id: cur
-                        text: cell.ch
-                        color: root.text
-                        font.family: root.clockFont
-                        font.pixelSize: clock.size
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: -clock.size * 0.02
-                        font.features: { "tnum": 1 }
-                    }
-                    Text {
-                        id: old
-                        opacity: 0
-                        color: root.text
-                        font: cur.font
-                    }
-                    ParallelAnimation {
-                        id: roll
-                        NumberAnimation { target: cur; property: "y"; from: clock.size * 0.32; to: 0; duration: 520; easing.type: Easing.OutCubic }
-                        NumberAnimation { target: cur; property: "opacity"; from: 0; to: 1; duration: 420; easing.type: Easing.OutCubic }
-                        NumberAnimation { target: old; property: "y"; from: 0; to: -clock.size * 0.32; duration: 520; easing.type: Easing.OutCubic }
-                        NumberAnimation { target: old; property: "opacity"; from: 1; to: 0; duration: 300 }
-                    }
+    // Animate the composed clock and greeting without re-laying out text.
+    readonly property bool animateLock: lockMode && !previewSettings && !reducedMotion
+    SequentialAnimation {
+        id: clockEntrance
+        // Let the compositor present the lock surface before the entrance.
+        PauseAnimation { duration: 160 }
+        ParallelAnimation {
+            YAnimator { target: clockContents; from: 42; to: 0; duration: 760; easing.type: Easing.OutCubic }
+            OpacityAnimator { target: clockContents; from: 0; to: 1; duration: 580; easing.type: Easing.InOutSine }
+            SequentialAnimation {
+                PauseAnimation { duration: 310 }
+                ParallelAnimation {
+                    OpacityAnimator { target: welcome; from: 0; to: 0.85; duration: 580; easing.type: Easing.InOutSine }
+                    NumberAnimation { target: greetingOffset; property: "y"; from: 16; to: 0; duration: 620; easing.type: Easing.OutCubic }
                 }
             }
         }
-        Text {
-            id: date
-            anchors.horizontalCenter: parent.horizontalCenter
-            color: root.subtext
-            font.family: root.font
-            font.pixelSize: 20
-            font.weight: Font.Medium
-            text: Qt.formatDate(root.now, "dddd, d MMMM")
-        }
-        // typed out, like someone just wrote it for you
-        Item {
-            width: greet.implicitWidth
-            height: greet.implicitHeight + 10
-            anchors.horizontalCenter: parent.horizontalCenter
-            Typewriter {
-                id: greet
-                anchors.bottom: parent.bottom
-                full: root.introClock > 0.6 ? root.greeting : ""
-                speed: 55
-                textColor: root.text
-                caretColor: root.accent
-                family: root.font
-                pixelSize: 17
-                weight: Font.Normal
-                opacity: 0.85
+    }
+    Item {
+        id: clockBox
+        width: clockContents.implicitWidth
+        height: clockContents.implicitHeight
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round(root.height * 0.11) + (root.lockMode ? 12 : 40) * (1 - root.introClock) - (root.unlockStyle === "fade" ? 0 : 80) * root.seg(0, 0.6)
+        opacity: root.controlsOpacity * root.introClock * (1 - root.seg(0, 0.5))
+        Column {
+            id: clockContents
+            opacity: root.animateLock ? 0 : 1
+            spacing: 4
+            // each character rolls up when it changes
+            Row {
+                id: clock
+                anchors.horizontalCenter: parent.horizontalCenter
+                readonly property int size: Math.round(Math.min(root.height * 0.16, 160))
+                Repeater {
+                    model: root.clockText.length
+                    Item {
+                        id: cell
+                        required property int index
+                        readonly property string ch: root.clockText.charAt(index)
+                        width: cur.implicitWidth
+                        height: cur.implicitHeight
+                        property bool initialized: false
+                        Component.onCompleted: {
+                            cur.text = ch
+                            initialized = true
+                        }
+                        onChChanged: {
+                            if (!initialized || cur.text === ch) return
+                            roll.stop()
+                            old.text = cur.text
+                            cur.text = ch
+                            cur.y = old.y = 0
+                            cur.opacity = 1
+                            old.opacity = 0
+                            if (!root.reducedMotion && !root.previewSettings) roll.start()
+                        }
+                        Text {
+                            id: cur
+                            color: root.text
+                            font.family: root.clockFont
+                            font.pixelSize: clock.size
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: -clock.size * 0.02
+                            font.features: { "tnum": 1 }
+                        }
+                        Text {
+                            id: old
+                            opacity: 0
+                            color: root.text
+                            font: cur.font
+                        }
+                        ParallelAnimation {
+                            id: roll
+                            YAnimator { target: cur; from: clock.size * 0.18; to: 0; duration: 240; easing.type: Easing.OutCubic }
+                            OpacityAnimator { target: cur; from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
+                            YAnimator { target: old; from: 0; to: -clock.size * 0.18; duration: 240; easing.type: Easing.OutCubic }
+                            OpacityAnimator { target: old; from: 1; to: 0; duration: 150 }
+                        }
+                    }
+                }
+            }
+            Text {
+                id: date
+                anchors.horizontalCenter: parent.horizontalCenter
+                color: root.subtext
+                font.family: root.font
+                font.pixelSize: 20
+                font.weight: Font.Medium
+                text: Qt.formatDate(root.now, "dddd, d MMMM")
+            }
+            Text {
+                id: welcome
+                transform: Translate { id: greetingOffset }
+                visible: root.lockMode
+                anchors.horizontalCenter: parent.horizontalCenter
+                topPadding: 10
+                text: root.greeting
+                color: root.text
+                font.family: root.font
+                font.pixelSize: 17
+                opacity: root.animateLock ? 0 : 0.85
+            }
+            Item {
+                visible: !root.lockMode
+                width: greet.implicitWidth
+                height: greet.implicitHeight + 10
+                anchors.horizontalCenter: parent.horizontalCenter
+                Typewriter {
+                    id: greet
+                    anchors.bottom: parent.bottom
+                    full: !root.lockMode && root.introClock > 0.6 ? root.greeting : ""
+                    speed: 55
+                    textColor: root.text
+                    caretColor: root.accent
+                    family: root.font
+                    pixelSize: 17
+                    weight: Font.Normal
+                    opacity: 0.85
+                }
             }
         }
     }
@@ -458,7 +581,7 @@ Rectangle {
         y: restY + Math.round(28 * (1 - root.introCard)) - exitTravel * root.seg(0, 0.6)
         transformOrigin: Item.Top
         scale: fitScale * (root.unlockStyle === "notch" ? 1 - 0.86 * root.seg(0, 0.6) : 1)
-        opacity: root.introCard * (1 - (root.unlockStyle === "fade" ? root.out : root.seg(0.3, 0.62)))
+        opacity: root.controlsOpacity * root.introCard * (1 - (root.unlockStyle === "fade" ? root.out : root.seg(0.3, 0.62)))
         transform: Translate { id: shakeX }
 
         SequentialAnimation {
@@ -478,7 +601,7 @@ Rectangle {
             visible: false
             ShaderEffectSource {
                 anchors.fill: parent
-                sourceItem: bg
+                sourceItem: bg.liveLock ? poster : bg
                 sourceRect: Qt.rect(cardBox.x, cardBox.restY, cardBox.width, cardBox.height)
                 // bg is scaled to the screen; map the card's area onto it
             }
@@ -532,7 +655,7 @@ Rectangle {
                     id: halo
                     source: haloSrc
                     anchors.fill: haloSrc
-                    visible: root.lively
+                    visible: root.lively && !bg.liveLock
                     blurEnabled: true
                     blurMax: 48
                     blur: 1
@@ -541,7 +664,7 @@ Rectangle {
                     opacity: Math.min(0.9, breath + flare)
                     scale: 1.05 + flare * 0.25
                     SequentialAnimation on breath {
-                        running: root.lively
+                        running: root.lively && !bg.liveLock
                         loops: Animation.Infinite
                         NumberAnimation { to: 0.45; duration: 2600; easing.type: Easing.InOutSine }
                         NumberAnimation { to: 0.2; duration: 2600; easing.type: Easing.InOutSine }
@@ -662,7 +785,7 @@ Rectangle {
                             width: 2
                             color: root.accent
                             visible: password.nativeRendering && password.activeFocus
-                            SequentialAnimation on opacity { running: !root.reducedMotion; loops: Animation.Infinite; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
+                            SequentialAnimation on opacity { running: !bg.liveLock && !root.reducedMotion; loops: Animation.Infinite; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
                         }
                         property int lastLength: 0
                         property int dotsLive: 0        // characters with a dot (leaving dots are after them)
@@ -680,7 +803,8 @@ Rectangle {
                         focus: true
                         enabled: root.phase !== "busy"
                         onAccepted: root.login()
-                        Keys.onEscapePressed: text = ""
+                        Keys.onPressed: event => { root.noteActivity(); event.accepted = false }
+                        Keys.onEscapePressed: { root.noteActivity(); text = "" }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: password.text === ""
@@ -773,7 +897,7 @@ Rectangle {
                                 visible: password.activeFocus && root.phase !== "busy"
                                 SequentialAnimation on opacity {
                                     loops: Animation.Infinite
-                                    running: !root.reducedMotion && password.activeFocus
+                                    running: !bg.liveLock && !root.reducedMotion && password.activeFocus
                                     NumberAnimation { to: 0; duration: 520; easing.type: Easing.InOutQuad }
                                     NumberAnimation { to: 1; duration: 520; easing.type: Easing.InOutQuad }
                                 }
@@ -883,7 +1007,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: 28
-        opacity: root.introCard * (1 - root.seg(0, 0.4))
+        opacity: root.controlsOpacity * root.introCard * (1 - root.seg(0, 0.4))
         visible: !root.lockMode
         glyph: root.glyph(0xF0379)
         label: root.sessionName || "Session"
@@ -897,7 +1021,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 28
-        opacity: root.introCard * (1 - root.seg(0, 0.4))
+        opacity: root.controlsOpacity * root.introCard * (1 - root.seg(0, 0.4))
         glyph: root.glyph(0xF030C)
         label: visible ? kb.layouts[kb.currentLayout].shortName.toUpperCase() : ""
         clickable: true
@@ -908,7 +1032,7 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 28
-        opacity: root.introCard * (1 - root.seg(0, 0.4))
+        opacity: root.controlsOpacity * root.introCard * (1 - root.seg(0, 0.4))
         spacing: 10
         SquareButton {
             visible: typeof sddm === "undefined" || sddm.canSuspend
@@ -1026,7 +1150,7 @@ Rectangle {
             opacity: tw.typing ? 1 : blink.value
             QtObject { id: blink; property real value: 1 }
             SequentialAnimation {
-                running: tw.caretOn && !tw.typing
+                running: !bg.liveLock && tw.caretOn && !tw.typing
                 loops: Animation.Infinite
                 NumberAnimation { target: blink; property: "value"; to: 0; duration: 480; easing.type: Easing.InOutQuad }
                 NumberAnimation { target: blink; property: "value"; to: 1; duration: 480; easing.type: Easing.InOutQuad }

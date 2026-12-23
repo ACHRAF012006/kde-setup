@@ -15,7 +15,7 @@ prefs="$(mktemp -d)"
 trap 'rm -rf -- "$stage" "$prefs"' EXIT
 staged_lock="$stage/contents/lockscreen"
 cp -r lockscreen/. "$stage/"
-cp achref-notch/Main.qml "$staged_lock/Main.qml"
+cp achref-notch/{Main,VideoWallpaper}.qml "$staged_lock/"
 fp=false; command -v fprintd-verify >/dev/null 2>&1 && fp=true
 sed -i "s/@FINGERPRINT@/$fp/" "$staged_lock/LockScreen.qml"
 upgrade=()

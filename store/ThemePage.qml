@@ -322,7 +322,7 @@ QQC2.ScrollView {
                             }
                             Image {
                                 anchors.fill: parent
-                                source: page.catalog.fileUrl(page.catalog.desktop.login || "")
+                                source: page.catalog.fileUrl((page.catalog.desktop.login || "").replace(/background[.]mp4$/, "background.jpg"))
                                 fillMode: Image.PreserveAspectCrop
                                 sourceSize.width: 320
                                 asynchronous: true
@@ -348,7 +348,7 @@ QQC2.ScrollView {
                     }
                     QQC2.Button {
                         objectName: "editLoginPicture"
-                        text: page.login?.installed ? "Change login picture…" : "View login setup…"
+                        text: page.login?.installed ? "Change login background…" : "View login setup…"
                         icon.name: "preferences-system-login"
                         enabled: page.ready && !!page.login
                         onClicked: page.login.installed ? page.app.openAppearance(page.login) : page.app.openDetails(page.login)
