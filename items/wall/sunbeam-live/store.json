@@ -1,0 +1,12 @@
+{
+  "name": "Sunbeam Live",
+  "description": "Casper naps by the window as clouds drift by day and stars twinkle at night. Follows Plasma’s light or dark scheme and pauses when windows are open on the screen. After installation, choose Sunbeam Live under Desktop and Wallpaper → Wallpaper type.",
+  "icon": "preferences-desktop-wallpaper",
+  "version": "0.1.0",
+  "author": "techonerd",
+  "license": "GPL-3.0-or-later AND CC-BY-SA-4.0",
+  "previews": [
+    {"label": "Sunbeam · Day", "path": "day.webp"},
+    {"label": "Sunbeam · Night", "path": "night.webp"}
+  ]
+}

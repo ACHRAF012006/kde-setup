@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "techonerd"
+            }
+        ],
+        "Description": "The Sunbeam room, gently moving while the desktop is clear",
+        "Id": "com.github.techonerd.sunbeamlive",
+        "License": "GPL-3.0-or-later AND CC-BY-SA-4.0",
+        "Copyright": "Copyright (C) 2026 techonerd, One Man Nine Lives",
+        "Name": "Sunbeam Live",
+        "Version": "0.1.0",
+        "Website": "https://github.com/one-man-nine-lives/one-man-nine-lives"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

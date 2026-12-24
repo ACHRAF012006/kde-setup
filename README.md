@@ -12,7 +12,7 @@ Open **Customize → Match colors to desktop wallpaper**. This switch works on i
 | --- | --- |
 | ![Clean Dark with Dolphin, Notch and Clean Shell](items/theme/clean-desktop/dark.webp) | ![Clean Light with Dolphin, Notch and Clean Shell](items/theme/clean-desktop/light.webp) |
 
-Open **Themes → Clean Desktop** to explore the 25 components on `main`. The two screenshots show the theme running in an isolated Plasma 6.8.4 Wayland session. The Amy wallpaper by l4k1 and the screenshots featuring it are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Open **Themes → Clean Desktop** to explore the 26 components on `main`. The two screenshots show the theme running in an isolated Plasma 6.8.4 Wayland session. The Amy wallpaper by l4k1 and the screenshots featuring it are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 1. Select **Clean Dark** or **Clean Light**. Pick **Use Amy**, **Choose…** for a local picture, or **Keep current**. Choosing a new desktop picture applies it to all active displays. Keep the original file available.
 2. Turn **Match colors to desktop wallpaper** on for adaptive colors. Plasma extracts an accent from the main display and lightly tints Clean’s Willow surfaces. Notch and the six matching tray popups follow it. Changes in Plasma’s own wallpaper settings work with the Store closed. Turning this off restores the saved manual accent. The panel fallback is in **Customize → Notch → Appearance**.
@@ -23,7 +23,11 @@ Open **Themes → Clean Desktop** to explore the 25 components on `main`. The tw
 | --- | --- |
 | Core | Clean Theme, Amy Wallpaper, Aura Glow, Snap Animation, Snap Layouts, KZones, Full Setup and Notch |
 | Recommended extras | Clean Shell, Timer, Sound Mixer, Network, Brightness, Media Player, Battery and Bluetooth, subject to hardware support |
-| Other choices | Workspace Counter, Seamless Slide, On-demand Desktops, Panel Layout, Login & Lock Screen, Terminal, Trackpad Edge Gestures, Wi-Fi Hotspot and 5 GHz Wi-Fi Fix |
+| Other choices | Sunbeam Live, Workspace Counter, Seamless Slide, On-demand Desktops, Panel Layout, Login & Lock Screen, Terminal, Trackpad Edge Gestures, Wi-Fi Hotspot and 5 GHz Wi-Fi Fix |
+
+Install **Sunbeam Live** from **Wallpapers** or select it as a Clean Desktop extra. Right-click the desktop, open **Desktop and Wallpaper**, choose **Sunbeam Live** as the wallpaper type and apply. The room follows Plasma’s light and dark schemes. The login background is independent. Switch away on all screens and activities before removal. An existing manual installation stays under your control.
+
+[One Man Nine Lives by techonerd](https://github.com/one-man-nine-lives/one-man-nine-lives) supplies the unchanged Sunbeam Live 0.1.0 plugin. The Store adds installation scripts and two rendered previews. Code is GPL-3.0-or-later and artwork including the previews is CC BY-SA 4.0. See the [original notice](items/wall/sunbeam-live/wallpaper/NOTICE).
 
 Open **Customize → Customize Clean Desktop → Clean Shell** to preview the panel style or play an interactive Alt+Tab sample. Enable the Plasma style, primary switcher and alternative switcher independently, then choose **Apply styles**. Selecting Clean Shell during theme installation activates the panel style and primary switcher. Core only skips it. **Remove Clean Shell** restores active selections to previous choices or Plasma defaults and keeps the rest of Clean Desktop installed.
 

@@ -108,7 +108,7 @@ def exercise():
             js("click()", child("openCleanDesktop"))
             wait()
             page = child("themePage")
-            assert js("plan.rows.length", page) == 25
+            assert js("plan.rows.length", page) == 26
             assert js("plan.optional.includes('theme/clean-shell')", page)
             js("click()", child("previewSwitcher"))
             wait()

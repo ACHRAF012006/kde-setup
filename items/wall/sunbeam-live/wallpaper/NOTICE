@@ -1,0 +1,16 @@
+One Man Nine Lives
+Copyright (C) 2026 techonerd
+https://github.com/one-man-nine-lives/one-man-nine-lives
+
+Code (QML, shell, Python, C++, configuration): GNU GPL-3.0-or-later, see LICENSE.
+Artwork (Casper and every drawing, icon, cursor, wallpaper, animation and preview image):
+Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0), see LICENSE-ART.
+
+Third-party: the icons in icons/thumbs-and-paws/*/breeze/ are KDE's Breeze icons, unchanged
+(https://invent.kde.org/frameworks/breeze-icons), copyright the KDE Visual Design Group,
+GNU LGPL-3.0-or-later. They are copied in so Plasma shows Breeze's own icon for names our
+drawings would otherwise stand in for.
+
+If you share, reuse or modify any part of it, keep this notice and give credit:
+  "One Man Nine Lives by techonerd - https://github.com/one-man-nine-lives/one-man-nine-lives"
+state what you changed, and share your version under the same licences.

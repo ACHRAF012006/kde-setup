@@ -91,6 +91,9 @@ class PrivateStore(unittest.TestCase):
         pack = next(i for i in items if i["id"] == CLEAN)
         self.assertEqual(len(pack["previews"]), 2)
         self.assertNotEqual(pack["previews"][0]["url"], pack["previews"][1]["url"])
+        self.assertNotIn("wall/sunbeam-live", plan["order"])
+        sunbeam = next(i for i in items if i["id"] == "wall/sunbeam-live")
+        self.assertEqual(len(sunbeam["previews"]), 2)
         all_items = store.theme_plan(items, CLEAN, AVAILABLE, pack["optional"])
         self.assertCountEqual(all_items["order"], expected)
         self.assertEqual(all_items["problems"], [])
@@ -281,6 +284,35 @@ class PrivateStore(unittest.TestCase):
             self.install(settings={"desktop": str(self.home / "missing.png")})
         self.assertTrue(any("readable desktop picture" in line for line in self.log))
         self.assertFalse((self.home / "actions").exists())
+
+    def test_sunbeam_lifecycle(self):
+        folder = PROJECT / "items/wall/sunbeam-live"
+        plugin = "com.github.techonerd.sunbeamlive"
+        dest = self.home / ".local/share/plasma/wallpapers" / plugin
+
+        def run(script, success=True):
+            result = subprocess.run(["bash", script + ".sh"], cwd=folder, capture_output=True)
+            self.assertEqual(result.returncode == 0, success, result.stderr)
+
+        run("install")
+        run("install")
+        self.assertTrue((dest / "contents/ui/main.qml").exists())
+        local = dest / "notes"
+        local.write_text("keep")
+        run("uninstall", False)
+        self.assertEqual(local.read_text(), "keep")
+        local.unlink()
+        config = self.home / ".config/plasma-org.kde.plasma.desktop-appletsrc"
+        config.parent.mkdir()
+        config.write_text("wallpaperplugin=" + plugin)
+        run("uninstall", False)
+        config.unlink()
+        run("uninstall")
+        self.assertFalse(dest.exists())
+        shutil.copytree(folder / "wallpaper", dest)
+        run("install")
+        run("uninstall")
+        self.assertTrue((dest / "metadata.json").exists())
 
     def test_amy_preserves_user_pictures(self):
         folder = PROJECT / "items/wall/amy-dark-light"
