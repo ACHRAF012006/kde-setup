@@ -34,6 +34,13 @@ ShellRoot {
                         w.slideDesktop(event.desktop === "right" ? 1 : -1)
                 } else if (event.resume) {
                     wakeDelay.restart()
+                } else if (event.toggle !== undefined) {
+                    const windows = dashboards.instances
+                    const target = windows.find(w => w.modelData.name === event.toggle) || windows[0]
+                    if (target) target.toggle()
+                } else if (event.banner) {
+                    if (Stats.showNotifications && !Osd.active)
+                        Osd.show("notification", Theme.icon(0xF009A), "New notification")
                 } else if (event.osd) {
                     Osd.showSystem(event.icon, event.text, event.percent, event.maximum)
                 }
@@ -63,7 +70,7 @@ ShellRoot {
     Binding {
         target: Ui
         property: "notchVisible"
-        value: dashboards.instances.some(w => !w.open && !w.fullscreen)
+        value: dashboards.instances.some(w => !w.open && w.shown && !w.osdShown)
     }
 
     Binding {

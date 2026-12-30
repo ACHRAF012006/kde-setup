@@ -28,6 +28,15 @@ import json, sys
 with open(sys.argv[1]) as f:
     assert json.load(f) == {"showDate": True, "twelveHour": True, "showMedia": False}
 PY
+notch '{"showClock":false,"showNotifications":true,"useShortcut":true,"openOnHover":false}'
+if notch '{"showClock":"false"}' 2>/dev/null; then exit 1; fi
+python3 - "$XDG_CONFIG_HOME/quickshell/achref-dashboard/config.json" <<'PYTHON'
+import json, sys
+with open(sys.argv[1]) as f:
+    settings = json.load(f)
+    assert settings["showClock"] is False and settings["showNotifications"] is True
+    assert settings["useShortcut"] is True and settings["openOnHover"] is False
+PYTHON
 notch '{"volumeSound":"mute"}'
 [[ $(read_feedback) == false ]]
 notch '{"volumeSound":"play"}'

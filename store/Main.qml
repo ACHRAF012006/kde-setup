@@ -1334,7 +1334,7 @@ Kirigami.ApplicationWindow {
         readonly property var visibleOptions: options.filter(option => {
             if (dashboard) {
                 if (["cardLayout", "dashboardTabs", "dashboardScale"].includes(option.key)) return false
-                const section = option.section === "sound" ? 3 : option.section === "clock" ? 2 : 1
+                const section = option.section === "visibility" ? 4 : option.section === "sound" ? 3 : option.section === "clock" ? 2 : 1
                 return editorTabs.currentIndex === section
             }
             if (login) return (editorTabs.currentIndex === 1) === ["motion", "unlockStyle"].includes(option.key)
@@ -1391,6 +1391,11 @@ Kirigami.ApplicationWindow {
                     text: "Sound"
                     visible: appearanceDialog.dashboard && appearanceDialog.options.some(o => o.section === "sound")
                 }
+                QQC2.TabButton {
+                    objectName: "notchVisibilityTab"
+                    text: "Visibility"
+                    visible: appearanceDialog.dashboard && appearanceDialog.options.some(o => o.section === "visibility")
+                }
             }
 
             Loader {
@@ -1414,9 +1419,67 @@ Kirigami.ApplicationWindow {
                     settings: appearanceDialog.values
                 }
             }
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: appearanceDialog.dashboard && editorTabs.currentIndex === 4
+                spacing: Kirigami.Units.largeSpacing
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: "Volume, brightness, timer alarms and other system alerts appear briefly in every mode."
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: implicitHeight
+                    spacing: Kirigami.Units.smallSpacing
+                    Repeater {
+                        model: ["Clock and activity", "Music only", "Alerts only"]
+                        QQC2.Button {
+                            required property int index
+                            required property string modelData
+                            objectName: "notchPreset" + index
+                            text: modelData
+                            highlighted: appearanceDialog.values.showClock === (index === 0)
+                                && appearanceDialog.values.showMedia === (index !== 2)
+                                && appearanceDialog.values.showTimer === (index === 0)
+                            onClicked: appearanceDialog.values = Object.assign({}, appearanceDialog.values, {
+                                showClock: index === 0, showMedia: index !== 2, showTimer: index === 0
+                            })
+                        }
+                    }
+                }
+                Repeater {
+                    model: appearanceDialog.dashboard && editorTabs.currentIndex === 4 ? appearanceDialog.visibleOptions : []
+                    ColumnLayout {
+                        required property var modelData
+                        id: visibilityOption
+                        Layout.fillWidth: true
+                        spacing: 2
+                        QQC2.Switch {
+                            objectName: "notch-" + visibilityOption.modelData.key
+                            text: visibilityOption.modelData.label
+                            checked: appearanceDialog.values[visibilityOption.modelData.key] === true
+                            onToggled: appearanceDialog.set(visibilityOption.modelData.key, checked)
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: visibilityOption.modelData.help || ""
+                            visible: !!text
+                            wrapMode: Text.WordWrap
+                            opacity: 0.75
+                            font: Kirigami.Theme.smallFont
+                        }
+                    }
+                }
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    visible: !appearanceDialog.values.showClock && !appearanceDialog.values.openOnHover && !appearanceDialog.values.useShortcut
+                    text: "While hidden, the dashboard will only open through a custom command or by clicking a pop-up."
+                }
+            }
             GridLayout {
                 Layout.fillWidth: true
-                visible: appearanceDialog.visibleOptions.length > 0
+                visible: appearanceDialog.visibleOptions.length > 0 && !(appearanceDialog.dashboard && editorTabs.currentIndex === 4)
                 columns: appearanceDialog.login && width >= Kirigami.Units.gridUnit * 29 ? 2 : 1
                 columnSpacing: Kirigami.Units.largeSpacing * 2
                 rowSpacing: Kirigami.Units.largeSpacing
@@ -1442,7 +1505,7 @@ Kirigami.ApplicationWindow {
                     Layout.alignment: Qt.AlignTop
                     spacing: Kirigami.Units.largeSpacing
                     Repeater {
-                        model: appearanceDialog.visibleOptions
+                        model: appearanceDialog.dashboard && editorTabs.currentIndex === 4 ? [] : appearanceDialog.visibleOptions
                         delegate: ColumnLayout {
                             id: field
                             required property var modelData

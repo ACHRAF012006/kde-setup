@@ -24,6 +24,10 @@ workspace.currentDesktopChanged.connect(function () {
 });
 
 workspace.windowList().forEach(watchWindow);
-workspace.windowAdded.connect(watchWindow);
+workspace.windowAdded.connect(function (window) {
+    watchWindow(window);
+    if (window.notification || window.criticalNotification)
+        callDBus("org.achref.Notch", "/Fullscreen", "org.achref.Notch.Fullscreen", "notifyBanner");
+});
 workspace.windowActivated.connect(reportFullscreen);
 reportFullscreen();

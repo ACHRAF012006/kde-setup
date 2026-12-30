@@ -13,7 +13,9 @@ PanelWindow {
     screen: modelData
     property bool tracksFullscreen: false
     property bool fullscreen: false
-    property real notchVisibility: fullscreen ? 0 : 1
+    readonly property bool shown: osdShown || (!fullscreen && (open || Stats.showClock || notch.mode !== "clock"))
+    readonly property bool edgeActive: !fullscreen && !shown && Stats.openOnHover
+    property real notchVisibility: shown ? 1 : 0
     Behavior on notchVisibility {
         NumberAnimation { duration: Theme.duration(240); easing.type: Easing.InOutCubic }
     }
@@ -63,7 +65,7 @@ PanelWindow {
         const requested = notch.alarm ? "timer" : notch.media ? "media" : notch.focusActive ? "timer" : "dashboard"
         tab = Math.max(0, enabledTabs.findIndex(entry => entry.key === requested))
         pinned = false
-        if (!osdShown) fly()
+        if (!osdShown && Stats.showClock) fly()
         open = true
     }
     function selectTab(key) {
@@ -141,7 +143,7 @@ PanelWindow {
         x: Math.round(panel.x)
         y: 0
         width: Math.round(panel.width)
-        height: win.fullscreen || win.notchVisibility < 1 ? 0 : Math.ceil(panel.y + panel.height)
+        height: win.edgeActive ? 3 : win.fullscreen || win.notchVisibility < 1 || !win.shown ? 0 : Math.ceil(panel.y + panel.height)
     }
     // blur only behind the open dashboard; the closed island stays see-through
     BackgroundEffect.blurRegion: win.open && Theme.panelOpacity < 1 ? openBlur : null
@@ -155,7 +157,7 @@ PanelWindow {
     Timer {
         id: openDelay
         interval: 140
-        onTriggered: if (!desktopSlide.running && Stats.openOnHover && !win.open && panelHover.hovered) win.openFromNotch()
+        onTriggered: if (!desktopSlide.running && Stats.openOnHover && !win.fullscreen && !win.open && (panelHover.hovered || bridgeHover.hovered)) win.openFromNotch()
     }
     Timer {
         id: closeDelay
@@ -171,10 +173,13 @@ PanelWindow {
         x: panel.x
         y: 0
         width: panel.width
-        height: win.open ? Math.max(0, panel.y) + 1 : 0
+        height: win.open ? Math.max(0, panel.y) + 1 : win.edgeActive ? 3 : 0
         HoverHandler {
             id: bridgeHover
-            onHoveredChanged: if (hovered) win.pinned = false
+            onHoveredChanged: {
+                if (hovered) win.pinned = false
+                if (hovered && win.edgeActive) openDelay.restart()
+            }
         }
     }
 
@@ -246,7 +251,7 @@ PanelWindow {
             id: notch
             moving: clockFlight.running
             anchors.fill: parent
-            opacity: win.open || win.osdShown ? 0 : 1
+            opacity: win.open || win.osdShown || (!Stats.showClock && notch.mode === "clock") ? 0 : 1
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.duration(win.open || win.osdShown ? 120 : 260) } }
         }

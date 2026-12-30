@@ -13,7 +13,7 @@ if [[ -f "$dest/shell.qml" ]]; then
 fi
 mkdir -p "$dest"
 cp restart-dashboard.sh "$dest/"
-cp achref-dashboard/*.qml achref-dashboard/*.conf achref-dashboard/DashboardLayout.js achref-dashboard/timer-chime.wav achref-dashboard/fullscreen.{py,js} "$dest/"
+cp achref-dashboard/*.qml achref-dashboard/*.conf achref-dashboard/DashboardLayout.js achref-dashboard/timer-chime.wav achref-dashboard/fullscreen.{py,js} achref-dashboard/shortcut.js "$dest/"
 if [[ ! -f "$dest/config.json" ]]; then
     cp achref-dashboard/config.json "$dest/"
 fi
@@ -83,5 +83,5 @@ fi
 
 echo "Notch is running: hover the notch at the top centre of your screen."
 echo "Want matching volume and network pop-ups? Install Sound Mixer and Network."
-echo "Keyboard shortcut (optional): System Settings > Keyboard > Shortcuts > Add New > Command:"
+echo "Enable Meta+Shift+N in Customize → Notch → Visibility. Custom command:"
 echo "  qs -c achref-dashboard ipc call dashboard toggle"

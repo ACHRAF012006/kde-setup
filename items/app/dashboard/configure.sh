@@ -25,7 +25,8 @@ def update(path, keys):
     return True
 
 notch_keys = ("twelveHour", "showDate", "dashboardDate", "showSeconds", "showMedia",
-              "showTimer", "mediaCard", "fixedPosition", "supervise")
+              "showTimer", "mediaCard", "fixedPosition", "supervise", "openOnHover",
+              "showClock", "showNotifications", "useShortcut")
 for key in (*notch_keys, "quietVolume"):
     if key in values and type(values[key]) is not bool:
         raise SystemExit(f"{key} must be on or off.")
@@ -84,7 +85,7 @@ if "cardLayout" in values:
             raise SystemExit("Dashboard cards cannot overlap.")
 
 dashboard_changed = update(config_home / "quickshell/achref-dashboard/config.json",
-                           (*notch_keys, "weatherLocation", "openOnHover", "dashboardScale", "cardLayout", "dashboardTabs"))
+                           (*notch_keys, "weatherLocation", "dashboardScale", "cardLayout", "dashboardTabs"))
 update(config_home / "kde-setup/desktop-appearance.json", ("accent", "panelOpacity", "reduceMotion"))
 print("dashboard" if dashboard_changed else "appearance",
       sound or "skip")

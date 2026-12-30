@@ -99,6 +99,45 @@ def check_notch_fullscreen():
             proc.wait(timeout=10)
             window.close()
 
+    config = HOME / ".config/quickshell/achref-dashboard/config.json"
+    config.write_text(json.dumps({"showClock": False, "openOnHover": False, "useShortcut": True}))
+    wait_for(lambda: "org.achref.Notch" not in command("qdbus6").split(), "Notch bridge to exit")
+    with trace.open("w") as log:
+        proc = subprocess.Popen(["qs", "-n", "-c", "achref-dashboard"], stdout=log, stderr=log,
+                                env={**os.environ, "WAYLAND_DEBUG": "client"})
+        try:
+            bridge = ["qdbus6", "org.achref.Notch", "/Fullscreen"]
+            wait_for(lambda: "org.achref.Notch" in command("qdbus6").split(), "hidden Notch bridge")
+            expect(lambda r: r == [])
+            command(*bridge, "toggleNotch", "")
+            expect(lambda r: r and r[0][3] > 200)
+            command(*bridge, "toggleNotch", "")
+            expect(lambda r: r == [])
+            QTest.qWait(500)
+            command(*bridge, "notifyBanner")
+            expect(lambda r: r and r[0][3] == 42)
+            expect(lambda r: r == [])
+            command("qs", "-c", "achref-dashboard", "ipc", "call", "dashboard", "popup",
+                    "brightness", "Brightness", "", "0.5", "50%")
+            expect(lambda r: r and r[0][3] == 42)
+            expect(lambda r: r == [])
+            print("Hidden Notch opened on shortcut, notification and brightness events")
+        finally:
+            proc.terminate()
+            proc.wait(timeout=10)
+
+    config.write_text(json.dumps({"showClock": False, "openOnHover": True}))
+    wait_for(lambda: "org.achref.Notch" not in command("qdbus6").split(), "shortcut bridge to exit")
+    with trace.open("w") as log:
+        proc = subprocess.Popen(["qs", "-n", "-c", "achref-dashboard"], stdout=log, stderr=log,
+                                env={**os.environ, "WAYLAND_DEBUG": "client"})
+        try:
+            expect(lambda r: r and r[0][3] == 3)
+            print("Hidden hover target is three pixels high")
+        finally:
+            proc.terminate()
+            proc.wait(timeout=10)
+
 
 def exercise():
     if not (__debug__ and HOME.parent == Path("/tmp") and HOME.name.startswith("setup-store-theme.")

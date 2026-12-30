@@ -64,6 +64,8 @@ Singleton {
     property bool showDate: false
     property bool dashboardDate: true
     property bool showSeconds: true
+    property bool showClock: true
+    property bool showNotifications: true
     property bool showMedia: true
     property bool showTimer: true
     property bool mediaCard: true
@@ -130,6 +132,8 @@ Singleton {
                     s.showDate = c.showDate === true
                     s.dashboardDate = c.dashboardDate !== false
                     s.showSeconds = c.showSeconds !== false
+                    s.showClock = c.showClock !== false
+                    s.showNotifications = c.showNotifications !== false
                     s.showMedia = c.showMedia !== false
                     s.showTimer = c.showTimer !== false
                     s.mediaCard = c.mediaCard !== false
