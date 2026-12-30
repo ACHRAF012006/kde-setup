@@ -7,7 +7,7 @@ Item {
     readonly property bool alarm: FocusTimer.available && FocusTimer.finished
     readonly property bool media: !alarm && Stats.showMedia && Media.playing
     readonly property bool focusActive: !alarm && Stats.showTimer && !media && (FocusTimer.running || FocusTimer.paused)
-    readonly property string mode: alarm ? "alarm" : media ? "media" : focusActive ? "timer" : "clock"
+    readonly property string mode: alarm ? "alarm" : media ? "media" : focusActive ? "timer" : Stats.showClock ? "clock" : "hidden"
     property alias timeItem: time
     property alias artItem: art
 

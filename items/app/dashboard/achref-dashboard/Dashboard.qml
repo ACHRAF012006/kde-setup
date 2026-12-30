@@ -13,7 +13,7 @@ PanelWindow {
     screen: modelData
     property bool tracksFullscreen: false
     property bool fullscreen: false
-    readonly property bool shown: osdShown || (!fullscreen && (open || Stats.showClock || notch.mode !== "clock"))
+    readonly property bool shown: osdShown || (!fullscreen && (open || notch.mode !== "hidden"))
     readonly property bool edgeActive: !fullscreen && !shown && Stats.openOnHover
     property real notchVisibility: shown ? 1 : 0
     Behavior on notchVisibility {
@@ -251,7 +251,7 @@ PanelWindow {
             id: notch
             moving: clockFlight.running
             anchors.fill: parent
-            opacity: win.open || win.osdShown || (!Stats.showClock && notch.mode === "clock") ? 0 : 1
+            opacity: win.open || win.osdShown || notch.mode === "hidden" ? 0 : 1
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.duration(win.open || win.osdShown ? 120 : 260) } }
         }

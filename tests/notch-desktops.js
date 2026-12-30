@@ -35,7 +35,7 @@ let callback;
 vm.runInNewContext(fs.readFileSync(__dirname + "/../items/app/dashboard/achref-dashboard/shortcut.js", "utf8"), {
     workspace: {activeScreen: {name: "DP-1"}},
     registerShortcut(id, title, key, fn) {
-        assert.equal(key, "Meta+Shift+N");
+        assert.equal(key, "Meta+Shift+D");
         callback = fn;
     },
     callDBus(service, path, iface, method, output) { events.push([method, output]); }

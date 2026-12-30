@@ -83,5 +83,5 @@ fi
 
 echo "Notch is running: hover the notch at the top centre of your screen."
 echo "Want matching volume and network pop-ups? Install Sound Mixer and Network."
-echo "Enable Meta+Shift+N in Customize → Notch → Visibility. Custom command:"
+echo "Enable Meta+Shift+D in Customize → Notch → Visibility. Custom command:"
 echo "  qs -c achref-dashboard ipc call dashboard toggle"

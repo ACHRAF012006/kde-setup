@@ -43,7 +43,7 @@ After 20 seconds of inactivity on the lock screen, the controls fade out and any
 
 ## Notch visibility
 
-Update Notch to **1.21.0** or later, then open **Customize → Notch → Visibility**. Choose a preset or adjust the clock, playing media and running timer separately.
+Update Notch to **1.21.1** or later, then open **Customize → Notch → Visibility**. Choose a preset or adjust the clock, playing media and running timer separately.
 
 - **Clock and activity** keeps the time visible between songs and timers.
 - **Music only** hides the notch when playback pauses or stops. This follows the active media player, including videos.
@@ -51,7 +51,7 @@ Update Notch to **1.21.0** or later, then open **Customize → Notch → Visibil
 
 Volume, brightness, timer alarms and other system alerts still appear. The optional notification bell follows new Plasma notification windows without reading their contents. Fullscreen apps keep pointer input during brief pop-ups.
 
-Hover at the top center (the top three pixels when hidden), click the visible notch or enable **Meta+Shift+N**. To reassign the shortcut, open **System Settings → Keyboard → Shortcuts → KWin → Toggle Notch**. The existing command `qs -c achref-dashboard ipc call dashboard toggle` still works.
+Hover at the top center (the top three pixels when hidden), click the visible notch or enable **Meta+Shift+D**. To reassign the shortcut, open **System Settings → Keyboard → Shortcuts → KWin → Toggle Notch**. The existing command `qs -c achref-dashboard ipc call dashboard toggle` still works.
 
 ## Install
 

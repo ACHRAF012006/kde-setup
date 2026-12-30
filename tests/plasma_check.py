@@ -100,6 +100,23 @@ def check_notch_fullscreen():
             window.close()
 
     config = HOME / ".config/quickshell/achref-dashboard/config.json"
+    # Drive playback in the private copy and catch even a single visible clock frame.
+    content = config.with_name("NotchContent.qml")
+    original = content.read_text()
+    content.write_text("import Quickshell.Io\n" + original.replace("Media.playing", "n.testPlaying").replace(
+        "    id: n", """    id: n
+    property bool testPlaying: false
+    property bool clockFlashed: false
+    Connections {
+        target: clockRow
+        function onVisibleChanged() { if (clockRow.visible) n.clockFlashed = true }
+    }
+    IpcHandler {
+        target: "playbackTest"
+        function play(): void { n.clockFlashed = false; n.testPlaying = true }
+        function stop(): void { n.testPlaying = false }
+        function result(): string { return n.clockFlashed ? "flash" : "clear" }
+    }"""))
     config.write_text(json.dumps({"showClock": False, "openOnHover": False, "useShortcut": True}))
     wait_for(lambda: "org.achref.Notch" not in command("qdbus6").split(), "Notch bridge to exit")
     with trace.open("w") as log:
@@ -109,6 +126,13 @@ def check_notch_fullscreen():
             bridge = ["qdbus6", "org.achref.Notch", "/Fullscreen"]
             wait_for(lambda: "org.achref.Notch" in command("qdbus6").split(), "hidden Notch bridge")
             expect(lambda r: r == [])
+            playback = ["qs", "-c", "achref-dashboard", "ipc", "call", "playbackTest"]
+            command(*playback, "play")
+            expect(lambda r: r and r[0][3] == 32)
+            command(*playback, "stop")
+            expect(lambda r: r == [])
+            QTest.qWait(400)
+            assert command(*playback, "result") == "clear", "Clock flashed while hiding media"
             command(*bridge, "toggleNotch", "")
             expect(lambda r: r and r[0][3] > 200)
             command(*bridge, "toggleNotch", "")
@@ -126,6 +150,7 @@ def check_notch_fullscreen():
             proc.terminate()
             proc.wait(timeout=10)
 
+    content.write_text(original)
     config.write_text(json.dumps({"showClock": False, "openOnHover": True}))
     wait_for(lambda: "org.achref.Notch" not in command("qdbus6").split(), "shortcut bridge to exit")
     with trace.open("w") as log:

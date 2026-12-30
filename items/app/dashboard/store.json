@@ -1,9 +1,9 @@
 {
   "name": "Notch",
-  "description": "Choose an idle clock, music only or alerts only. Open the dashboard by hovering at the top center, clicking the notch or enabling Meta+Shift+N. It pops up when the volume, microphone, audio output, Bluetooth or Wi-Fi changes, and for Trackpad Edge Gestures, in place of Plasma's pop-ups. Includes quick toggles, lyrics, calendar, weather and system stats. Starts with your session.",
+  "description": "Choose an idle clock, music only or alerts only. Open the dashboard by hovering at the top center, clicking the notch or enabling Meta+Shift+D. It pops up when the volume, microphone, audio output, Bluetooth or Wi-Fi changes, and for Trackpad Edge Gestures, in place of Plasma's pop-ups. Includes quick toggles, lyrics, calendar, weather and system stats. Starts with your session.",
   "icon": "view-app-grid-symbolic",
   "screenshot": "screenshot.png",
-  "version": "1.21.0",
+  "version": "1.21.1",
   "author": "achref, mili-fid",
   "license": "GPL-3.0-or-later",
   "requires": [],
@@ -59,7 +59,7 @@
     {
       "key": "useShortcut",
       "section": "visibility",
-      "label": "Toggle the dashboard with Meta+Shift+N",
+      "label": "Toggle the dashboard with Meta+Shift+D",
       "type": "bool",
       "default": false,
       "help": "Works even when idle and hidden. Change the key in System Settings → Keyboard → Shortcuts → KWin → Toggle Notch."
