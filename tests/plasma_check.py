@@ -101,6 +101,17 @@ def check_notch_fullscreen():
 
     config = HOME / ".config/quickshell/achref-dashboard/config.json"
     # Drive playback in the private copy and catch even a single visible clock frame.
+    dashboard = config.with_name("Dashboard.qml")
+    original_dashboard = dashboard.read_text()
+    # Simulate pointer entry on the virtual output, which has no physical mouse.
+    dashboard.write_text("import Quickshell.Io\n" + original_dashboard.replace(
+        "readonly property bool pointerInside:", """property bool testHover: false
+    IpcHandler {
+        target: "pointerTest"
+        function enter(): void { win.testHover = true }
+        function leave(): void { win.testHover = false }
+    }
+    readonly property bool pointerInside: testHover ||"""))
     content = config.with_name("NotchContent.qml")
     original = content.read_text()
     content.write_text("import Quickshell.Io\n" + original.replace("Media.playing", "n.testPlaying").replace(
@@ -133,9 +144,19 @@ def check_notch_fullscreen():
             expect(lambda r: r == [])
             QTest.qWait(400)
             assert command(*playback, "result") == "clear", "Clock flashed while hiding media"
+            started = time.monotonic()
             command(*bridge, "toggleNotch", "")
             expect(lambda r: r and r[0][3] > 200)
+            expect(lambda r: r == [])
+            assert 2.4 <= time.monotonic() - started < 3.4
+            QTest.qWait(500)
             command(*bridge, "toggleNotch", "")
+            expect(lambda r: r and r[0][3] > 200)
+            pointer = ["qs", "-c", "achref-dashboard", "ipc", "call", "pointerTest"]
+            command(*pointer, "enter")
+            QTest.qWait(2700)
+            assert mask() and mask()[0][3] > 200, "Shortcut closed a hovered dashboard"
+            command(*pointer, "leave")
             expect(lambda r: r == [])
             QTest.qWait(500)
             command(*bridge, "notifyBanner")
@@ -150,6 +171,7 @@ def check_notch_fullscreen():
             proc.terminate()
             proc.wait(timeout=10)
 
+    dashboard.write_text(original_dashboard)
     content.write_text(original)
     config.write_text(json.dumps({"showClock": False, "openOnHover": True}))
     wait_for(lambda: "org.achref.Notch" not in command("qdbus6").split(), "shortcut bridge to exit")

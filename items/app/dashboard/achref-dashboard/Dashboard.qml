@@ -22,7 +22,10 @@ PanelWindow {
     onFullscreenChanged: if (fullscreen) open = false
 
     property bool open: false
-    property bool pinned: false        // opened by shortcut: stay until the mouse has been inside once
+    property bool pinned: false
+    readonly property bool pointerInside: panelHover.hovered || bridgeHover.hovered
+    onPointerInsideChanged: if (pointerInside) pinned = false
+    onPinnedChanged: if (!pinned) shortcutTimeout.stop()
     property int tab: 0
     property bool contentShown: false  // panel content fades in a moment after the shape starts growing
     property bool settled: false       // fully open: size follows tab changes without the morph animation
@@ -75,9 +78,15 @@ PanelWindow {
         if (!open) toggle()
     }
 
-    function toggle() {
+    function toggle(fromShortcut = false) {
         if (fullscreen) return
-        if (open) { open = false } else { pinned = true; open = true }
+        if (open) {
+            open = false
+            return
+        }
+        pinned = !pointerInside
+        open = true
+        if (fromShortcut && pinned) shortcutTimeout.restart()
     }
 
     onOpenChanged: {
@@ -87,6 +96,7 @@ PanelWindow {
             reveal.restart()
             settle.restart()
         } else {
+            shortcutTimeout.stop()
             reveal.stop(); settle.stop()
             contentShown = false
             settled = false
@@ -160,9 +170,14 @@ PanelWindow {
         onTriggered: if (!desktopSlide.running && Stats.openOnHover && !win.fullscreen && !win.open && (panelHover.hovered || bridgeHover.hovered)) win.openFromNotch()
     }
     Timer {
+        id: shortcutTimeout
+        interval: 2500
+        onTriggered: if (!win.pointerInside) win.open = false
+    }
+    Timer {
         id: closeDelay
         interval: 350
-        running: win.open && !win.pinned && !panelHover.hovered && !bridgeHover.hovered
+        running: win.open && !win.pinned && !win.pointerInside
         onTriggered: win.open = false
     }
 
@@ -177,7 +192,6 @@ PanelWindow {
         HoverHandler {
             id: bridgeHover
             onHoveredChanged: {
-                if (hovered) win.pinned = false
                 if (hovered && win.edgeActive) openDelay.restart()
             }
         }
@@ -214,7 +228,6 @@ PanelWindow {
         HoverHandler {
             id: panelHover
             onHoveredChanged: {
-                if (hovered) win.pinned = false
                 if (hovered && !win.open) openDelay.restart()
                 else openDelay.stop()
             }

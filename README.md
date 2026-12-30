@@ -51,7 +51,7 @@ Update Notch to **1.21.1** or later, then open **Customize → Notch → Visibil
 
 Volume, brightness, timer alarms and other system alerts still appear. The optional notification bell follows new Plasma notification windows without reading their contents. Fullscreen apps keep pointer input during brief pop-ups.
 
-Hover at the top center (the top three pixels when hidden), click the visible notch or enable **Meta+Shift+D**. To reassign the shortcut, open **System Settings → Keyboard → Shortcuts → KWin → Toggle Notch**. The existing command `qs -c achref-dashboard ipc call dashboard toggle` still works.
+Hover at the top center (the top three pixels when hidden), click the visible notch or enable **Meta+Shift+D**. After a shortcut opens the dashboard, hover over it within 2.5 seconds to keep it open. Moving away then closes it as usual. To reassign the shortcut, open **System Settings → Keyboard → Shortcuts → KWin → Toggle Notch**. The existing command `qs -c achref-dashboard ipc call dashboard toggle` still works.
 
 ## Install
 
